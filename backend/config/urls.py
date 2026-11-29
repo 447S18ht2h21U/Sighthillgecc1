@@ -547,3 +547,57 @@ urlpatterns.append(
         name="accounting-approvals-6291",
     )
 )
+
+
+# STEP 1907P-6311: Read-only customer payment action inventory.
+from core import customer_payment_actions_6311
+
+urlpatterns.append(
+    path(
+        "api/customer-payment-actions/",
+        customer_payment_actions_6311.customer_payment_actions_6311,
+        name="customer-payment-actions-6311",
+    )
+)
+
+# Assigned Sales Manager commercial corrections.
+from core import commercial_correction_api_6331
+
+urlpatterns += [
+    path(
+        'api/commercial-correction-actions/',
+        commercial_correction_api_6331.inventory,
+    ),
+    path(
+        'api/commercial-correction-confirmation/<uuid:package_id>/',
+        commercial_correction_api_6331.confirmation,
+    ),
+]
+
+# Narrow executive commercial review access.
+from core import executive_commercial_review_6332
+
+urlpatterns += [
+    path(
+        'api/executive-commercial-review/<uuid:package_id>/',
+        executive_commercial_review_6332.detail,
+    ),
+]
+
+# Executive commercial action worklist.
+urlpatterns += [
+    path(
+        'api/executive-commercial-actions/',
+        executive_commercial_review_6332.inventory,
+    ),
+]
+
+# Protected executive approval and sandbox authorization.
+from core import executive_approve_and_send_6339
+
+urlpatterns += [
+    path(
+        'api/executive-approve-and-send/<uuid:package_id>/',
+        executive_approve_and_send_6339.approve_and_send,
+    ),
+]

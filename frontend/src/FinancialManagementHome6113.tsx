@@ -1,7 +1,6 @@
 import {ProcessingBanner6279} from './ProcessingBanner6279';
-import { ManagementAccountingApprovals6234 } from './ManagementAccountingApprovals6234';
+import { ManagementActionRequired6307 } from './ManagementActionRequired6307';
 import { ManagementVendorCashRequirements6226 } from './ManagementVendorCashRequirements6226';
-import { ManagementPendingApprovals6216 } from './ManagementPendingApprovals6216';
 import { useEffect, useState } from 'react';
 
 type API = <T>(
@@ -127,7 +126,8 @@ type Destination =
   'completionInspection' |
   'contractorDirectory' |
   'visibleMsrs' |
-  'salesHistory';
+  'salesHistory' |
+  'executiveCommercialReview';
 
 type Props = {
   api: API;
@@ -183,6 +183,9 @@ export function FinancialManagementHome6113({
 
   const [error,setError] = useState('');
   const [revision,setRevision] = useState(0);
+
+  const [actionChecking6307,setActionChecking6307]=
+    useState(true);
 
   const [reportPeriod,setReportPeriod] =
     useState<ReportingPeriod>('month');
@@ -410,6 +413,7 @@ export function FinancialManagementHome6113({
 
       <button type="button" className="quiet"
         disabled={
+          actionChecking6307||
           managementReportsOpen6287&&(
             (projects===null&&!error)||
             (report===null&&!reportError)
@@ -422,18 +426,12 @@ export function FinancialManagementHome6113({
 
     {error&&<p role="alert" className="error">{error}</p>}
 
-    <ManagementPendingApprovals6216
+    <ManagementActionRequired6307
       api={api}
       actorRole={actorRole}
       revision={revision}
+      onChecking={setActionChecking6307}
       onNavigate={onNavigate}
-    />
-
-    <ManagementAccountingApprovals6234
-      api={api}
-      actorRole={actorRole}
-      revision={revision}
-      onOpen={target=>onNavigate('financialReports',target)}
     />
 
     <section className="management-section-6113">

@@ -14,26 +14,111 @@ from .models import (
     Project,
     ReleasePackage,
     Role,
+    SigningPlan,
+    User,
 )
 
 
 def authorize_sender(actor, project):
-    """Enforce the business-specific commercial sending permission."""
-    if not actor or not actor.is_active:
-        raise PermissionDenied('An active commercial sender is required.')
-
-    if actor.role == Role.CEO:
-        return
+    """Only currently authorized executive management may send."""
 
     if (
-        actor.role == Role.SALES_MANAGER
-        and project.reviewer_id == actor.id
+        actor is None
+        or not actor.is_authenticated
+        or not actor.is_active
+        or actor.role not in {
+            Role.COMPTROLLER,
+            Role.CEO,
+        }
+        or not User.objects.filter(
+            pk=actor.pk,
+            role=actor.role,
+            is_active=True,
+        ).exists()
     ):
-        return
+        raise PermissionDenied(
+            'Only the authorized Comptroller or CEO '
+            'may authorize commercial sending.'
+        )
 
-    raise PermissionDenied(
-        'Only the assigned Sales Manager or CEO may authorize commercial sending.'
-    )
+
+def require_current_executive_send_source_6337(package, decision):
+    """Protect new sends without rewriting historical approvals."""
+
+    plan = package.plan
+    record = plan.msr
+    project = record.project
+
+    if (
+        project.state == 'CANCELLED'
+        or project.current_approved_id != record.pk
+        or project.pending_id is not None
+        or record.status != 'APPROVED'
+    ):
+        raise ValidationError(
+            'Complete the current approved Master Sales Record '
+            'before authorizing commercial sending.'
+        )
+
+    if (
+        plan.created_by_id != project.reviewer_id
+        or plan.created_by.role != Role.SALES_MANAGER
+        or not plan.created_by.is_active
+    ):
+        raise ValidationError(
+            'The assigned Sales Manager must prepare '
+            'the current commercial signing review.'
+        )
+
+    if (
+        decision.decision != 'APPROVED'
+        or decision.created_by_id == package.created_by_id
+        or decision.package_digest != package.digest
+        or not decision.created_by.is_active
+        or decision.created_by.role not in {
+            Role.COMPTROLLER,
+            Role.CEO,
+        }
+    ):
+        raise ValidationError(
+            'Current independent Comptroller or CEO approval '
+            'is required before commercial sending.'
+        )
+
+    if not User.objects.filter(
+        pk=decision.created_by_id,
+        role=decision.created_by.role,
+        is_active=True,
+    ).exists():
+        raise ValidationError(
+            'The commercial approval reviewer is no longer authorized.'
+        )
+
+    newest = SigningPlan.objects.filter(
+        msr_id=record.pk,
+        group='COMMERCIAL',
+    ).order_by(
+        '-created_at', '-id',
+    ).first()
+
+    if newest is None or newest.pk != plan.pk:
+        raise ValidationError(
+            'Only the current commercial signing review may be sent.'
+        )
+
+    if not isinstance(record.snapshot, dict):
+        raise ValidationError(
+            'The approved commercial payment arrangement requires review.'
+        )
+
+    if record.snapshot.get('payment_option') not in {
+        '50_PERCENT_DEPOSIT',
+        '100_PERCENT_COMPLETION',
+    }:
+        raise ValidationError(
+            'Resolve the outstanding payment arrangement '
+            'before commercial sending.'
+        )
 
 
 def approved_source(package):
@@ -51,6 +136,15 @@ def approved_source(package):
 
     sandbox.current(package.plan)
     release.validate_package(package)
+
+    from .ceo_payment_exception_services import (
+        require_commercial_payment_exception_6322,
+    )
+
+    require_commercial_payment_exception_6322(
+        package.plan.msr.project,
+        package.plan.msr,
+    )
 
     if release.status(package)['status'] != 'APPROVED':
         raise ValidationError(
@@ -73,6 +167,16 @@ def approved_source(package):
         'note': decision.note,
     }) != decision.digest:
         raise ValidationError('Release approval integrity verification failed.')
+
+    require_current_executive_send_source_6337(
+        package, decision
+    )
+
+    from .executive_commercial_review_6332 import (
+        require_current_commercial_readiness_6338,
+    )
+
+    require_current_commercial_readiness_6338(package)
 
     documents = package.payload.get('documents')
     if (

@@ -1,4 +1,19 @@
 import { useEffect, useState } from 'react';
+
+import {
+  SalesManagerCorrectionConfirmation6331,
+} from './SalesManagerCorrections6331';
+
+import {
+  useRequiredInformation6325,
+  RequiredInformationSummary6325,
+  RequiredInformationError6325,
+  RequiredMarker6325,
+} from './RequiredInformation6325';
+
+import type {
+  RequiredIssue6325,
+} from './RequiredInformation6325';
 import { SigningTest } from './SigningTest';
 type API = <T>(path:string,method?:string,data?:unknown)=>Promise<T>;
 type Run = (job:()=>Promise<void>)=>Promise<void>;
@@ -15,7 +30,7 @@ export function VerificationEvidence({msrId,comptroller,busy,api,run}:{msrId:str
  </details>;
 }
 const packageDate = new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
-type Package={id:string;created_at:string;created_by:string;release:{status:string;blockers:string[]};documents:{kind:string;download_url:string}[];decisions:{decision:string;note:string}[]};
+export type Package={id:string;purpose?:string;created_at:string;created_by:string;release:{status:string;blockers:string[]};documents:{kind:string;download_url:string}[];decisions:{decision:string;note:string}[]};
 
 type CommercialTransactionStatus = {
   sandbox_only: boolean;
@@ -428,7 +443,7 @@ function CommercialSandboxSend5610({
 
   return <section className="sandbox-package">
     <h4>Controlled fictional DocuSign test</h4>
-    <p>Sales Manager or CEO only. This starts authorization for
+    <p>Comptroller or CEO only. This starts authorization for
       one sandbox transaction using the exact approved Contract,
       Invoice and recipient identities. No operational signing
       or installation authorization is established.</p>
@@ -472,6 +487,440 @@ function CommercialSandboxSend5610({
   </section>;
 }
 
+
+export function CommercialManagementDecision6324({
+  pkg,actorId,actorRole,busy,api,run,refresh,
+}:{
+  pkg:Package;
+  actorId:string;
+  actorRole:string;
+  busy:boolean;
+  api:API;
+  run:Run;
+  refresh:()=>Promise<void>;
+}){
+
+  const [confirmed,setConfirmed]=useState(false);
+  const [revoking,setRevoking]=useState(false);
+  const [correcting,setCorrecting]=useState(false);
+  const [reason,setReason]=useState('');
+  const [working,setWorking]=useState(false);
+  const [error,setError]=useState('');
+
+  const validation=useRequiredInformation6325();
+
+  const confirmationId=
+    'commercial-confirmation-'+pkg.id;
+
+  const reasonId=
+    'commercial-revocation-reason-'+pkg.id;
+
+  const correctionId=
+    'commercial-correction-reason-'+pkg.id;
+
+  useEffect(()=>{
+
+    validation.reset();
+    setConfirmed(false);
+    setRevoking(false);
+    setCorrecting(false);
+    setReason('');
+    setError('');
+  },[pkg.id,pkg.release.status]);
+
+  const management=
+    actorRole==='COMPTROLLER'||actorRole==='CEO';
+
+  const independent=pkg.created_by!==actorId;
+
+  const pending=
+    pkg.release.status==='REVIEW_REQUIRED'||
+    pkg.release.status==='REVOKED';
+
+  if(!management){
+
+    return <p className="muted">
+      Independent commercial release approval belongs
+      to the Comptroller or CEO.
+    </p>;
+
+  }
+
+  async function record(
+    decision:'APPROVED'|'REVOKED'|'CORRECTION_REQUIRED'
+  ){
+
+    if(working||busy)return;
+
+    if(
+      decision==='APPROVED'&&
+      (!independent||!pending||correcting)
+    )return;
+
+    if(
+      decision==='CORRECTION_REQUIRED'&&
+      (!independent||!pending||!correcting)
+    )return;
+
+    if(
+      decision==='REVOKED'&&
+      pkg.release.status!=='APPROVED'
+    )return;
+
+    const missing:RequiredIssue6325[]=[];
+
+    if(decision==='APPROVED'&&!confirmed){
+
+      missing.push({
+        fieldId:confirmationId,
+        message:
+          'Confirm your document review before approving.',
+      });
+
+    }
+
+    if(decision==='REVOKED'&&!reason.trim()){
+
+      missing.push({
+        fieldId:reasonId,
+        message:
+          'Enter the reason for revoking this approval.',
+      });
+
+    }
+
+    if(decision==='CORRECTION_REQUIRED'&&!reason.trim()){
+
+      missing.push({
+        fieldId:correctionId,
+        message:
+          'Explain what must be corrected before approval.',
+      });
+
+    }
+
+    if(!validation.validate(missing))return;
+
+    setWorking(true);
+    setError('');
+
+    try{
+
+      await run(async()=>{
+
+        await api(
+          `release-packages/${pkg.id}/decisions/`,
+          'POST',
+          {
+            decision,
+            documents_and_evidence_reviewed:
+              decision==='APPROVED'&&confirmed,
+            note:decision==='APPROVED'?'':reason.trim(),
+          }
+        );
+
+        setConfirmed(false);
+        setRevoking(false);
+        setCorrecting(false);
+        setReason('');
+        validation.reset();
+
+        await refresh();
+
+      });
+
+    }catch(cause){
+
+      setError(
+        cause instanceof Error?cause.message:String(cause)
+      );
+
+    }finally{
+
+      setWorking(false);
+
+    }
+
+  }
+
+  return <section className="sandbox-package">
+
+    <h4>Independent commercial approval</h4>
+
+    <RequiredInformationSummary6325
+      issues={validation.issues}/>
+
+    {error&&<p role="alert" className="error">{error}</p>}
+
+    {pending&&<>
+
+      {!independent?<p role="status">
+        Another authorized management employee must
+        review and approve this package.
+      </p>:<>
+
+        {!correcting&&<>
+
+        <p>
+          Review the exact Contract and Invoice provided
+          above, including their customer and GECC signer
+          identities and signing order.
+        </p>
+
+        <div className={
+          validation.message(confirmationId)
+            ?'veridian-required-field--invalid'
+            :undefined
+        }>
+
+        <label style={{
+          display:'flex',
+          alignItems:'flex-start',
+          gap:10,
+          marginBottom:14,
+        }}>
+
+          <input type="checkbox"
+            {...validation.attributes(confirmationId)}
+            aria-required="true"
+            checked={confirmed}
+            disabled={busy||working}
+            style={{
+              width:'auto',
+              flex:'0 0 auto',
+              margin:'3px 0 0',
+            }}
+            onChange={event=>{
+
+              setConfirmed(event.target.checked);
+
+              if(event.target.checked){
+                validation.clearField(confirmationId);
+              }
+
+            }}/>
+
+          <span>
+            I confirm that I reviewed the exact Contract
+            and Invoice, customer and GECC signer identities,
+            email addresses, signing order, pricing, taxes,
+            discounts and total price. I understand that
+            this package is for fictional pre-sign review.
+            <RequiredMarker6325/>
+          </span>
+
+        </label>
+
+        <RequiredInformationError6325
+          fieldId={confirmationId}
+          message={validation.message(confirmationId)}/>
+
+        </div>
+
+        <div className="actions">
+
+          <button type="button"
+            disabled={busy||working}
+            onClick={()=>void record('APPROVED')}>
+            Approve reviewed documents
+          </button>
+
+          <button type="button"
+            className="quiet"
+            disabled={busy||working}
+            onClick={()=>{
+              validation.reset();
+              setError('');
+              setReason('');
+              setCorrecting(true);
+            }}>
+            Cannot approve
+          </button>
+
+        </div>
+
+        </>}
+
+        {correcting&&<>
+
+          <h4>Cannot approve</h4>
+
+          <p>
+            Explain what needs to be corrected before the
+            Contract and Invoice can be approved.
+          </p>
+
+          <div className={
+            validation.message(correctionId)
+              ?'veridian-required-field--invalid'
+              :undefined
+          }>
+
+            <label>
+              Reason for not approving
+              <RequiredMarker6325/>
+
+              <textarea
+                {...validation.attributes(correctionId)}
+                aria-required="true"
+                value={reason}
+                maxLength={2000}
+                rows={4}
+                disabled={busy||working}
+                onChange={event=>{
+
+                  setReason(event.target.value);
+
+                  if(event.target.value.trim()){
+                    validation.clearField(correctionId);
+                  }
+
+                }}/>
+
+            </label>
+
+            <RequiredInformationError6325
+              fieldId={correctionId}
+              message={validation.message(correctionId)}/>
+
+          </div>
+
+          <div className="actions">
+
+            <button type="button"
+              disabled={busy||working}
+              onClick={()=>void record('CORRECTION_REQUIRED')}>
+              Return for correction
+            </button>
+
+            <button type="button"
+              className="quiet"
+              disabled={busy||working}
+              onClick={()=>{
+                setCorrecting(false);
+                setReason('');
+                validation.reset();
+                setError('');
+              }}>
+              Cancel
+            </button>
+
+          </div>
+
+        </>}
+
+      </>}
+
+    </>}
+
+    {pkg.release.status==='CORRECTION_REQUIRED'&&
+
+      <div role="status" style={{
+        border:'1px solid #C39A58',
+        borderRadius:8,
+        background:'#FFF7E6',
+        color:'#77501C',
+        padding:14,
+        margin:'12px 0',
+      }}>
+
+        <strong>Correction required</strong>
+
+        <p>
+          These documents cannot be released.
+          The Sales Manager must review the recorded reason
+          and prepare corrected documents for a new review.
+        </p>
+
+        {pkg.decisions[0]?.decision==='CORRECTION_REQUIRED'&&
+          <p style={{whiteSpace:'pre-wrap'}}>
+            <strong>Reason:</strong> {pkg.decisions[0].note}
+          </p>}
+
+      </div>
+
+    }
+
+    {pkg.release.status==='APPROVED'&&<>
+
+      <p><strong>Release approval recorded.</strong></p>
+
+      {!revoking?<button type="button"
+        className="quiet"
+        disabled={busy||working}
+        onClick={()=>setRevoking(true)}>
+        Revoke approval
+      </button>:<>
+
+        <div className={
+          validation.message(reasonId)
+            ?'veridian-required-field--invalid'
+            :undefined
+        }>
+
+          <label>Reason for revocation
+            <RequiredMarker6325/>
+
+            <textarea
+              {...validation.attributes(reasonId)}
+              aria-required="true"
+              value={reason}
+              maxLength={2000}
+              disabled={busy||working}
+              onChange={event=>{
+
+                setReason(event.target.value);
+
+                if(event.target.value.trim()){
+                  validation.clearField(reasonId);
+                }
+
+              }}/>
+
+          </label>
+
+          <RequiredInformationError6325
+            fieldId={reasonId}
+            message={validation.message(reasonId)}/>
+
+        </div>
+
+        <div className="actions">
+
+          <button type="button"
+            disabled={busy||working}
+            onClick={()=>void record('REVOKED')}>
+            Confirm revocation
+          </button>
+
+          <button type="button"
+            className="quiet"
+            disabled={busy||working}
+            onClick={()=>{
+              setRevoking(false);
+              setReason('');
+              validation.reset();
+            }}>
+            Cancel
+          </button>
+
+        </div>
+
+      </>}
+
+    </>}
+
+    <p className="muted">
+      VERIDIAN records your identity, decision and exact
+      reviewed package. Approval does not send documents,
+      verify signatures or authorize installation.
+    </p>
+
+  </section>;
+
+}
+
+
 export function ReleaseReview({planId,current,actorId,actorRole,comptroller,busy,api,run}:{planId:string;current:boolean;actorId:string;actorRole:string;comptroller:boolean;busy:boolean;api:API;run:Run}){
  const [packages,setPackages]=useState<Package[]>([]),[error,setError]=useState('');const path=`signing-reviews/${planId}/release-packages/`;
  useEffect(()=>{let closed=false;api<Package[]>(path).then(p=>{if(!closed)setPackages(p);}).catch(e=>{if(!closed)setError(e.message);});return()=>{closed=true;};},[path,api]);
@@ -479,6 +928,8 @@ export function ReleaseReview({planId,current,actorId,actorRole,comptroller,busy
  {current&&<button className="quiet" type="button" disabled={busy} onClick={()=>void run(async()=>{await api(path,'POST',{});setPackages(await api<Package[]>(path));})}>Prepare release review package</button>}
  <button className="quiet" type="button" disabled={busy} onClick={()=>void run(async()=>setPackages(await api<Package[]>(path)))}>Refresh release review</button>
  {packages.map(pkg=><div key={pkg.id}>{pkg.documents.some(d=>d.kind==='CONTRACT') && pkg.documents.some(d=>d.kind==='INVOICE') && <><CommercialSigningStatus packageId={pkg.id} api={api} busy={busy} run={run}/><CommercialRead5623 packageId={pkg.id} api={api} busy={busy} run={run}/></>}{current&&(actorRole==='SALES_MANAGER'||actorRole==='CEO')&&pkg.release.status==='APPROVED'&&<CommercialSandboxSend5610 packageId={pkg.id} api={api} busy={busy} run={run}/>} <p><time dateTime={pkg.created_at} title="Package creation date and time">{packageDate.format(new Date(pkg.created_at))}</time> · Release review: <strong>{pkg.release.status.replaceAll('_',' ')}</strong></p><ul>{pkg.documents.map(d=><li key={d.kind}><a href={d.download_url}>Download release {d.kind.toLowerCase().replaceAll('_',' ')}</a></li>)}</ul>{pkg.release.blockers.map(b=><p key={b}>{b}</p>)}{pkg.decisions.map((d,i)=><p key={i}>{d.decision} · {d.note}</p>)}
- {current&&pkg.release.status!=='BLOCKED'&&<form onSubmit={e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.currentTarget));void run(async()=>{await api(`release-packages/${pkg.id}/decisions/`,'POST',{...f,documents_and_evidence_reviewed:f.documents_and_evidence_reviewed==='on'});setPackages(await api<Package[]>(path));});}}><label>Release decision<select name="decision"><option value="APPROVED">Approve reviewed package</option><option value="REVOKED">Revoke approval</option></select></label><label>Release review note<textarea name="note" required maxLength={2000}/></label><label className="sandbox-confirm"><input type="checkbox" name="documents_and_evidence_reviewed"/>I reviewed these exact documents, recipient identities, routing and referenced verification evidence.</label>{pkg.created_by===actorId&&<p>Approval requires another authorized reviewer; you can record a revocation.</p>}<button disabled={busy}>Record release decision</button></form>}<SigningTest sourceId={pkg.id} sourceApproved={pkg.release.status==='APPROVED'} comptroller={comptroller} actorId={actorId} busy={busy} api={api} run={run}/></div>)}
+ {current&&actorRole==='SALES_MANAGER'&&pkg.purpose==='FICTIONAL_PRE_SIGN_COMMERCIAL'&&<SalesManagerCorrectionConfirmation6331 key={pkg.id} packageId={pkg.id} api={api} busy={busy} onConfirmed={async()=>setPackages(await api<Package[]>(path))}/>}
+  {current&&pkg.release.status!=='BLOCKED'&&pkg.purpose==='FICTIONAL_PRE_SIGN_COMMERCIAL'&&<CommercialManagementDecision6324 pkg={pkg} actorId={actorId} actorRole={actorRole} busy={busy} api={api} run={run} refresh={async()=>setPackages(await api<Package[]>(path))}/>}
+  {current&&pkg.release.status!=='BLOCKED'&&pkg.purpose!=='FICTIONAL_PRE_SIGN_COMMERCIAL'&&<form onSubmit={e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.currentTarget));void run(async()=>{await api(`release-packages/${pkg.id}/decisions/`,'POST',{...f,documents_and_evidence_reviewed:f.documents_and_evidence_reviewed==='on'});setPackages(await api<Package[]>(path));});}}><label>Release decision<select name="decision"><option value="APPROVED">Approve reviewed package</option><option value="REVOKED">Revoke approval</option></select></label><label>Release review note<textarea name="note" required maxLength={2000}/></label><label className="sandbox-confirm"><input type="checkbox" name="documents_and_evidence_reviewed"/>I reviewed these exact documents, recipient identities, routing and referenced verification evidence.</label>{pkg.created_by===actorId&&<p>Approval requires another authorized reviewer; you can record a revocation.</p>}<button disabled={busy}>Record release decision</button></form>}<SigningTest sourceId={pkg.id} sourceApproved={pkg.release.status==='APPROVED'} comptroller={comptroller} actorId={actorId} busy={busy} api={api} run={run}/></div>)}
  </div>;
 }

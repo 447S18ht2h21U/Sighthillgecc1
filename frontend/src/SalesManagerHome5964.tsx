@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 
+import {
+  SalesManagerCorrectionActions6331,
+} from './SalesManagerCorrections6331';
+
 type API = <T>(
   path: string,
   method?: string,
@@ -152,6 +156,11 @@ export function SalesManagerHome5964({
   return (
     <section className="sales-home-5960b manager-home-5964"
       aria-label="Sales Manager Home">
+
+      <SalesManagerCorrectionActions6331
+        api={api}
+        actorId={actorId}
+        onOpenProject={onOpenProject}/>
 
       <h2>What would you like to do?</h2>
 

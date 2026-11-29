@@ -6,12 +6,16 @@ from rest_framework.response import Response
 from rest_framework.exceptions import NotFound
 from .api import project_scope
 from .docusign_api import private
-from .models import MSR, ProjectEvidence, ReleasePackage
+from .models import MSR, ProjectEvidence, ReleasePackage, Role
 from .sandbox_api import scoped_plan
 from . import release
 
 
 def scoped_package(request,package_id):
+    if request.user.is_authenticated and request.user.role == Role.CEO:
+        from .executive_commercial_review_6332 import executive_package
+        return executive_package(request.user, package_id)
+
     return get_object_or_404(ReleasePackage.objects.select_related('plan__msr__project'),pk=package_id,plan__msr__project__in=project_scope(request.user))
 
 
@@ -37,7 +41,35 @@ def packages(request,plan_id):
 @api_view(['POST'])
 def decision(request,package_id):
     package=scoped_package(request,package_id)
-    result,_=release.decide(request.user,package.id,request.data)
+
+    if (
+        package.payload.get('purpose') == 'FICTIONAL_PRE_SIGN_COMMERCIAL'
+        and request.data.get('decision') == 'APPROVED'
+    ):
+        from django.db import transaction
+        from rest_framework.exceptions import ValidationError
+        from .models import Project
+        from .executive_commercial_review_6332 import (
+            executive_package, review_requirements,
+        )
+
+        with transaction.atomic():
+            Project.objects.select_for_update().get(
+                pk=package.plan.msr.project_id
+            )
+            package = executive_package(request.user, package_id)
+            requirements = review_requirements(request.user, package)
+
+            if not requirements['approval_review_available']:
+                raise ValidationError(requirements['blockers'])
+
+            result,_=release.decide(
+                request.user,package.id,request.data
+            )
+    else:
+        result,_=release.decide(
+            request.user,package.id,request.data
+        )
     return private(Response({'decision_id':str(result.id),**release.describe(package)}))
 
 

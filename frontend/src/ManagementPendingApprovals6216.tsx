@@ -85,7 +85,7 @@ function verifyDevelopment(data:RecordData){
   }
 }
 
-async function compensationSource(
+export async function compensationSource(
   api:API,
   actorRole:string,
 ):Promise<Source>{
@@ -134,7 +134,7 @@ async function compensationSource(
   };
 }
 
-async function estimateSource(api:API,actorRole:string):Promise<Source>{
+export async function estimateSource(api:API,actorRole:string):Promise<Source>{
 
   const data=record(await api<unknown>(
     base+'forecast-estimates/'
@@ -195,7 +195,7 @@ async function estimateSource(api:API,actorRole:string):Promise<Source>{
   };
 }
 
-async function projectSource(
+export async function projectSource(
   api:API,
   kind:'expense'|'payroll',
 ):Promise<Source>{
@@ -241,7 +241,7 @@ async function projectSource(
   };
 }
 
-async function vendorApprovalSource(
+export async function vendorApprovalSource(
   api:API,
   actorRole:string,
 ):Promise<Source>{

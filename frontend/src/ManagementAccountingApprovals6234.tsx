@@ -83,6 +83,17 @@ function validate(result:Source,actorRole:string){
   return result.pending_approvals;
 }
 
+export async function loadAccountingApprovals6307(
+  api:API,
+  actorRole:string,
+){
+  return validate(
+    await api<Source>('accounting-approvals/'),
+    actorRole,
+  );
+}
+
+
 export function ManagementAccountingApprovals6234({
   api,actorRole,revision,onOpen,
 }:{

@@ -1,3 +1,4 @@
+import { ExecutiveCommercialReview6335 } from './ExecutiveCommercialReview6335';
 import { ManagementAccountsPayable6218 } from './ManagementAccountsPayable6218';
 import { ForecastEstimateManagement6200 } from './ForecastEstimateManagement6200';
 import { ManagementProjectFinance6214 } from './ManagementProjectFinance6214';
@@ -168,7 +169,7 @@ function App(){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null), [reason,setReason]=useState(''), [history,setHistory]=useState<MSR[]>([]);
  const [documents,setDocuments]=useState<PreparedDocument[]>([]);
  const [primaryWorkCategory,setPrimaryWorkCategory]=useState('');
- const [panel,setPanel]=useState<'financialManagementHome'|'installationManagerHome'|'managerPayments'|'managerEquipment'|'technicianHome'|'managerHome'|'salesWorkspace'|'projects'|'dashboard'|'installation'|'customer'|'project'|'accounts'|'customers'|'audit'|'completionInspection'|'technicianAssignments'|'contractorDirectory'|'marketingMsrs'|'visibleMsrs' | 'productCatalog' | 'customerPayments'|'salesHistory'|'financialReports'|'payrollPreview'|'compensationPlans'|'projectCompletionReview'|'projectProfitability'|'forecastEstimateReview'|'accountsPayable'>('projects');
+ const [panel,setPanel]=useState<'financialManagementHome'|'installationManagerHome'|'managerPayments'|'managerEquipment'|'technicianHome'|'managerHome'|'salesWorkspace'|'projects'|'dashboard'|'installation'|'customer'|'project'|'accounts'|'customers'|'audit'|'completionInspection'|'technicianAssignments'|'contractorDirectory'|'marketingMsrs'|'visibleMsrs' | 'productCatalog' | 'customerPayments'|'salesHistory'|'financialReports'|'payrollPreview'|'compensationPlans'|'projectCompletionReview'|'projectProfitability'|'forecastEstimateReview'|'accountsPayable'|'executiveCommercialReview'>('projects');
   const [installationTask5968,setInstallationTask5968]=
     useState<'readiness'|'scheduling'|'inspections'>('readiness');
   const [scheduleTab5968,setScheduleTab5968]=
@@ -455,6 +456,44 @@ function App(){
    ) &&
    snapshot.payment_terms.trim()
  );
+ if(
+  panel==='executiveCommercialReview'&&
+  ['COMPTROLLER','CEO'].includes(user.role)
+){
+  return <>
+
+    <header>
+      <div className="brand">
+        VERIDIAN
+        <span>Business Operations &amp; Management System</span>
+      </div>
+      <div>
+        {user.username}
+        {' '}
+        <span className="badge">
+          {user.role.replaceAll('_',' ')}
+        </span>
+      </div>
+    </header>
+
+    <main className="financial-page-6104">
+
+      <ExecutiveCommercialReview6335
+        key={user.id+':'+evidenceProjectId}
+        packageId={evidenceProjectId}
+        actorId={user.id}
+        actorRole={user.role}
+        api={api}
+        onBack={returnHome5726}
+      />
+
+      <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
+
+    </main>
+
+  </>;
+}
+
  if (
     panel==='financialManagementHome' &&
     ['COMPTROLLER','CEO'].includes(user.role)

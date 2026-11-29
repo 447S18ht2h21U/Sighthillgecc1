@@ -1,0 +1,78 @@
+/* VERIDIAN Required Information Standard */
+
+.veridian-required-summary {
+  border: 1px solid #B42318;
+  border-left: 4px solid #B42318;
+  background: #FFF3F2;
+  color: #8C1D18;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin: 12px 0 18px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.veridian-required-summary strong {
+  display: block;
+  color: #8C1D18;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.veridian-required-summary p {
+  margin: 5px 0;
+  color: inherit;
+}
+
+.veridian-required-summary ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.veridian-required-summary button.veridian-required-link {
+  background: transparent;
+  border: none;
+  border-radius: 2px;
+  color: #8C1D18;
+  box-shadow: none;
+  text-align: left;
+  text-decoration: underline;
+  padding: 2px 0;
+  min-height: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.veridian-required-field--invalid {
+  border: 2px solid #B42318;
+  border-radius: 8px;
+  background: #FFF3F2;
+  padding: 12px;
+}
+
+.veridian-required-field--invalid input[aria-invalid="true"],
+.veridian-required-field--invalid textarea[aria-invalid="true"],
+.veridian-required-field--invalid select[aria-invalid="true"] {
+  border-color: #B42318;
+  outline: 2px solid #B42318;
+  outline-offset: 1px;
+}
+
+.veridian-required-error {
+  color: #8C1D18;
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 6px 0 12px;
+  line-height: 1.5;
+}
+
+.veridian-required-marker {
+  color: #B42318;
+  font-weight: 700;
+}
+
+.veridian-required-summary button.veridian-required-link:focus-visible,
+.veridian-required-field--invalid [aria-invalid="true"]:focus-visible {
+  outline: 3px solid #087F75;
+  outline-offset: 3px;
+}

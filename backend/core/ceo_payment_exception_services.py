@@ -211,3 +211,24 @@ def has_valid_payment_exception(project, msr):
     ).exclude(
         decided_by_id=models.F("requested_by_id")
     ).exists()
+
+
+def require_commercial_payment_exception_6322(project, msr):
+    """Enforce the CEO exception prerequisite before commercial release."""
+
+    _require_current_approved(project, msr)
+
+    if not isinstance(msr.snapshot, dict):
+
+        raise ValidationError(
+            "Approved payment arrangement evidence is invalid."
+        )
+
+    if msr.snapshot.get("payment_option") == "100_PERCENT_COMPLETION":
+
+        if not has_valid_payment_exception(project, msr):
+
+            raise ValidationError(
+                "CEO payment exception approval is required before "
+                "commercial release for 100% payment upon completion."
+            )

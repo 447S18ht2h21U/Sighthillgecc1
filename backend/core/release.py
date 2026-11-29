@@ -192,7 +192,9 @@ def status(package):
 
 def describe(package):
     return {'id':str(package.id),'digest':package.digest,'created_by':str(package.created_by_id),'created_at':package.created_at.isoformat(),
-            'evidence_id':package.payload.get('evidence_id'),'release':status(package),
+            'evidence_id':package.payload.get('evidence_id'),
+            'purpose':package.payload.get('purpose'),
+            'release':status(package),
             'documents':[{'kind':e['kind'],'filename':e['filename'],'pdf_sha256':e['pdf_sha256'],
                           'download_url':f'/api/release-packages/{package.id}/documents/{i}/'} for i,e in enumerate(package.payload['documents'])],
             'decisions':[{'id':str(d.id),'decision':d.decision,'note':d.note,'created_by':str(d.created_by_id),'created_at':d.created_at.isoformat()} for d in package.decisions.order_by('-created_at','-id')]}
