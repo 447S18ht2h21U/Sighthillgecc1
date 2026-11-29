@@ -77,6 +77,15 @@ def assess_final_receipt_finances(project, payment_report=None):
     if payment_report is None:
         payment_report = installation_payment_readiness(project)
 
+    if (
+        isinstance(payment_report, dict)
+        and payment_report.get("development_preview") is True
+    ):
+        raise ValidationError(
+            "Fictional payment assessment cannot authorize "
+            "operational Receipt finances."
+        )
+
     if not isinstance(payment_report, dict):
         raise ValidationError("Invalid payment evidence report.")
 
@@ -129,7 +138,10 @@ def assess_final_receipt_finances(project, payment_report=None):
         verified_customer_funds=qualifying,
         outstanding_balance=outstanding,
         payment_fully_confirmed=(
-            qualifying == contract_total and not overpayment
+            qualifying == contract_total
+            and not overpayment
+            and not payment_report.get("financial_integrity_blockers")
+            and not payment_report.get("payment_information_warnings")
         ),
         overpayment_requires_review=overpayment,
         installation_exception_present=(

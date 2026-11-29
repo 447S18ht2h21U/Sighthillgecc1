@@ -17,6 +17,11 @@ MONEY = Decimal("0.01")
 HALF = Decimal("0.50")
 
 
+from .reconciled_payment_eligibility_6132 import (
+    assess_project_funds,
+)
+
+
 def installation_payment_readiness(project):
     """Calculate qualifying bank-available funds for the current approved MSR."""
 
@@ -66,32 +71,17 @@ def installation_payment_readiness(project):
         else Decimal("0.00")
     )
 
-    payments = CustomerPayment.objects.filter(
-        project=project,
-        msr=msr,
-        status=CustomerPayment.Status.VERIFIED,
-        bank_confirmation__isnull=False,
-    )
+    financial = assess_project_funds(project)
 
-    bank_confirmed_total = sum(
-        (payment.amount for payment in payments),
-        Decimal("0.00"),
-    )
+    bank_confirmed_total = financial["bank_confirmed_total"]
 
-    adjustments = CustomerPaymentAdjustment.objects.filter(
-        payment__in=payments,
-        status=CustomerPaymentAdjustment.Status.APPROVED,
-    )
+    adjustment_total = financial["approved_adjustments"]
 
-    adjustment_total = sum(
-        (adjustment.amount for adjustment in adjustments),
-        Decimal("0.00"),
-    )
+    qualifying_funds = financial["qualifying_funds"]
 
-    qualifying_funds = max(
-        bank_confirmed_total - adjustment_total,
-        Decimal("0.00"),
-    )
+    financial_blockers = financial[
+        "financial_integrity_blockers"
+    ]
 
     remaining_deposit = max(
         required_deposit - qualifying_funds,
@@ -100,7 +90,14 @@ def installation_payment_readiness(project):
 
     exception_valid = has_valid_payment_exception(project, msr)
 
-    if exception_valid:
+    if financial_blockers:
+        payment_ready = False
+        explanation = (
+            "Payment records require reconciliation: "
+            + " ".join(financial_blockers)
+        )
+
+    elif exception_valid:
         payment_ready = True
         explanation = (
             "A valid CEO payment exception permits payment after completion. "
@@ -144,5 +141,10 @@ def installation_payment_readiness(project):
         "remaining_deposit": remaining_deposit,
         "ceo_exception_valid": exception_valid,
         "payment_ready": payment_ready,
+        "financial_integrity_blockers": financial_blockers,
+        "payment_information_warnings": financial[
+            "payment_information_warnings"
+        ],
+        "development_preview": False,
         "explanation": explanation,
     }

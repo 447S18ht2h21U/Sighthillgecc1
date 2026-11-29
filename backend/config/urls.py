@@ -280,3 +280,260 @@ urlpatterns += [
         name="completion-certificate-read-6072",
     ),
 ]
+
+
+# STEP 1907P-6218: Development-only Accounts Payable inventory.
+from core import management_accounts_payable_6218
+
+urlpatterns.append(
+    path(
+        "api/accounts-payable/",
+        management_accounts_payable_6218.accounts_payable_register,
+        name="management-accounts-payable-6218",
+    )
+)
+
+
+# STEP 1907P-6221: Protected fictional vendor financial review.
+from core import vendor_obligation_api_6221
+
+urlpatterns += [
+    path(
+        "api/vendor-obligations/",
+        vendor_obligation_api_6221.vendor_obligations,
+        name="vendor-obligations-6221",
+    ),
+    path(
+        "api/vendor-original-invoices/<uuid:invoice_id>/",
+        vendor_obligation_api_6221.vendor_original_invoice,
+        name="vendor-original-invoice-6221",
+    ),
+]
+
+
+# STEP 1907P-6224: Protected fictional vendor payment lifecycle.
+from core import vendor_payment_api_6224
+
+urlpatterns.append(
+    path(
+        "api/vendor-payments/",
+        vendor_payment_api_6224.vendor_payments,
+        name="vendor-payments-6224",
+    )
+)
+
+
+# STEP 1907P-6225: Consolidated fictional Accounts Payable report.
+from core import accounts_payable_reporting_6225
+
+urlpatterns.append(
+    path(
+        "api/accounts-payable-summary/",
+        accounts_payable_reporting_6225.accounts_payable_summary,
+        name="accounts-payable-summary-6225",
+    )
+)
+
+
+# STEP 1907P-6227: Read-only executive financial reporting.
+from core import executive_financial_reporting_6227
+
+urlpatterns.append(
+    path(
+        "api/executive-financial-reports/",
+        executive_financial_reporting_6227.executive_financial_reports,
+        name="executive-financial-reports-6227",
+    )
+)
+
+
+# STEP 1907P-6232: Protected fictional accounting workspace.
+from core import corporate_accounting_api_6232
+
+urlpatterns.append(
+    path(
+        "api/corporate-accounting/",
+        corporate_accounting_api_6232.corporate_accounting,
+        name="corporate-accounting-6232",
+    )
+)
+
+
+# STEP 1907P-6235: Read-only customer receipt accounting sources.
+from core import customer_receipt_accounting_6235
+
+urlpatterns.append(
+    path(
+        "api/customer-receipt-accounting/",
+        customer_receipt_accounting_6235.customer_receipt_accounting,
+        name="customer-receipt-accounting-6235",
+    )
+)
+
+
+# STEP 1907P-6238: Protected project customer accounting review.
+from core import customer_revenue_accounting_6238
+
+urlpatterns.append(
+    path(
+        "api/project-customer-accounting/",
+        customer_revenue_accounting_6238.customer_accounting,
+        name="project-customer-accounting-6238",
+    )
+)
+
+
+# STEP 1907P-6239: Protected distributor accounting source review.
+from core import distributor_accounting_sources_6239
+
+urlpatterns.append(
+    path(
+        "api/distributor-accounting/",
+        distributor_accounting_sources_6239.distributor_accounting,
+        name="distributor-accounting-6239",
+    )
+)
+
+
+# STEP 1907P-6240: Protected vendor accounting source review.
+from core import vendor_accounting_journals_6240
+
+urlpatterns.append(
+    path(
+        "api/vendor-accounting/",
+        vendor_accounting_journals_6240.vendor_accounting,
+        name="vendor-accounting-6240",
+    )
+)
+
+
+# STEP 1907P-6241: Protected fictional project cost accounting.
+from core import project_cost_accounting_sources_6241
+
+urlpatterns.append(
+    path(
+        "api/project-cost-accounting/",
+        project_cost_accounting_sources_6241.project_cost_accounting,
+        name="project-cost-accounting-6241",
+    )
+)
+
+
+# STEP 1907P-6242: Protected project expense accrual accounting.
+from core import project_cost_journals_6242
+
+urlpatterns.append(
+    path(
+        "api/integrated-project-cost/",
+        project_cost_journals_6242.integrated_project_cost,
+        name="integrated-project-cost-6242",
+    )
+)
+
+
+# STEP 1907P-6243: Ledger-derived statements and reconciliation.
+from core import integrated_financial_statements_6243
+
+urlpatterns.append(
+    path(
+        "api/integrated-financial-statements/",
+        integrated_financial_statements_6243.integrated_financial_statements,
+        name="integrated-financial-statements-6243",
+    )
+)
+
+
+# STEP 1907P-6245: Consolidated fictional project accounting.
+from core import project_accounting_workspace_6245
+
+urlpatterns.append(
+    path(
+        "api/project-accounting-workspace/",
+        project_accounting_workspace_6245.project_accounting,
+        name="project-accounting-workspace-6245",
+    )
+)
+
+
+# STEP 1907P-6246: Internal financing review package.
+from core import bank_financing_package_6246
+
+urlpatterns.append(
+    path(
+        "api/bank-financing-package/",
+        bank_financing_package_6246.bank_financing_package,
+        name="bank-financing-package-6246",
+    )
+)
+
+
+# STEP 1907P-6254: Protected payroll obligation source review.
+from core import payroll_obligation_sources_6254
+
+urlpatterns.append(
+    path(
+        "api/payroll-obligation-sources/",
+        payroll_obligation_sources_6254.payroll_obligation_sources,
+        name="payroll-obligation-sources-6254",
+    )
+)
+
+
+# STEP 1907P-6255: Controlled fictional gross payroll obligations.
+from core import payroll_obligations_6255
+
+urlpatterns.append(
+    path(
+        "api/payroll-obligations/",
+        payroll_obligations_6255.payroll_obligations,
+        name="payroll-obligations-6255",
+    )
+)
+
+
+# STEP 1907P-6256: Controlled fictional net compensation.
+from core import net_payroll_6256
+
+urlpatterns.append(
+    path(
+        "api/net-payroll/",
+        net_payroll_6256.net_payroll,
+        name="net-payroll-6256",
+    )
+)
+
+
+# STEP 1907P-6257: Controlled fictional payroll payment lifecycle.
+from core import payroll_payments_6257
+
+urlpatterns.append(
+    path(
+        "api/payroll-payments/",
+        payroll_payments_6257.payroll_payments,
+        name="payroll-payments-6257",
+    )
+)
+
+
+# STEP 1907P-6258: Payroll accounting reconciliation.
+from core import payroll_accounting_6258
+
+urlpatterns.append(
+    path(
+        "api/payroll-accounting/",
+        payroll_accounting_6258.payroll_accounting,
+        name="payroll-accounting-6258",
+    )
+)
+
+
+# STEP 1907P-6259B: Controlled fictional payroll settlement journals.
+from core import payroll_settlement_journals_6259
+
+urlpatterns.append(
+    path(
+        "api/payroll-settlement-journals/",
+        payroll_settlement_journals_6259.payroll_settlement_journals,
+        name="payroll-settlement-journals-6259",
+    )
+)

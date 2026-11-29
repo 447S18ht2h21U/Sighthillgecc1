@@ -1,3 +1,7 @@
+import { IntegratedFinancialStatements6244 } from './IntegratedFinancialStatements6244';
+import { BankFinancingCenter6234 } from './BankFinancingCenter6234';
+import { CorporateAccountingWorkspace6233 } from './CorporateAccountingWorkspace6233';
+import { ExecutiveFinancialReports6227 } from './ExecutiveFinancialReports6227';
 import React, { useEffect, useState } from 'react';
 
 type FinancialReport = {
@@ -21,9 +25,26 @@ const titles: Record<string, string> = {
 
 export function CorporateFinancialReports5457({
   api,
+  initialTarget='',
 }: {
-  api: (path: string) => Promise<ReportResponse>;
+  initialTarget?:string;
+  api: <T>(path: string,method?: string,data?: unknown) => Promise<T>;
 }): React.JSX.Element {
+  const [statementsOpen,setStatementsOpen]=useState(false);
+  const [accountingOpen,setAccountingOpen]=useState(
+    initialTarget==='accounting'||
+    initialTarget.startsWith('accounting:')
+  );
+
+  const [financingOpen,setFinancingOpen]=useState(
+    initialTarget==='financing'
+  );
+
+  const [approvalTarget,setApprovalTarget]=useState(
+    initialTarget.startsWith('accounting:')
+      ?initialTarget.slice('accounting:'.length)
+      :''
+  );
   const [reports, setReports] = useState<FinancialReport[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,7 +53,7 @@ export function CorporateFinancialReports5457({
   useEffect(() => {
     let active = true;
 
-    api('financial-reports/')
+    api<ReportResponse>('financial-reports/')
       .then(data => {
         if (!active) return;
         setReports(data.results);
@@ -53,7 +74,77 @@ export function CorporateFinancialReports5457({
 
   const selected = reports.find(item => item.id === selectedId);
 
+  if(statementsOpen){
+
+    return <IntegratedFinancialStatements6244
+      api={api}
+      onBack={()=>setStatementsOpen(false)}
+    />;
+  }
+
+  if(accountingOpen){
+
+    return <CorporateAccountingWorkspace6233
+      api={api}
+      initialApprovalTarget={approvalTarget}
+      onBack={()=>{
+        setAccountingOpen(false);
+        setApprovalTarget('');
+      }}
+    />;
+  }
+
+  if(financingOpen){
+
+    return <BankFinancingCenter6234
+      api={api}
+      onBack={()=>setFinancingOpen(false)}
+      onAccounting={()=>{
+        setFinancingOpen(false);
+        setApprovalTarget('');
+        setAccountingOpen(true);
+      }}
+    />;
+  }
+
   return (
+    <>
+    <section className="management-section-6113">
+      <h2>Financial Administration</h2>
+      <div className="sales-home-grid-5960b">
+      <button type="button"
+        className="sales-home-card-5960b"
+        onClick={()=>setAccountingOpen(true)}>
+        <strong>Corporate Accounting</strong>
+        <span>
+          Accounting periods, journals, opening balances,
+          general ledger and trial balance.
+        </span>
+      </button>
+      <button type="button"
+        className="sales-home-card-5960b"
+        onClick={()=>setFinancingOpen(true)}>
+        <strong>Bank &amp; SBA Financing Center</strong>
+        <span>Review financial readiness for future financing.</span>
+      </button>
+      </div>
+    </section>
+    <section className="management-section-6113">
+      <h2>Financial Statements and Reconciliation</h2>
+      <button type="button"
+        className="sales-home-card-5960b"
+        onClick={()=>setStatementsOpen(true)}>
+        <strong>Financial Statements</strong>
+        <span>
+          Income Statement, Balance Sheet, Statement of Cash
+          Flows, GECC Internal Statement and explanations of
+          financial differences.
+        </span>
+      </button>
+    </section>
+    <ExecutiveFinancialReports6227 api={api}/>
+    <details style={{marginTop:20}}>
+      <summary>Saved financial reports</summary>
     <section
       aria-label="Corporate Financial Reports"
       style={{
@@ -148,5 +239,7 @@ export function CorporateFinancialReports5457({
         </>
       )}
     </section>
+    </details>
+    </>
   );
 }

@@ -1,0 +1,398 @@
+"""Protected fictional vendor obligation preparation and approval."""
+
+from datetime import date
+from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
+
+from rest_framework.exceptions import (
+    PermissionDenied,
+    ValidationError,
+)
+
+from .documents import canonical_hash
+
+from .financial_reporting_authorization import (
+    require_management_financial_reader,
+)
+
+from .historical_payment_reconciliation_6127 import (
+    require_development_reconciliation,
+)
+
+from .management_accounts_payable_6218 import invoice_row
+
+from .models import (
+    DistributorInvoice,
+    VendorObligation,
+    VendorObligationApproval,
+)
+
+
+SAFE_FLAGS = {
+    "development_only": True,
+    "operational_vendor_liability_created": False,
+    "vendor_payment_authorized": False,
+    "payment_release_authorized": False,
+    "financial_posting_authorized": False,
+    "bank_settlement_verified": False,
+}
+
+
+def require_actor(actor):
+
+    require_development_reconciliation()
+
+    return require_management_financial_reader(actor)
+
+
+def text_value(value,label,limit):
+
+    if not isinstance(value,str):
+        raise ValidationError(label + " is required.")
+
+    value = value.strip()
+
+    if not value or len(value) > limit:
+        raise ValidationError(
+            label + " must contain 1 to "
+            + str(limit) + " characters."
+        )
+
+    return value
+
+
+def financial_source(invoice):
+
+    row = invoice_row(invoice)
+
+    if (
+        row["original_document_verified"] is not True
+        or row["allocations_reconcile"] is not True
+        or row["currency"] != "USD"
+        or Decimal(row["invoice_total"]) <= 0
+        or not row["allocations"]
+        or any(
+            item["allocation_verified"] is not True
+            or item["current_approved_msr"] is not True
+            for item in row["allocations"]
+        )
+    ):
+        raise ValidationError(
+            "Original invoice and project allocation evidence "
+            "must reconcile before financial review."
+        )
+
+    return {
+        "invoice_id":row["invoice_id"],
+        "distributor_name":row["distributor_name"],
+        "invoice_number":row["invoice_number"],
+        "invoice_date":row["invoice_date"],
+        "invoice_total":row["invoice_total"],
+        "currency":row["currency"],
+        "invoice_sha256":row["invoice_sha256"],
+        "allocated_total":row["allocated_total"],
+        "allocations":row["allocations"],
+    }
+
+
+def obligation_payload(obligation):
+
+    return {
+        "invoice_id":str(obligation.invoice_id),
+        "amount":format(obligation.amount,".2f"),
+        "currency":obligation.currency,
+        "payment_terms":obligation.payment_terms,
+        "payment_due_date":obligation.payment_due_date.isoformat(),
+        "source_reference":obligation.source_reference,
+        "review_explanation":obligation.review_explanation,
+        "invoice_sha256":obligation.invoice_sha256,
+        "source_snapshot":obligation.source_snapshot,
+        "prepared_by":str(obligation.prepared_by_id),
+        "preparer_role":obligation.preparer_role,
+        **SAFE_FLAGS,
+    }
+
+
+def approval_payload(obligation,approval):
+
+    return {
+        "obligation_id":str(obligation.pk),
+        "source_digest":obligation.source_digest,
+        "prepared_by":str(obligation.prepared_by_id),
+        "preparer_role":obligation.preparer_role,
+        "approved_by":str(approval.approved_by_id),
+        "reviewer_role":approval.reviewer_role,
+        "approved_at":approval.approved_at.isoformat(),
+        **SAFE_FLAGS,
+    }
+
+
+def validate_retained(obligation):
+
+    if (
+        obligation.development_only is not True
+        or obligation.currency != "USD"
+        or obligation.preparer_role not in (
+            "CEO","COMPTROLLER"
+        )
+        or obligation.amount <= 0
+        or obligation.invoice_sha256
+            != obligation.invoice.content_sha256
+        or canonical_hash(obligation_payload(obligation))
+            != obligation.source_digest
+        or obligation.amount
+            != obligation.invoice.invoice_total
+        or obligation.source_snapshot
+            != financial_source(obligation.invoice)
+    ):
+        raise ValidationError(
+            "Retained vendor obligation evidence requires review."
+        )
+
+    approval = VendorObligationApproval.objects.filter(
+        obligation=obligation
+    ).first()
+
+    if approval is not None:
+
+        if (
+            approval.development_only is not True
+            or approval.approved_by_id
+                == obligation.prepared_by_id
+            or approval.reviewer_role
+                not in ("CEO","COMPTROLLER")
+            or approval.reviewer_role
+                == obligation.preparer_role
+            or approval.approved_at < obligation.created_at
+            or approval.approved_source_digest
+                != obligation.source_digest
+            or canonical_hash(
+                approval_payload(obligation,approval)
+            ) != approval.evidence_digest
+        ):
+            raise ValidationError(
+                "Retained independent approval requires review."
+            )
+
+    return approval
+
+
+def serialize_obligation(actor,obligation):
+
+    current = require_actor(actor)
+
+    approval = validate_retained(obligation)
+
+    return {
+        **obligation_payload(obligation),
+        "obligation_id":str(obligation.pk),
+        "source_digest":obligation.source_digest,
+        "prepared_at":obligation.created_at.isoformat(),
+        "status":(
+            "APPROVED_FICTIONAL"
+            if approval is not None
+            else "AWAITING_INDEPENDENT_APPROVAL"
+        ),
+        "approval_available":(
+            approval is None
+            and current.pk != obligation.prepared_by_id
+            and current.role != obligation.preparer_role
+        ),
+        "approval":(
+            {
+                **approval_payload(obligation,approval),
+                "approval_id":str(approval.pk),
+                "evidence_digest":approval.evidence_digest,
+            }
+            if approval is not None else None
+        ),
+        "approved_fictional_obligation_amount":(
+            format(obligation.amount,".2f")
+            if approval is not None else None
+        ),
+        "actual_outstanding_vendor_balance":None,
+        "actual_vendor_payment_total":None,
+    }
+
+
+@transaction.atomic
+def prepare_obligation(
+    *,
+    actor,
+    invoice_id,
+    payment_terms,
+    payment_due_date,
+    source_reference,
+    review_explanation,
+    invoice_examined,
+    financial_details_confirmed,
+    fictional_confirmed,
+):
+
+    current = require_actor(actor)
+
+    if (
+        invoice_examined is not True
+        or financial_details_confirmed is not True
+        or fictional_confirmed is not True
+    ):
+        raise ValidationError(
+            "Explicit fictional invoice financial review is required."
+        )
+
+    invoice = DistributorInvoice.objects.select_for_update().filter(
+        pk=invoice_id
+    ).first()
+
+    if invoice is None:
+        raise ValidationError("Distributor invoice not found.")
+
+    if VendorObligation.objects.filter(
+        invoice=invoice
+    ).exists():
+        raise ValidationError(
+            "A vendor obligation already exists for this invoice."
+        )
+
+    if type(payment_due_date) is not date:
+        raise ValidationError("An explicit payment due date is required.")
+
+    if payment_due_date < invoice.invoice_date:
+        raise ValidationError(
+            "Payment due date cannot precede the invoice date."
+        )
+
+    source = financial_source(invoice)
+
+    obligation = VendorObligation(
+        invoice=invoice,
+        amount=invoice.invoice_total,
+        currency=invoice.currency,
+        payment_terms=text_value(
+            payment_terms,"Payment terms",250
+        ),
+        payment_due_date=payment_due_date,
+        source_reference=text_value(
+            source_reference,"Payment terms reference",250
+        ),
+        review_explanation=text_value(
+            review_explanation,"Financial review explanation",2000
+        ),
+        invoice_sha256=invoice.content_sha256,
+        source_snapshot=source,
+        prepared_by=current,
+        preparer_role=current.role,
+        development_only=True,
+    )
+
+    obligation.source_digest = canonical_hash(
+        obligation_payload(obligation)
+    )
+
+    obligation.save(force_insert=True)
+
+    return serialize_obligation(current,obligation)
+
+
+@transaction.atomic
+def approve_obligation(
+    *,
+    actor,
+    obligation_id,
+    expected_source_digest,
+    invoice_examined,
+    reviewed,
+    fictional_confirmed,
+):
+
+    current = require_actor(actor)
+
+    if (
+        invoice_examined is not True
+        or reviewed is not True
+        or fictional_confirmed is not True
+    ):
+        raise ValidationError(
+            "Explicit independent fictional financial review is required."
+        )
+
+    obligation = VendorObligation.objects.select_for_update().filter(
+        pk=obligation_id
+    ).first()
+
+    if obligation is None:
+        raise ValidationError("Vendor obligation not found.")
+
+    DistributorInvoice.objects.select_for_update().get(
+        pk=obligation.invoice_id
+    )
+
+    if (
+        current.pk == obligation.prepared_by_id
+        or current.role == obligation.preparer_role
+    ):
+        raise PermissionDenied(
+            "The other management officer must approve this obligation."
+        )
+
+    if expected_source_digest != obligation.source_digest:
+        raise ValidationError(
+            "Obligation details changed. Refresh before reviewing."
+        )
+
+    if validate_retained(obligation) is not None:
+        raise ValidationError(
+            "This vendor obligation has already been approved."
+        )
+
+    approval = VendorObligationApproval(
+        obligation=obligation,
+        approved_by=current,
+        reviewer_role=current.role,
+        approved_at=timezone.now(),
+        approved_source_digest=obligation.source_digest,
+        development_only=True,
+    )
+
+    approval.evidence_digest = canonical_hash(
+        approval_payload(obligation,approval)
+    )
+
+    approval.save(force_insert=True)
+
+    return serialize_obligation(current,obligation)
+
+
+def list_obligations(actor):
+
+    current = require_actor(actor)
+
+    rows = []
+    review_required = []
+
+    for obligation in VendorObligation.objects.select_related(
+        "invoice","prepared_by"
+    ).order_by("payment_due_date","pk"):
+
+        try:
+
+            rows.append(
+                serialize_obligation(current,obligation)
+            )
+
+        except ValidationError:
+
+            review_required.append({
+                "obligation_id":str(obligation.pk),
+                "invoice_id":str(obligation.invoice_id),
+                "reason":"Retained financial evidence requires review.",
+            })
+
+    return {
+        "obligations":rows,
+        "review_required":review_required,
+        "actor_role":current.role,
+        **SAFE_FLAGS,
+    }

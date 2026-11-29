@@ -1,0 +1,209 @@
+.vwp-workspace {
+  color:#142B3B;
+  max-width:100%;
+  min-width:0;
+  line-height:1.5;
+}
+
+.vwp-controls {
+  display:flex;
+  align-items:flex-end;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:18px 0;
+}
+
+.vwp-controls label {
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  font-size:13px;
+  font-weight:600;
+}
+
+.vwp-controls input {
+  min-height:40px;
+  padding:8px;
+  border:1px solid #D7E3E7;
+  border-radius:5px;
+  color:#142B3B;
+  background:#FFFFFF;
+}
+
+.vwp-document-heading {
+  text-align:center;
+  border-bottom:2px solid #142B3B;
+  padding:18px 10px;
+  margin-bottom:16px;
+}
+
+.vwp-document-heading h2 {
+  font-size:24px;
+  margin:10px 0;
+}
+
+.vwp-document-heading p {
+  margin:4px 0;
+}
+
+.vwp-brand {
+  color:#087F75;
+  font-size:30px;
+  font-weight:700;
+  letter-spacing:1px;
+}
+
+.vwp-week {
+  font-weight:600;
+}
+
+.vwp-notice {
+  background:#FFF8EA;
+  border:1px solid #E1CC9F;
+  border-radius:6px;
+  padding:14px 16px;
+  margin:16px 0;
+}
+
+.vwp-notice p {
+  margin-bottom:0;
+}
+
+.vwp-totals {
+  display:grid;
+  grid-template-columns:
+    repeat(auto-fit,minmax(min(100%,210px),1fr));
+  gap:12px;
+  margin:18px 0 24px;
+}
+
+.vwp-totals>div {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  padding:16px;
+  border:1px solid #D7E3E7;
+  border-radius:6px;
+  background:#FFFFFF;
+}
+
+.vwp-totals span {
+  font-size:13px;
+}
+
+.vwp-totals strong {
+  color:#087F75;
+  font-size:22px;
+  font-variant-numeric:tabular-nums;
+}
+
+.vwp-section {
+  margin:24px 0;
+}
+
+.vwp-section h3 {
+  margin:0 0 12px;
+  font-size:17px;
+}
+
+.vwp-table-wrap {
+  overflow-x:auto;
+}
+
+.vwp-table {
+  width:100%;
+  border-collapse:collapse;
+}
+
+.vwp-table-wrap .vwp-table {
+  min-width:610px;
+}
+
+.vwp-table th,
+.vwp-table td {
+  border-bottom:1px solid #D7E3E7;
+  padding:12px 10px;
+  text-align:left;
+  vertical-align:top;
+}
+
+.vwp-table thead th {
+  color:#FFFFFF;
+  background:#142B3B;
+  font-size:13px;
+}
+
+.vwp-table tbody th {
+  font-weight:500;
+}
+
+.vwp-table td,
+.vwp-table th:not(:first-child) {
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+
+.vwp-table tfoot {
+  font-weight:700;
+  background:#F7F8F5;
+}
+
+.vwp-project-details {
+  margin:8px 0 0;
+}
+
+.vwp-project-details summary,
+.vwp-operational summary {
+  color:#087F75;
+  cursor:pointer;
+  font-size:13px;
+  font-weight:600;
+}
+
+.vwp-project {
+  padding:10px;
+  border:1px solid #D7E3E7;
+  border-radius:5px;
+  margin:8px 0;
+  font-size:12px;
+}
+
+.vwp-project p {
+  margin:5px 0;
+}
+
+.vwp-reference {
+  overflow-wrap:anywhere;
+  font-size:11px;
+}
+
+.vwp-muted {
+  color:#52656E;
+  font-size:13px;
+}
+
+.vwp-error {
+  color:#922C22;
+  background:#FFF3F1;
+  border:1px solid #E6BAB4;
+  border-radius:6px;
+  padding:12px;
+}
+
+.vwp-document-footer {
+  border-top:1px solid #D7E3E7;
+  padding-top:12px;
+  color:#52656E;
+  font-size:11px;
+}
+
+.vwp-document-footer p {
+  margin:5px 0;
+}
+
+.vwp-operational {
+  margin-top:24px;
+  border:1px solid #D7E3E7;
+  border-radius:6px;
+  padding:14px;
+}

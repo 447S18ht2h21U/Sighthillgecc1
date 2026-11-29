@@ -1,4 +1,4 @@
-"""Authenticated, Comptroller-only corporate financial reporting API.
+"""Authenticated financial management corporate reporting API.
 
 Routes are deliberately not registered until API security tests pass.
 Report calculations, approvals, and audit evidence remain service-owned.
@@ -21,6 +21,7 @@ from .corporate_reporting_services import (
 from .financial_report_services import approve_financial_report
 from .financial_reporting_authorization import (
     require_financial_reporting_role,
+    require_management_financial_reader,
 )
 from .models import FinancialReport, Role
 
@@ -84,6 +85,16 @@ def _authorized_actor(request, operation="read"):
     from django.conf import settings as financial_settings
     from rest_framework.exceptions import PermissionDenied
 
+    if operation not in ("read", "create", "approve"):
+        raise PermissionDenied(
+            "Unsupported financial report operation."
+        )
+
+    if operation == "read":
+        return require_management_financial_reader(
+            request.user
+        )
+
     ceo_policy = (
         getattr(
             financial_settings,
@@ -92,31 +103,19 @@ def _authorized_actor(request, operation="read"):
         ) is True
     )
 
-    if not ceo_policy:
-        return require_financial_reporting_role(
-            request.user, Role.COMPTROLLER
-        )
-
     if operation == "create":
         return require_financial_reporting_role(
             request.user, Role.COMPTROLLER
         )
 
-    if operation == "approve":
-        return require_financial_reporting_role(
-            request.user, Role.CEO
-        )
+    required_role = (
+        Role.CEO if ceo_policy
+        else Role.COMPTROLLER
+    )
 
-    if operation == "read":
-        if getattr(request.user, "role", None) == Role.CEO:
-            return require_financial_reporting_role(
-                request.user, Role.CEO
-            )
-        return require_financial_reporting_role(
-            request.user, Role.COMPTROLLER
-        )
-
-    raise PermissionDenied("Unsupported financial report operation.")
+    return require_financial_reporting_role(
+        request.user, required_role
+    )
 
 
 def _no_store(response):

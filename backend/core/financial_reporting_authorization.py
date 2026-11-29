@@ -47,3 +47,35 @@ def require_financial_reporting_role(actor, required_role):
         )
 
     return current_actor
+
+
+def require_management_financial_reader(actor):
+    """Read-only financial authority for active CEO and Comptroller accounts."""
+
+    if not getattr(actor, "is_authenticated", False):
+        raise PermissionDenied(
+            "Authenticated financial management account required."
+        )
+
+    actor_id = getattr(actor, "pk", None)
+
+    if actor_id is None:
+        raise PermissionDenied(
+            "Active financial management account required."
+        )
+
+    current = User.objects.filter(
+        pk=actor_id,
+        is_active=True,
+        role__in=(Role.CEO, Role.COMPTROLLER),
+    ).first()
+
+    if (
+        current is None
+        or getattr(actor, "role", None) != current.role
+    ):
+        raise PermissionDenied(
+            "Current CEO or Comptroller authority required."
+        )
+
+    return current

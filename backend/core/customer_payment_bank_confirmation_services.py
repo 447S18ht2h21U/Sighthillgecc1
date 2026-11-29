@@ -8,7 +8,10 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from .contractor_services import require_comptroller
+from .customer_payment_authority_6088 import (
+    require_payment_verifier,
+    require_independent_payment_review,
+)
 from .models import (
     CustomerPayment,
     CustomerPaymentAdjustment,
@@ -17,6 +20,9 @@ from .models import (
     Project,
 )
 from .services import audit
+from .customer_payment_confirmation_choices_6111 import (
+    validate_confirmation,
+)
 
 
 EASTERN = ZoneInfo("America/New_York")
@@ -40,16 +46,13 @@ def confirm_customer_payment_bank_availability(
 ):
     """Record one irreversible, audited bank-availability confirmation."""
 
-    require_comptroller(actor)
+    actor = require_payment_verifier(actor)
 
     bank_reference = _required_text(
         bank_reference, "Bank reference"
     )
     confirmation_method = _required_text(
         confirmation_method, "Confirmation method"
-    )
-    confirmation_note = _required_text(
-        confirmation_note, "Confirmation explanation"
     )
 
     if not isinstance(confirmation_date, date) or isinstance(
@@ -67,6 +70,14 @@ def confirm_customer_payment_bank_availability(
     payment = CustomerPayment.objects.select_for_update().get(
         pk=payment_id
     )
+    require_independent_payment_review(actor, payment)
+
+    confirmation_method, confirmation_note = validate_confirmation(
+        payment.payment_method,
+        confirmation_method,
+        confirmation_note,
+    )
+
     msr = MSR.objects.select_for_update().get(pk=payment.msr_id)
 
     if payment.project_id != project.pk or msr.project_id != project.pk:

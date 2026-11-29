@@ -43,7 +43,7 @@ export function OperationalWeeklyPayroll5465(): React.JSX.Element {
         }
 
         const result = await response.json() as PayrollResponse;
-        if (result.scope !== 'COMPTROLLER_COMPANY_WIDE' ||
+        if (result.scope !== 'MANAGEMENT_COMPANY_WIDE' ||
             result.read_only !== true ||
             !Array.isArray(result.rows)) {
           throw new Error('Unexpected payroll authorization response.');
@@ -66,7 +66,7 @@ export function OperationalWeeklyPayroll5465(): React.JSX.Element {
 
   return (
     <section aria-label="Operational weekly payroll register">
-      <p><strong>Company-wide payroll — Comptroller</strong></p>
+      <p><strong>Company-wide payroll — Financial Management</strong></p>
       <p>
         Read-only obligations. Recorded payment dates do not independently
         verify bank settlement. No payment or approval actions are enabled.

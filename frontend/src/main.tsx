@@ -1,6 +1,11 @@
+import { ManagementAccountsPayable6218 } from './ManagementAccountsPayable6218';
+import { ForecastEstimateManagement6200 } from './ForecastEstimateManagement6200';
+import { ManagementProjectFinance6214 } from './ManagementProjectFinance6214';
+import { CompensationPlans6170 } from './CompensationPlans6170';
+import { FinancialManagementHome6113 } from './FinancialManagementHome6113';
 import { InstallationReadinessWorklist5981 } from './InstallationReadinessWorklist5981';
 import { UnifiedInstallationSchedule5979 } from './UnifiedInstallationSchedule5979';
-import { InstallationManagerHome5968, InstallationManagerSupport5968 } from './InstallationManagerHome5968';
+import { InstallationManagerHome5968 } from './InstallationManagerHome5968';
 import { DistributorInvoiceWorkspace6007 } from './DistributorInvoiceWorkspace6007';
 import { TechnicianHome5966 } from './TechnicianHome5966';
 import { SalesManagerHome5964 } from './SalesManagerHome5964';
@@ -38,6 +43,7 @@ import { TechnicianAssignments } from './TechnicianAssignments';
 import { AuditHistory } from './AuditHistory';
 import { ContractorDirectory } from './ContractorDirectory';
 import { PayrollWorkspacePreview4325 } from './PayrollWorkspacePreview4325';
+import { ManagementProjectPayroll6193 } from './ManagementProjectPayroll6193';
 import { OperationalWeeklyPayroll5465 } from './OperationalWeeklyPayroll5465';
 import type { PayrollRole4325 } from './PayrollWorkspacePreview4325';
 import { CorporateFinancialReports5457 } from './CorporateFinancialReports5457';
@@ -162,7 +168,7 @@ function App(){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null), [reason,setReason]=useState(''), [history,setHistory]=useState<MSR[]>([]);
  const [documents,setDocuments]=useState<PreparedDocument[]>([]);
  const [primaryWorkCategory,setPrimaryWorkCategory]=useState('');
- const [panel,setPanel]=useState<'installationManagerHome'|'managerPayments'|'managerEquipment'|'technicianHome'|'managerHome'|'salesWorkspace'|'projects'|'dashboard'|'installation'|'customer'|'project'|'accounts'|'customers'|'audit'|'completionInspection'|'technicianAssignments'|'contractorDirectory'|'marketingMsrs'|'visibleMsrs' | 'productCatalog' | 'customerPayments'|'salesHistory'|'financialReports'|'payrollPreview'>('projects');
+ const [panel,setPanel]=useState<'financialManagementHome'|'installationManagerHome'|'managerPayments'|'managerEquipment'|'technicianHome'|'managerHome'|'salesWorkspace'|'projects'|'dashboard'|'installation'|'customer'|'project'|'accounts'|'customers'|'audit'|'completionInspection'|'technicianAssignments'|'contractorDirectory'|'marketingMsrs'|'visibleMsrs' | 'productCatalog' | 'customerPayments'|'salesHistory'|'financialReports'|'payrollPreview'|'compensationPlans'|'projectCompletionReview'|'projectProfitability'|'forecastEstimateReview'|'accountsPayable'>('projects');
   const [installationTask5968,setInstallationTask5968]=
     useState<'readiness'|'scheduling'|'inspections'>('readiness');
   const [scheduleTab5968,setScheduleTab5968]=
@@ -224,9 +230,9 @@ function App(){
  }
  useEffect(()=>{void (async()=>{await csrf();try{const actor=await api<Person>('me/');if(['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(actor.role)){await load();setPanel(actor.role==='SALES_ASSOCIATE'
       ?'salesWorkspace'
-      :actor.role==='SALES_MANAGER'?'managerHome':'projects');}else if(actor.role==='MARKETING'){setPanel('marketingMsrs');}else{setPanel(
+      :actor.role==='SALES_MANAGER'?'managerHome':'financialManagementHome');}else if(actor.role==='MARKETING'){setPanel('marketingMsrs');}else{setPanel(
       actor.role==='INSTALLATION_MANAGER'?'installationManagerHome':
-      actor.role==='TECHNICIAN'?'technicianHome':'dashboard'
+      actor.role==='TECHNICIAN'?'technicianHome':actor.role==='CEO'?'financialManagementHome':'dashboard'
     );}setUser(actor);}catch{/* A signed-out browser opens the login form. */}finally{setReady(true);}})();},[]);
  useEffect(()=>{
   if(!user)return;
@@ -397,7 +403,8 @@ function App(){
      user?.role==='SALES_ASSOCIATE' ? 'salesWorkspace' :
      user?.role==='SALES_MANAGER' ? 'managerHome' :
 
-     user?.role==='COMPTROLLER' ? 'projects' :
+     ['COMPTROLLER','CEO'].includes(user?.role??'')
+       ? 'financialManagementHome' :
      user?.role==='MARKETING' ? 'marketingMsrs' :
      'dashboard';
 
@@ -412,9 +419,9 @@ function App(){
  if(!ready)return <main><p>Opening workspace...</p></main>;
  if(!user)return <main className="login"><div className="gecc-login-identity"><strong><span className="gecc-login-line">Green Energy</span><span className="gecc-login-line">Contracting Corporation</span></strong><span>Business Operations &amp; Management System</span></div><h1>Sign in</h1><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(async()=>{await csrf();await api('dev-login/','POST',Object.fromEntries(f));await csrf();const actor=await api<Person>('me/');if(['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(actor.role)){await load();setPanel(actor.role==='SALES_ASSOCIATE'
       ?'salesWorkspace'
-      :actor.role==='SALES_MANAGER'?'managerHome':'projects');}else if(actor.role==='MARKETING'){setPanel('marketingMsrs');}else{setPanel(
+      :actor.role==='SALES_MANAGER'?'managerHome':'financialManagementHome');}else if(actor.role==='MARKETING'){setPanel('marketingMsrs');}else{setPanel(
       actor.role==='INSTALLATION_MANAGER'?'installationManagerHome':
-      actor.role==='TECHNICIAN'?'technicianHome':'dashboard'
+      actor.role==='TECHNICIAN'?'technicianHome':actor.role==='CEO'?'financialManagementHome':'dashboard'
     );}setUser(actor);});}}><label>Username<input name="username" autoComplete="username" required/></label><label>Password<input name="password" type="password" autoComplete="current-password" required/></label><button disabled={busy}>Sign in</button></form>{error&&<p role="alert" className="error">{error}</p>}<div className="login-bottom"><div className="login-product-brand">VERIDIAN</div><p className="login-platform-tagline">Integrated Business Platform</p><p className="login-environment">Local Development Environment</p><div className="login-credit-bar"><BrandedFooter versionLabel={APP_VERSION_LABEL} /></div></div></main>;
  const managerCanCorrect=Boolean(
     selected?.pending?.status==='SUBMITTED' &&
@@ -448,7 +455,363 @@ function App(){
    ) &&
    snapshot.payment_terms.trim()
  );
- return <><header><div className="brand">VERIDIAN <span>Business Operations &amp; Management System</span></div><div>{user.username} <span className="badge">{user.role.replaceAll('_',' ')}</span><button className="quiet" onClick={()=>void run(async()=>{await api('logout/','POST',{});setUser(null);setSelected(null);setInstallationFocusId(null);setPanel('projects');})}>Sign out</button></div></header><main className={
+ if (
+    panel==='financialManagementHome' &&
+    ['COMPTROLLER','CEO'].includes(user.role)
+  ) {
+    return <>
+      <header><div className="brand">VERIDIAN <span>Business Operations &amp; Management System</span></div><div>{user.username} <span className="badge">{user.role.replaceAll('_',' ')}</span><button className="quiet" onClick={()=>void run(async()=>{await api('logout/','POST',{});setUser(null);setSelected(null);setInstallationFocusId(null);setPanel('projects');})}>Sign out</button></div></header>
+      <main className="financial-page-6104">
+        {error&&<div role="alert" className="error">{error}</div>}
+
+        <FinancialManagementHome6113
+          key={user.id}
+          api={api}
+          actorRole={user.role}
+          onNavigate={(destination,projectId)=>{
+            setSelected(null);
+            setInstallationFocusId(null);
+            setEvidenceProjectId(projectId||'');
+            setWorkflowIntent('none');
+            setError('');
+            setPanel(destination);
+          }}
+          onPayments={projectId=>{
+            setEvidenceProjectId(projectId);
+            setPanel('customerPayments');
+          }}
+        />
+
+        <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
+      </main>
+    </>;
+  }
+
+  if (
+    (panel==='projectCompletionReview'||
+      panel==='projectProfitability') &&
+    ['COMPTROLLER','CEO'].includes(user.role)
+  ) {
+    return <>
+      <header>
+        <div className="brand">
+          VERIDIAN <span>Business Operations &amp; Management System</span>
+        </div>
+
+        <div>
+          {user.username}{' '}
+          <span className="badge">
+            {user.role.replaceAll('_',' ')}
+          </span>
+
+          <button className="quiet"
+            onClick={()=>void run(async()=>{
+              await api('logout/','POST',{});
+              setUser(null);
+              setSelected(null);
+              setInstallationFocusId(null);
+              setEvidenceProjectId('');
+              setPanel('projects');
+            })}>
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <main className="financial-page-6104">
+        <h1>
+          {panel==='projectCompletionReview'
+            ?'Project Completion Review'
+            :'Project Profitability'}
+        </h1>
+
+        <nav className="financial-nav-6104"
+          aria-label="Management navigation">
+          <button type="button"
+            disabled={busy}
+            onClick={returnHome5726}>
+            Home
+          </button>
+        </nav>
+
+        {error&&<div role="alert" className="error">
+          {error}
+        </div>}
+
+        <ManagementProjectFinance6214
+          key={user.id+':'+panel}
+          api={api}
+          workspace={panel}
+          initialProjectId={evidenceProjectId}
+        />
+
+        <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
+      </main>
+    </>;
+  }
+
+  if (
+    panel==='financialReports' &&
+    ['COMPTROLLER','CEO'].includes(user.role)
+  ) {
+    return <>
+      <header>
+        <div className="brand">
+          VERIDIAN <span>Business Operations &amp; Management System</span>
+        </div>
+        <div>
+          {user.username}{' '}
+          <span className="badge">
+            {user.role.replaceAll('_',' ')}
+          </span>
+          <button className="quiet"
+            onClick={()=>void run(async()=>{
+              await api('logout/','POST',{});
+              setUser(null);
+              setSelected(null);
+              setInstallationFocusId(null);
+              setEvidenceProjectId('');
+              setPanel('projects');
+            })}>
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <main className="financial-page-6104">
+        <h1>Corporate Financial Reports</h1>
+
+        <nav className="financial-nav-6104"
+          aria-label="Management navigation">
+          <button type="button"
+            disabled={busy}
+            onClick={returnHome5726}>
+            Home
+          </button>
+        </nav>
+
+        {error&&<div role="alert" className="error">
+          {error}
+        </div>}
+
+        <CorporateFinancialReports5457
+          key={user.id+':corporate-finance:'+evidenceProjectId}
+          api={api}
+          initialTarget={evidenceProjectId}
+        />
+
+        <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
+      </main>
+    </>;
+  }
+
+  if (
+    panel==='forecastEstimateReview' &&
+    ['COMPTROLLER','CEO'].includes(user.role)
+  ) {
+    return <>
+      <header>
+        <div className="brand">
+          VERIDIAN <span>Business Operations &amp; Management System</span>
+        </div>
+
+        <div>
+          {user.username}{' '}
+          <span className="badge">
+            {user.role.replaceAll('_',' ')}
+          </span>
+
+          <button className="quiet"
+            onClick={()=>void run(async()=>{
+              await api('logout/','POST',{});
+              setUser(null);
+              setSelected(null);
+              setInstallationFocusId(null);
+              setEvidenceProjectId('');
+              setPanel('projects');
+            })}>
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <main className="financial-page-6104">
+        <h1>Forecast Expense Review</h1>
+
+        <nav className="financial-nav-6104"
+          aria-label="Management navigation">
+
+          <button type="button"
+            disabled={busy}
+            onClick={returnHome5726}>
+            Home
+          </button>
+
+          <button type="button"
+            className="quiet"
+            disabled={busy}
+            onClick={()=>setPanel('payrollPreview')}>
+            Payroll
+          </button>
+
+        </nav>
+
+        {error&&<div role="alert" className="error">
+          {error}
+        </div>}
+
+        <ForecastEstimateManagement6200
+          key={user.id+':'+evidenceProjectId}
+          api={api}
+          initialProjectId={evidenceProjectId}
+        />
+
+        <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
+      </main>
+    </>;
+  }
+
+  if (
+    panel==='accountsPayable' &&
+    ['COMPTROLLER','CEO'].includes(user.role)
+  ) {
+    return <>
+      <header>
+        <div className="brand">
+          VERIDIAN <span>Business Operations &amp; Management System</span>
+        </div>
+
+        <div>
+          {user.username}{' '}
+          <span className="badge">
+            {user.role.replaceAll('_',' ')}
+          </span>
+
+          <button className="quiet"
+            onClick={()=>void run(async()=>{
+              await api('logout/','POST',{});
+              setUser(null);
+              setSelected(null);
+              setInstallationFocusId(null);
+              setEvidenceProjectId('');
+              setPanel('projects');
+            })}>
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <main className="financial-page-6104">
+        <h1>Accounts Payable</h1>
+
+        <nav className="financial-nav-6104"
+          aria-label="Management navigation">
+          <button type="button"
+            disabled={busy}
+            onClick={returnHome5726}>
+            Home
+          </button>
+        </nav>
+
+        {error&&<div role="alert" className="error">
+          {error}
+        </div>}
+
+        <ManagementAccountsPayable6218
+          key={user.id+':'+evidenceProjectId}
+          api={api}
+          initialInvoiceId={evidenceProjectId}
+        />
+
+        <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
+      </main>
+    </>;
+  }
+
+  if (
+    panel==='compensationPlans' &&
+    ['COMPTROLLER','CEO'].includes(user.role)
+  ) {
+    return <>
+      <header>
+        <div className="brand">
+          VERIDIAN <span>Business Operations &amp; Management System</span>
+        </div>
+        <div>
+          {user.username}{' '}
+          <span className="badge">
+            {user.role.replaceAll('_',' ')}
+          </span>
+          <button className="quiet"
+            onClick={()=>void run(async()=>{
+              await api('logout/','POST',{});
+              setUser(null);
+              setSelected(null);
+              setInstallationFocusId(null);
+              setEvidenceProjectId('');
+              setPanel('projects');
+            })}>
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <main className="financial-page-6104">
+        <h1>Compensation Plans</h1>
+
+        <nav className="financial-nav-6104"
+          aria-label="Management navigation">
+          <button type="button"
+            disabled={busy}
+            onClick={returnHome5726}>
+            Home
+          </button>
+        </nav>
+
+        {error&&<div role="alert" className="error">
+          {error}
+        </div>}
+
+        <CompensationPlans6170 key={user.id} api={api}
+          initiallyExpanded={true}/>
+
+        <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
+      </main>
+    </>;
+  }
+
+  if (
+    panel==='customerPayments' &&
+    ['COMPTROLLER','CEO'].includes(user.role)
+  ) {
+    return <>
+      <header><div className="brand">VERIDIAN <span>Business Operations &amp; Management System</span></div><div>{user.username} <span className="badge">{user.role.replaceAll('_',' ')}</span><button className="quiet" onClick={()=>void run(async()=>{await api('logout/','POST',{});setUser(null);setSelected(null);setInstallationFocusId(null);setPanel('projects');})}>Sign out</button></div></header>
+      <main className="financial-page-6104">
+        <h1>Customer Payments</h1>
+
+        <nav className="financial-nav-6104">
+          <button type="button" disabled={busy}
+            onClick={returnHome5726}>Home</button>
+        </nav>
+
+        {error&&<div role="alert" className="error">{error}</div>}
+
+        <CustomerPayments4716
+          key={user.id}
+          api={api}
+          actorRole={user.role}
+          actorId={user.id}
+          selectedProjectId={evidenceProjectId}
+          embeddedNavigation={false}
+          onBack={returnHome5726}
+        />
+
+        <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
+      </main>
+    </>;
+  }
+
+  return <><header><div className="brand">VERIDIAN <span>Business Operations &amp; Management System</span></div><div>{user.username} <span className="badge">{user.role.replaceAll('_',' ')}</span><button className="quiet" onClick={()=>void run(async()=>{await api('logout/','POST',{});setUser(null);setSelected(null);setInstallationFocusId(null);setPanel('projects');})}>Sign out</button></div></header><main className={
       ['SALES_ASSOCIATE','SALES_MANAGER','TECHNICIAN','INSTALLATION_MANAGER'].includes(user.role)
       ?'sales-workspace-5960b':''
     }>
@@ -496,7 +859,7 @@ function App(){
       panel==='salesHistory'?'Sales history':
       panel==='visibleMsrs'?'Commercial records':
       panel==='installation'?'Installation Scheduling':'Sales'
-      :panel==='salesWorkspace'?'Sales Home':panel==='payrollPreview'?'Payroll - Design Preview':panel==='financialReports'?'Corporate Financial Reports':panel==='customerPayments'?'Customer Payments':panel==='productCatalog'?'Product Catalog':panel==='contractorDirectory'?'Contractor Directory':panel==='technicianAssignments'?'Technician Assignments':panel==='installation'?'Installation Scheduling':panel==='dashboard'?'Project Status Dashboard':panel==='visibleMsrs'?'Commercial Records':panel==='salesHistory'?'Sales Opportunity History':'Customers & projects'}</h1></div><div className="actions">{panel!=='salesWorkspace'&&panel!=='contractorDirectory'&&panel!=='visibleMsrs'&&panel!=='productCatalog'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<button className="quiet" onClick={()=>void run(()=>refresh(selected?.id))} disabled={busy}>Refresh</button>}{panel!=='salesWorkspace'&&panel!=='contractorDirectory'&&panel!=='visibleMsrs'&&panel!=='productCatalog'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<><button onClick={()=>setPanel('customer')}>Add customer</button><button disabled={busy} onClick={()=>void run(async()=>{await load();setProjectCustomerId('');setPanel('project');})}>Create project</button></>}</div></div>
+      :panel==='salesWorkspace'?'Sales Home':panel==='payrollPreview'?(['CEO','COMPTROLLER'].includes(user.role)?'Payroll':'Payroll - Design Preview'):panel==='financialReports'?'Corporate Financial Reports':panel==='customerPayments'?'Customer Payments':panel==='productCatalog'?'Product Catalog':panel==='contractorDirectory'?'Contractor Directory':panel==='technicianAssignments'?'Technician Assignments':panel==='installation'?'Installation Scheduling':panel==='dashboard'?'Project Status Dashboard':panel==='visibleMsrs'?'Commercial Records':panel==='salesHistory'?'Sales Opportunity History':'Customers & projects'}</h1></div><div className="actions">{panel!=='salesWorkspace'&&panel!=='contractorDirectory'&&panel!=='visibleMsrs'&&panel!=='productCatalog'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<button className="quiet" onClick={()=>void run(()=>refresh(selected?.id))} disabled={busy}>Refresh</button>}{panel!=='payrollPreview'&&panel!=='salesWorkspace'&&panel!=='contractorDirectory'&&panel!=='visibleMsrs'&&panel!=='productCatalog'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<><button onClick={()=>setPanel('customer')}>Add customer</button><button disabled={busy} onClick={()=>void run(async()=>{await load();setProjectCustomerId('');setPanel('project');})}>Create project</button></>}</div></div>
  {error&&<div role="alert" className="error">{error}</div>}
 
 {user.role==='INSTALLATION_MANAGER'?
@@ -670,7 +1033,10 @@ function App(){
         }}>Add customer</button>}
   </nav>
   :
-<div className="veridian-navigation-row" style={{display:"flex",flexWrap:"nowrap",overflowX:"auto",gap:"8px",alignItems:"center",whiteSpace:"nowrap",paddingBottom:"6px"}}><button type="button" disabled={busy} onClick={returnHome5726} aria-label="Home" style={{background:"#087F75",color:"#FFFFFF",border:"1px solid #087F75",borderRadius:4,padding:"10px 14px",fontWeight:700,display:"inline-flex",alignItems:"center",gap:8,cursor:busy?"not-allowed":"pointer"}}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg>Home</button><button className="quiet" type="button" onClick={()=>setPanel('dashboard')}>Project Status Dashboard</button><button className="quiet" type="button" onClick={()=>setPanel('salesHistory')}>Sales Opportunity History</button><button className="quiet" type="button" onClick={()=>{setInstallationFocusId(null);setPanel('installation');}}>Installation Scheduling</button>{['INSTALLATION_MANAGER','CEO','COMPTROLLER'].includes(user.role)&&<button className="quiet" type="button" onClick={()=>setPanel('technicianAssignments')}>Technician Assignments</button>}{['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<button className="quiet" type="button" onClick={()=>setPanel('payrollPreview')}>Payroll</button>}{user.role==='COMPTROLLER'&&<button className="quiet" type="button" onClick={()=>setPanel('financialReports')}>Corporate Financial Reports</button>}{user.role==='COMPTROLLER'&&<button className="quiet" type="button" onClick={()=>setPanel('customerPayments')}>Customer Payments</button>}{['customers','accounts','audit','completionInspection','installation','technicianAssignments','contractorDirectory','visibleMsrs','productCatalog','salesHistory'].includes(panel)&&<button className="quiet veridian-return-button" type="button" onClick={()=>setPanel('projects')}>Return to Customers &amp; Projects</button>}{['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<button className="quiet veridian-secondary-nav-button" type="button" onClick={()=>setPanel('visibleMsrs')}>Commercial Records</button>}{panel!=='contractorDirectory'&&panel!=='productCatalog'&&panel!=='salesHistory'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<button className="quiet veridian-secondary-nav-button" onClick={()=>setPanel('customers')}>Manage customers</button>}
+<div className="veridian-navigation-row" style={{display:"flex",flexWrap:["CEO","COMPTROLLER"].includes(user.role)?"wrap":"nowrap",overflowX:["CEO","COMPTROLLER"].includes(user.role)?"visible":"auto",gap:"8px",alignItems:"center",whiteSpace:"nowrap",paddingBottom:"6px"}}><button type="button" disabled={busy} onClick={returnHome5726} aria-label="Home" style={{background:"#087F75",color:"#FFFFFF",border:"1px solid #087F75",borderRadius:4,padding:"10px 14px",fontWeight:700,display:"inline-flex",alignItems:"center",gap:8,cursor:busy?"not-allowed":"pointer"}}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg>Home</button><button className="quiet" type="button" onClick={()=>setPanel('dashboard')}>Project Status Dashboard</button><button className="quiet" type="button" onClick={()=>setPanel('salesHistory')}>Sales Opportunity History</button><button className="quiet" type="button" onClick={()=>{setInstallationFocusId(null);setPanel('installation');}}>Installation Scheduling</button>{['INSTALLATION_MANAGER','CEO','COMPTROLLER'].includes(user.role)&&<button className="quiet" type="button" onClick={()=>setPanel('technicianAssignments')}>Technician Assignments</button>}{['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<button className="quiet" type="button" onClick={()=>setPanel('payrollPreview')}>Payroll</button>}{user.role==='COMPTROLLER'&&<button className="quiet" type="button" onClick={()=>{
+  setEvidenceProjectId('');
+  setPanel('financialReports');
+}}>Corporate Financial Reports</button>}{user.role==='COMPTROLLER'&&<button className="quiet" type="button" onClick={()=>setPanel('customerPayments')}>Customer Payments</button>}{['customers','accounts','audit','completionInspection','installation','technicianAssignments','contractorDirectory','visibleMsrs','productCatalog','salesHistory'].includes(panel)&&<button className="quiet veridian-return-button" type="button" onClick={()=>setPanel('projects')}>Return to Customers &amp; Projects</button>}{['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<button className="quiet veridian-secondary-nav-button" type="button" onClick={()=>setPanel('visibleMsrs')}>Commercial Records</button>}{panel!=='contractorDirectory'&&panel!=='productCatalog'&&panel!=='salesHistory'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<button className="quiet veridian-secondary-nav-button" onClick={()=>setPanel('customers')}>Manage customers</button>}
     {panel==='salesWorkspace'&&
       <button className="quiet" type="button"
         aria-expanded={showSalesInstructions5723}
@@ -731,9 +1097,16 @@ function App(){
         Return to Installation Scheduling
       </button>
     </div>}
-    {panel==='customerPayments'&&user.role==='COMPTROLLER'&&<CustomerPayments4716 api={api} selectedProjectId={evidenceProjectId} onBack={()=>setPanel('projects')}/>}
-  {panel==='payrollPreview'&&user.role==='COMPTROLLER'&&<FictionalScenarioWorkspace5482 workspace='payroll' />}
-{panel==='payrollPreview'&&['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<PayrollWorkspacePreview4325 role={user.role as PayrollRole4325} weeklyRegister={user.role==='COMPTROLLER'?<OperationalWeeklyPayroll5465/>:undefined}/>} {panel==='financialReports'&&user.role==='COMPTROLLER'&&<FictionalScenarioWorkspace5482 workspace='financial' />}
+    {panel==='customerPayments'&&user.role==='COMPTROLLER'&&<CustomerPayments4716 api={api} actorRole={user.role} actorId={user.id} selectedProjectId={evidenceProjectId} onBack={()=>setPanel('projects')}/>}
+  {panel==='payrollPreview'&&
+    ['CEO','COMPTROLLER'].includes(user.role)&&
+    <ManagementProjectPayroll6193
+      key={user.id}
+      api={api}
+      weeklyRegister={<OperationalWeeklyPayroll5465/>}
+    />}
+
+{panel==='payrollPreview'&&['SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<PayrollWorkspacePreview4325 role={user.role as PayrollRole4325}/>} {panel==='financialReports'&&user.role==='COMPTROLLER'&&<FictionalScenarioWorkspace5482 workspace='financial' />}
 {panel==='financialReports'&&user.role==='COMPTROLLER'&&<CorporateFinancialReports5457 api={api}/>} {panel==='marketingMsrs'&&user.role==='MARKETING'&&<MarketingMSRDirectory api={api}/>}
   {panel==='salesHistory'&&<CustomerSalesHistory5005 projectId={selected?.id??''} actorRole={user.role} onRecordStatus={async (id, status, reason) => {await api(`projects/${id}/sales-status/`, 'POST', {sales_status: status, reason});}} />}{panel==='visibleMsrs'&&['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<VisibleMSRDirectory api={api}/>}
 {panel==='dashboard' && user.role==='CEO' && <FictionalPaymentException5928 key={user.id} api={api} actorRole={user.role}/>}
@@ -923,14 +1296,12 @@ function App(){
 
   {user.role==='INSTALLATION_MANAGER'&&
     panel==='managerPayments'&&
-    <InstallationManagerSupport5968
-      activity='payments'
-      onReadiness={()=>{
-        setInstallationTask5968('readiness');
-        setInstallationFocusId(null);
-        setPanel('installation');
-      }}
-      onCatalog={()=>setPanel('productCatalog')}
+    <CustomerPayments4716
+      key={user.id}
+      api={api}
+      actorRole={user.role}
+      actorId={user.id}
+      onBack={()=>setPanel('installationManagerHome')}
     />}
 
   {panel==='technicianHome'&&user.role==='TECHNICIAN'&&

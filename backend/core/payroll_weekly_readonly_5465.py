@@ -1,10 +1,10 @@
-"""Read-only Comptroller payroll register; no payment authority."""
+"""Read-only management payroll register; no payment authority."""
 from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .financial_reporting_authorization import require_financial_reporting_role
+from .financial_reporting_authorization import require_management_financial_reader
 from .models import ContractorPaymentRecord, EmployeePayrollRecord, Role
 
 
@@ -16,7 +16,7 @@ def _iso(value):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def weekly_payroll(request):
-    require_financial_reporting_role(request.user, Role.COMPTROLLER)
+    require_management_financial_reader(request.user)
 
     employee_records = (
         EmployeePayrollRecord.objects
@@ -70,7 +70,7 @@ def weekly_payroll(request):
     )
 
     response = Response({
-        "scope": "COMPTROLLER_COMPANY_WIDE",
+        "scope": "MANAGEMENT_COMPANY_WIDE",
         "read_only": True,
         "settlement_verification_included": False,
         "limited_to_latest": 100,

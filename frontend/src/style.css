@@ -2698,3 +2698,431 @@ button.readiness-summary-card-5981.selected {
     width: 100%;
   }
 }
+
+
+/* STEP 1907P-6093: Shared customer payment screen */
+.payment-project-6093 {
+  background: #142b3b;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 15px 18px;
+  margin: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.payment-project-6093 strong {
+  color: #ffffff;
+  font-size: 17px;
+}
+.payment-project-6093 span,
+.payment-project-6093 small {
+  color: #ffffff;
+}
+.payment-summary-6093 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.payment-summary-6093 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px;
+  border: 1px solid #d7e3e7;
+  border-radius: 6px;
+  background: #ffffff;
+}
+.payment-summary-6093 strong {
+  font-size: 22px;
+  color: #087f75;
+  font-variant-numeric: tabular-nums;
+}
+.payment-summary-6093 span {
+  color: #142b3b;
+  font-size: 13px;
+}
+.payment-review-6093 {
+  padding: 12px 15px;
+  margin: 12px 0;
+  background: #fff9ef;
+  border: 1px solid #e4c99b;
+  border-left: 4px solid #c39a58;
+  border-radius: 6px;
+}
+.payment-review-6093 p {
+  margin: 6px 0;
+}
+.customer-payments-workspace .customer-payment-actions {
+  justify-content: space-between;
+}
+
+
+/* STEP 1907P-6104A: Dedicated financial workspace */
+
+.financial-page-6104 {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.financial-nav-6104 {
+  display: flex;
+  align-items: center;
+  padding: 8px 0 16px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #d7e3e7;
+}
+
+.financial-page-6104 .customer-payments-workspace {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+.financial-page-6104 .customer-payment-entry {
+  padding: 16px 20px;
+}
+
+@media (max-width: 650px) {
+  .financial-page-6104 {
+    padding: 16px;
+  }
+}
+
+
+/* STEP 1907P-6111: Shared bank confirmation form */
+
+.bank-confirmation-6111 {
+  max-width: 760px;
+}
+
+.bank-confirmation-6111 > label:not(.customer-payment-confirm) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 16px 0;
+}
+
+.bank-confirmation-6111 input:not([type="checkbox"]),
+.bank-confirmation-6111 select,
+.bank-confirmation-6111 textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.bank-payment-method-6111 {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 15px;
+  border: 1px solid #d7e3e7;
+  border-radius: 6px;
+  background: #f7f8f5;
+  margin: 14px 0;
+}
+
+.bank-payment-method-6111 span {
+  font-size: 13px;
+}
+
+
+/* STEP 1907P-6113: Shared financial management Home */
+
+.financial-management-6113 {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.management-heading-6113 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.management-heading-6113 h1 {
+  margin: 0 0 5px;
+}
+
+.management-heading-6113 p {
+  margin: 0;
+  color: #526575;
+}
+
+.management-section-6113 {
+  padding: 18px;
+  margin: 16px 0;
+  border: 1px solid #d7e3e7;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.management-section-6113 h2 {
+  margin-top: 0;
+  font-size: 20px;
+  color: #142b3b;
+}
+
+.management-table-6113 {
+  overflow-x: auto;
+  margin: 12px 0;
+}
+
+.management-table-6113 table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.management-table-6113 th,
+.management-table-6113 td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #d7e3e7;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.management-table-6113 th {
+  color: #ffffff;
+  background: #142b3b;
+}
+
+.management-table-6113 td:nth-child(n+2),
+.management-table-6113 th:nth-child(n+2) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.management-options-6113 {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.management-section-6113 summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+@media (max-width: 650px) {
+  .management-section-6113 {
+    padding: 12px;
+  }
+
+  .management-table-6113 th,
+  .management-table-6113 td {
+    padding: 8px;
+    font-size: 13px;
+  }
+}
+
+
+/* STEP 1907P-6115: Compact management layout */
+
+.management-section-6113 {
+  padding: 14px;
+  margin: 12px 0;
+}
+
+.management-heading-6113 {
+  margin-bottom: 12px;
+}
+
+.management-section-6113 h2 {
+  margin-bottom: 10px;
+}
+
+.management-table-6113 {
+  margin: 8px 0;
+}
+
+.management-table-6113 th,
+.management-table-6113 td {
+  padding: 8px 10px;
+}
+
+.financial-management-6113
+.sales-home-card-5960b {
+  min-height: 76px;
+  padding: 14px 18px;
+}
+
+.financial-management-6113
+.management-section-6113 > p {
+  margin-bottom: 5px;
+}
+
+
+/* STEP 1907P-6117A: Compact management overview */
+
+.management-summary-6117A {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.management-summary-6117A > div {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d7e3e7;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.management-summary-6117A > div > span {
+  font-size: 12px;
+  color: #142b3b;
+}
+
+.management-summary-6117A > div > strong {
+  color: #087f75;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.management-cash-summary-6117A {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.management-period-heading-6117A {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.management-period-heading-6117A h2 {
+  margin: 0;
+}
+
+.management-period-heading-6117A label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.management-period-heading-6117A select {
+  min-width: 150px;
+  padding: 8px 10px;
+}
+
+.management-review-6117A {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #c39a58;
+  border-radius: 6px;
+  background: #fff9ef;
+  color: #142b3b;
+}
+
+.management-review-6117A p {
+  margin: 5px 0;
+}
+
+@media (max-width: 800px) {
+  .management-summary-6117A {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+@media (max-width: 450px) {
+  .management-summary-6117A {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* STEP 1907P-6119: Financial reporting drill-down */
+
+.management-money-link-6119 {
+  border: 0;
+  background: transparent;
+  color: #087f75;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.management-money-link-6119:disabled {
+  color: #526575;
+  text-decoration: none;
+  cursor: default;
+}
+
+.management-period-heading-6117A label > span {
+  white-space: nowrap;
+}
+
+
+/* STEP 1907P-6131: Historical payment review */
+
+.historical-review-workspace-6131 {
+  margin: 16px 0;
+  padding: 15px;
+  border: 1px solid #d7e3e7;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.historical-review-workspace-6131 h2 {
+  margin: 0 0 10px;
+  color: #142b3b;
+  font-size: 20px;
+}
+
+.historical-review-card-6131 {
+  padding: 14px;
+  margin: 12px 0;
+  border: 1px solid #d7e3e7;
+  border-radius: 6px;
+  background: #f7f8f5;
+}
+
+.historical-review-card-6131 p {
+  margin: 7px 0;
+}
+
+.historical-review-form-6131 {
+  max-width: 780px;
+  margin-top: 16px;
+}
+
+.historical-review-form-6131 >
+label:not(.customer-payment-confirm) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.historical-review-form-6131 input:not([type="checkbox"]),
+.historical-review-form-6131 textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.historical-review-form-6131 > button {
+  margin-top: 12px;
+}
+
+.historical-review-retained-6131 {
+  padding: 12px;
+  border-left: 4px solid #087f75;
+  background: #ffffff;
+  overflow-wrap: anywhere;
+}

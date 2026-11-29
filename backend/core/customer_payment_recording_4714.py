@@ -7,7 +7,10 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .models import CustomerPayment, Project, Role, User
-from .operational_visibility import operational_project_scope
+from .customer_payment_authority_6088 import (
+    require_payment_recorder,
+    payment_project_scope,
+)
 from .rules import EASTERN
 from .services import audit
 
@@ -30,9 +33,11 @@ def require_payment_comptroller(actor):
 
 @transaction.atomic
 def record_pending_customer_payment(
-    *, actor, project_id, kind, amount, received_date, payment_reference
+    *, actor, project_id, kind, amount, received_date,
+    payment_reference, payment_method=None,
+    payment_method_description='',
 ):
-    require_payment_comptroller(actor)
+    actor = require_payment_recorder(actor)
 
     project = Project.objects.select_for_update().filter(
         pk=project_id
@@ -40,7 +45,7 @@ def record_pending_customer_payment(
 
     if (
         project is None
-        or not operational_project_scope(actor).filter(
+        or not payment_project_scope(actor).filter(
             pk=project.pk
         ).exists()
     ):
@@ -84,10 +89,32 @@ def record_pending_customer_payment(
 
     if CustomerPayment.objects.filter(
         project=project,
-        payment_reference=reference,
+        payment_reference__iexact=reference,
     ).exists():
         raise ValidationError(
             "Payment reference already exists for this project."
+        )
+
+    allowed_methods = set(CustomerPayment.Method.values)
+    allowed_methods.discard(CustomerPayment.Method.UNKNOWN)
+
+    if payment_method not in allowed_methods:
+        raise ValidationError("Choose how the customer paid.")
+
+    if not isinstance(payment_method_description, str):
+        raise ValidationError("Payment method description must be text.")
+
+    method_description = payment_method_description.strip()
+
+    if len(method_description) > 100:
+        raise ValidationError("Payment method description is too long.")
+
+    if payment_method == CustomerPayment.Method.OTHER:
+        if not method_description:
+            raise ValidationError("Describe the other payment method.")
+    elif method_description:
+        raise ValidationError(
+            "A description is only required for other payment methods."
         )
 
     payment = CustomerPayment.objects.create(
@@ -97,6 +124,8 @@ def record_pending_customer_payment(
         amount=amount,
         received_date=received_date,
         payment_reference=reference,
+        payment_method=payment_method,
+        payment_method_description=method_description,
         status=CustomerPayment.Status.PENDING,
         recorded_by=actor,
     )
@@ -108,6 +137,8 @@ def record_pending_customer_payment(
         "amount": str(amount),
         "received_date": received_date.isoformat(),
         "payment_reference": reference,
+        "payment_method": payment_method,
+        "payment_method_description": method_description,
         "status": "PENDING",
         "bank_confirmed": False,
     })

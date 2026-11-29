@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CompletionCertificatePreview6049 } from './CompletionCertificatePreview6049';
+import { RetainedCompletionCertificate6081 } from './RetainedCompletionCertificate6081';
 import { DistributorInvoiceWorkspace6007 } from './DistributorInvoiceWorkspace6007';
 
 type Api = <T,>(
@@ -666,6 +666,11 @@ export function IntegratedInstallationInspection6041({
 
           </p>}
 
+        <details className="inspection-instructions-6041" open={!locked}>
+          <summary>{locked
+            ?'View saved inspection findings'
+            :'Complete installation inspection'}</summary>
+          <div>
         <div className="inspection-section-6041">
 
           <StepHeading
@@ -1114,6 +1119,9 @@ export function IntegratedInstallationInspection6041({
 
         </div>
 
+          </div>
+        </details>
+
         <div className="inspection-section-6041">
 
           <StepHeading
@@ -1124,7 +1132,7 @@ export function IntegratedInstallationInspection6041({
           {saved&&
             saved.status==='INTERNAL_ACCEPTANCE_CANDIDATE'&&
             saved.fictional_acceptance_test===true&&
-            <CompletionCertificatePreview6049
+            <RetainedCompletionCertificate6081
               key={`${projectId}-${workspace.msr_id}-${saved.inspection_id}`}
               api={api}
               projectId={projectId}
@@ -1145,19 +1153,7 @@ export function IntegratedInstallationInspection6041({
             </p>}
 
 
-          <button type="button" disabled>
 
-            Send Completion Certificate
-
-          </button>
-
-          <p className="inspection-action-help-6041">
-
-            Certificate sending remains unavailable until
-            the required installation evidence and DocuSign
-            safeguards are established.
-
-          </p>
 
         </div>
 

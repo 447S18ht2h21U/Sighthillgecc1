@@ -909,6 +909,28 @@ class CustomerPayment(Entity):
         decimal_places=2,
     )
 
+    class Method(models.TextChoices):
+        UNKNOWN = "UNKNOWN", "Not recorded"
+        CHECK = "CHECK", "Check"
+        CREDIT_CARD = "CREDIT_CARD", "Credit card"
+        DEBIT_CARD = "DEBIT_CARD", "Debit card"
+        ACH = "ACH", "ACH / bank transfer"
+        LENDING_PARTNER = "LENDING_PARTNER", "GECC lending partner"
+        CASH = "CASH", "Cash"
+        OTHER = "OTHER", "Other"
+
+    payment_method = models.CharField(
+        max_length=24,
+        choices=Method.choices,
+        default=Method.UNKNOWN,
+    )
+
+    payment_method_description = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+    )
+
     received_date = models.DateField()
 
     payment_reference = models.CharField(
@@ -3133,4 +3155,1077 @@ class DistributorInvoiceEquipmentReview(Entity):
 
         raise ValidationError(
             "Distributor equipment reviews cannot be deleted."
+        )
+
+
+
+class HistoricalPaymentReconciliation(Entity):
+    """Independent allocation of an existing payment to a revised MSR.
+
+    This record does not create another payment or another bank deposit.
+    Original payment and agreement evidence remain unchanged.
+    """
+
+    payment = models.ForeignKey(
+        CustomerPayment,
+        on_delete=models.PROTECT,
+        related_name="historical_reconciliations",
+    )
+
+    target_msr = models.ForeignKey(
+        MSR,
+        on_delete=models.PROTECT,
+        related_name="historical_payment_reconciliations",
+    )
+
+    source_bank_confirmation = models.ForeignKey(
+        CustomerPaymentBankConfirmation,
+        on_delete=models.PROTECT,
+        related_name="historical_reconciliations",
+    )
+
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="historical_payment_reconciliations_approved",
+    )
+
+    approved_at = models.DateTimeField()
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    evidence_reference = models.CharField(max_length=250)
+
+    explanation = models.TextField()
+
+    development_only = models.BooleanField(default=True)
+
+    evidence_digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["payment", "target_msr"],
+                name="unique_historical_payment_msr_6127",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="historical_payment_positive_6127",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Historical payment reconciliation is immutable."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Historical payment reconciliation cannot be deleted."
+        )
+
+
+
+class HistoricalPaymentMethodCorrection(Entity):
+    """Supplemental payment information; original payment is preserved."""
+
+    payment = models.OneToOneField(
+        CustomerPayment,
+        on_delete=models.PROTECT,
+        related_name="historical_method_correction",
+    )
+
+    reconciliation = models.ForeignKey(
+        HistoricalPaymentReconciliation,
+        on_delete=models.PROTECT,
+        related_name="payment_method_corrections",
+    )
+
+    original_method = models.CharField(max_length=24)
+
+    corrected_method = models.CharField(
+        max_length=24,
+        choices=CustomerPayment.Method.choices,
+    )
+
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="payment_method_corrections_approved",
+    )
+
+    approved_at = models.DateTimeField()
+
+    evidence_reference = models.CharField(max_length=250)
+
+    explanation = models.TextField()
+
+    development_only = models.BooleanField(default=True)
+
+    evidence_digest = models.CharField(max_length=64)
+
+    def save(self, *args, **kwargs):
+        if type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Payment method correction is immutable."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Payment method correction cannot be deleted."
+        )
+
+
+class ProjectCompensationArrangement(Entity):
+    """Versioned company project compensation terms.
+
+    Separate from ordinary salary and hourly arrangements.
+    Submitted terms are immutable; changes require a new record.
+    """
+
+    version = models.PositiveIntegerField(unique=True)
+
+    effective_date = models.DateField(db_index=True)
+
+    terms = models.JSONField(default=dict)
+
+    terms_digest = models.CharField(max_length=64)
+
+    policy_version = models.CharField(max_length=100)
+
+    development_only = models.BooleanField(default=True)
+
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="project_compensation_arrangements_created",
+    )
+
+    preparer_role = models.CharField(max_length=30)
+
+    explanation = models.TextField()
+
+    class Meta:
+        ordering = ["-effective_date", "-version"]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError(
+                "Submitted compensation arrangements are immutable."
+            )
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError(
+            "Historical compensation arrangements cannot be deleted."
+        )
+
+
+class ProjectCompensationArrangementApproval(Entity):
+    """Independent approval of one exact compensation arrangement."""
+
+    arrangement = models.OneToOneField(
+        ProjectCompensationArrangement,
+        on_delete=models.PROTECT,
+        related_name="independent_approval",
+    )
+
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="project_compensation_arrangements_approved",
+    )
+
+    reviewer_role = models.CharField(max_length=30)
+
+    approved_at = models.DateTimeField()
+
+    approved_terms_digest = models.CharField(max_length=64)
+
+    evidence_digest = models.CharField(max_length=64)
+
+    development_only = models.BooleanField(default=True)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError(
+                "Compensation approvals are immutable."
+            )
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError(
+            "Historical compensation approvals cannot be deleted."
+        )
+
+
+class ProjectCompensationDisposition(Entity):
+    """Permanent withdrawal or return of an unapproved arrangement."""
+
+    arrangement = models.OneToOneField(
+        ProjectCompensationArrangement,
+        on_delete=models.PROTECT,
+        related_name="disposition",
+    )
+
+    action = models.CharField(
+        max_length=30,
+        choices=[
+            ("WITHDRAWN", "Withdrawn"),
+            ("RETURNED", "Returned for correction"),
+        ],
+    )
+
+    recorded_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="compensation_dispositions_recorded",
+    )
+
+    actor_role = models.CharField(max_length=30)
+
+    recorded_at = models.DateTimeField()
+
+    reason = models.TextField()
+
+    arrangement_digest = models.CharField(max_length=64)
+
+    evidence_digest = models.CharField(max_length=64)
+
+    development_only = models.BooleanField(default=True)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError(
+                "Compensation correction history is immutable."
+            )
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError(
+            "Compensation correction history cannot be deleted."
+        )
+
+
+
+class VendorObligation(Entity):
+    """Immutable development-only vendor obligation proposal.
+
+    Exactly one original distributor invoice may establish
+    one obligation. Approval is a separate immutable record.
+    """
+
+    invoice = models.OneToOneField(
+        DistributorInvoice,
+        on_delete=models.PROTECT,
+        related_name="vendor_obligation",
+    )
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    currency = models.CharField(
+        max_length=3,
+        default="USD",
+    )
+
+    payment_terms = models.CharField(max_length=250)
+
+    payment_due_date = models.DateField()
+
+    source_reference = models.CharField(max_length=250)
+
+    review_explanation = models.TextField()
+
+    invoice_sha256 = models.CharField(max_length=64)
+
+    source_snapshot = models.JSONField()
+
+    source_digest = models.CharField(max_length=64)
+
+    prepared_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="vendor_obligations_prepared",
+    )
+
+    preparer_role = models.CharField(max_length=40)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="vendor_obligation_positive_amount",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(currency="USD"),
+                name="vendor_obligation_usd_only",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="vendor_obligation_dev_only",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+
+        if not self._state.adding:
+            raise ValidationError(
+                "Vendor obligation records are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational vendor obligations are not enabled."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Vendor obligation records cannot be deleted."
+        )
+
+
+class VendorObligationApproval(Entity):
+    """Independent approval of exact retained vendor obligation terms."""
+
+    obligation = models.OneToOneField(
+        VendorObligation,
+        on_delete=models.PROTECT,
+        related_name="independent_approval",
+    )
+
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="vendor_obligations_approved",
+    )
+
+    reviewer_role = models.CharField(max_length=40)
+
+    approved_at = models.DateTimeField()
+
+    approved_source_digest = models.CharField(max_length=64)
+
+    evidence_digest = models.CharField(max_length=64)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="vendor_obligation_approval_dev_only",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+
+        if not self._state.adding:
+            raise ValidationError(
+                "Vendor obligation approvals are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational vendor approval is not enabled."
+            )
+
+        if self.approved_by_id == self.obligation.prepared_by_id:
+            raise ValidationError(
+                "Self-approval is prohibited."
+            )
+
+        if self.reviewer_role == self.obligation.preparer_role:
+            raise ValidationError(
+                "Approval by the other management officer is required."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Vendor obligation approvals cannot be deleted."
+        )
+
+
+
+class VendorPaymentPreparation(Entity):
+    """Immutable fictional payment preparation, not a bank transaction."""
+
+    class Method(models.TextChoices):
+        CHECK = "CHECK", "Check"
+        ACH = "ACH", "ACH"
+        WIRE = "WIRE", "Wire transfer"
+        CREDIT_CARD = "CREDIT_CARD", "Credit card"
+        DEBIT_CARD = "DEBIT_CARD", "Debit card"
+        OTHER = "OTHER", "Other"
+
+    obligation = models.ForeignKey(
+        VendorObligation,
+        on_delete=models.PROTECT,
+        related_name="payment_preparations",
+    )
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    payment_method = models.CharField(
+        max_length=20,
+        choices=Method.choices,
+    )
+
+    proposed_payment_date = models.DateField()
+
+    preparation_reference = models.CharField(
+        max_length=150,
+        unique=True,
+    )
+
+    explanation = models.TextField()
+
+    obligation_approval_digest = models.CharField(max_length=64)
+
+    preparation_digest = models.CharField(max_length=64)
+
+    prepared_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="vendor_payments_prepared",
+    )
+
+    preparer_role = models.CharField(max_length=40)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="vendor_payment_positive_amount",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="vendor_payment_preparation_dev_only",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "Vendor payment preparations are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational vendor payments are not enabled."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Vendor payment preparations cannot be deleted."
+        )
+
+
+class VendorPaymentApproval(Entity):
+    """Independent fictional payment approval, never payment release."""
+
+    preparation = models.OneToOneField(
+        VendorPaymentPreparation,
+        on_delete=models.PROTECT,
+        related_name="independent_payment_approval",
+    )
+
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="vendor_payments_approved",
+    )
+
+    reviewer_role = models.CharField(max_length=40)
+
+    approved_at = models.DateTimeField()
+
+    approved_preparation_digest = models.CharField(max_length=64)
+
+    evidence_digest = models.CharField(max_length=64)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="vendor_payment_approval_dev_only",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "Vendor payment approvals are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational vendor payment approval is disabled."
+            )
+
+        if (
+            self.approved_by_id == self.preparation.prepared_by_id
+            or self.reviewer_role == self.preparation.preparer_role
+        ):
+            raise ValidationError(
+                "The other management officer must approve payment."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Vendor payment approvals cannot be deleted."
+        )
+
+
+
+class VendorPaymentTransaction(Entity):
+    """Immutable fictional transaction against approved payment preparation."""
+
+    preparation = models.OneToOneField(
+        VendorPaymentPreparation,
+        on_delete=models.PROTECT,
+        related_name="recorded_transaction",
+    )
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    payment_method = models.CharField(
+        max_length=20,
+        choices=VendorPaymentPreparation.Method.choices,
+    )
+
+    payment_date = models.DateField()
+
+    transaction_reference = models.CharField(
+        max_length=150,
+        unique=True,
+    )
+
+    supporting_reference = models.CharField(max_length=250)
+
+    explanation = models.TextField()
+
+    payment_approval_digest = models.CharField(max_length=64)
+
+    transaction_digest = models.CharField(max_length=64)
+
+    recorded_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="vendor_payment_transactions_recorded",
+    )
+
+    recorder_role = models.CharField(max_length=40)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="vendor_transaction_positive_amount",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="vendor_transaction_dev_only",
+            ),
+        ]
+
+    def save(self,*args,**kwargs):
+
+        if not self._state.adding:
+            raise ValidationError(
+                "Vendor payment transactions are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational vendor transactions are disabled."
+            )
+
+        super().save(*args,**kwargs)
+
+    def delete(self,*args,**kwargs):
+
+        raise ValidationError(
+            "Vendor payment transactions cannot be deleted."
+        )
+
+
+class VendorPaymentSettlement(Entity):
+    """Independent fictional bank settlement confirmation."""
+
+    payment_transaction = models.OneToOneField(
+        VendorPaymentTransaction,
+        on_delete=models.PROTECT,
+        related_name="independent_settlement",
+    )
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    settlement_date = models.DateField()
+
+    bank_reference = models.CharField(
+        max_length=150,
+        unique=True,
+    )
+
+    supporting_reference = models.CharField(max_length=250)
+
+    transaction_digest = models.CharField(max_length=64)
+
+    evidence_digest = models.CharField(max_length=64)
+
+    confirmed_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="vendor_settlements_confirmed",
+    )
+
+    reviewer_role = models.CharField(max_length=40)
+
+    confirmed_at = models.DateTimeField()
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0),
+                name="vendor_settlement_positive_amount",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="vendor_settlement_dev_only",
+            ),
+        ]
+
+    def save(self,*args,**kwargs):
+
+        if not self._state.adding:
+            raise ValidationError(
+                "Vendor settlement confirmations are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational vendor settlement is disabled."
+            )
+
+        if (
+            self.confirmed_by_id
+                == self.payment_transaction.recorded_by_id
+            or self.reviewer_role
+                == self.payment_transaction.recorder_role
+        ):
+            raise ValidationError(
+                "Independent settlement confirmation is required."
+            )
+
+        super().save(*args,**kwargs)
+
+    def delete(self,*args,**kwargs):
+
+        raise ValidationError(
+            "Vendor settlement confirmations cannot be deleted."
+        )
+
+
+
+class CorporateJournalEntry(Entity):
+    """Immutable proposed fictional double-entry journal."""
+
+    accounting_date = models.DateField()
+
+    source_type = models.CharField(max_length=40)
+
+    source_reference = models.CharField(
+        max_length=150,
+        unique=True,
+    )
+
+    evidence_reference = models.CharField(max_length=250)
+
+    description = models.TextField()
+
+    catalog_version = models.CharField(max_length=80)
+
+    catalog_sha256 = models.CharField(max_length=64)
+
+    lines = models.JSONField()
+
+    total_debits = models.DecimalField(
+        max_digits=16,
+        decimal_places=2,
+    )
+
+    total_credits = models.DecimalField(
+        max_digits=16,
+        decimal_places=2,
+    )
+
+    journal_digest = models.CharField(max_length=64)
+
+    prepared_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="corporate_journals_prepared",
+    )
+
+    preparer_role = models.CharField(max_length=40)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    total_debits=models.F("total_credits")
+                ),
+                name="corporate_journal_balanced",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(total_debits__gt=0),
+                name="corporate_journal_positive_total",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="corporate_journal_dev_only",
+            ),
+        ]
+
+    def save(self,*args,**kwargs):
+
+        if not self._state.adding:
+            raise ValidationError(
+                "Corporate journal entries are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational general ledger posting is disabled."
+            )
+
+        super().save(*args,**kwargs)
+
+    def delete(self,*args,**kwargs):
+
+        raise ValidationError(
+            "Corporate journal entries cannot be deleted."
+        )
+
+
+class CorporateJournalApproval(Entity):
+    """Independent approval for fictional ledger inclusion only."""
+
+    journal = models.OneToOneField(
+        CorporateJournalEntry,
+        on_delete=models.PROTECT,
+        related_name="independent_journal_approval",
+    )
+
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="corporate_journals_approved",
+    )
+
+    reviewer_role = models.CharField(max_length=40)
+
+    approved_at = models.DateTimeField()
+
+    approved_journal_digest = models.CharField(max_length=64)
+
+    evidence_digest = models.CharField(max_length=64)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="corporate_journal_approval_dev_only",
+            ),
+        ]
+
+    def save(self,*args,**kwargs):
+
+        if not self._state.adding:
+            raise ValidationError(
+                "Corporate journal approvals are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational financial approval is disabled."
+            )
+
+        if (
+            self.approved_by_id == self.journal.prepared_by_id
+            or self.reviewer_role == self.journal.preparer_role
+        ):
+            raise ValidationError(
+                "The other management officer must approve the journal."
+            )
+
+        super().save(*args,**kwargs)
+
+    def delete(self,*args,**kwargs):
+
+        raise ValidationError(
+            "Corporate journal approvals cannot be deleted."
+        )
+
+
+
+class CorporateAccountingPeriod(Entity):
+    """Immutable proposed monthly fictional accounting period."""
+
+    period_start = models.DateField(unique=True)
+
+    period_end = models.DateField()
+
+    explanation = models.TextField()
+
+    catalog_sha256 = models.CharField(max_length=64)
+
+    period_digest = models.CharField(max_length=64)
+
+    prepared_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="corporate_periods_prepared",
+    )
+
+    preparer_role = models.CharField(max_length=40)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    period_end__gte=models.F("period_start")
+                ),
+                name="corporate_period_valid_dates",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="corporate_period_dev_only",
+            ),
+        ]
+
+    def save(self,*args,**kwargs):
+
+        if not self._state.adding:
+            raise ValidationError(
+                "Accounting periods are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational accounting periods are disabled."
+            )
+
+        super().save(*args,**kwargs)
+
+    def delete(self,*args,**kwargs):
+
+        raise ValidationError(
+            "Accounting periods cannot be deleted."
+        )
+
+
+class CorporateAccountingPeriodEvent(Entity):
+    """Append-only opening, closing and approval history."""
+
+    class Action(models.TextChoices):
+
+        OPEN_APPROVED = "OPEN_APPROVED", "Opening approved"
+
+        CLOSE_REQUESTED = "CLOSE_REQUESTED", "Closing requested"
+
+        CLOSE_APPROVED = "CLOSE_APPROVED", "Closing approved"
+
+    period = models.ForeignKey(
+        CorporateAccountingPeriod,
+        on_delete=models.PROTECT,
+        related_name="lifecycle_events",
+    )
+
+    action = models.CharField(
+        max_length=30,
+        choices=Action.choices,
+    )
+
+    actor = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="corporate_period_events",
+    )
+
+    actor_role = models.CharField(max_length=40)
+
+    recorded_at = models.DateTimeField()
+
+    previous_digest = models.CharField(max_length=64)
+
+    snapshot = models.JSONField(default=dict)
+
+    explanation = models.TextField()
+
+    evidence_digest = models.CharField(max_length=64)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["period","action"],
+                name="corporate_period_unique_action",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="corporate_period_event_dev_only",
+            ),
+        ]
+
+    def save(self,*args,**kwargs):
+
+        if not self._state.adding:
+            raise ValidationError(
+                "Accounting period events are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational accounting period events are disabled."
+            )
+
+        super().save(*args,**kwargs)
+
+    def delete(self,*args,**kwargs):
+
+        raise ValidationError(
+            "Accounting period events cannot be deleted."
+        )
+
+
+
+class CorporateJournalPurpose(Entity):
+    """Immutable classification of special fictional journal entries."""
+
+    class Kind(models.TextChoices):
+
+        OPENING_BALANCE = "OPENING_BALANCE", "Opening balance"
+
+        REVERSAL = "REVERSAL", "Reversing journal"
+
+    journal = models.OneToOneField(
+        CorporateJournalEntry,
+        on_delete=models.PROTECT,
+        related_name="controlled_journal_purpose",
+    )
+
+    kind = models.CharField(
+        max_length=30,
+        choices=Kind.choices,
+    )
+
+    original_journal = models.OneToOneField(
+        CorporateJournalEntry,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="controlled_reversal",
+    )
+
+    opening_balance_key = models.CharField(
+        max_length=80,
+        null=True,
+        blank=True,
+        unique=True,
+    )
+
+    source_digest = models.CharField(max_length=64)
+
+    evidence_digest = models.CharField(max_length=64)
+
+    development_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        kind="OPENING_BALANCE",
+                        original_journal__isnull=True,
+                        opening_balance_key="GECC-FICTIONAL-OPENING",
+                    )
+                    |
+                    models.Q(
+                        kind="REVERSAL",
+                        original_journal__isnull=False,
+                        opening_balance_key__isnull=True,
+                    )
+                ),
+                name="corporate_journal_purpose_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(development_only=True),
+                name="corporate_journal_purpose_dev_only",
+            ),
+        ]
+
+    def save(self,*args,**kwargs):
+
+        if not self._state.adding:
+            raise ValidationError(
+                "Controlled journal classifications are immutable."
+            )
+
+        if self.development_only is not True:
+            raise ValidationError(
+                "Operational accounting corrections are disabled."
+            )
+
+        super().save(*args,**kwargs)
+
+    def delete(self,*args,**kwargs):
+
+        raise ValidationError(
+            "Controlled journal classifications cannot be deleted."
         )

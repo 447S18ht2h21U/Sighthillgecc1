@@ -1,4 +1,4 @@
-﻿"""GECC customer payment verification services."""
+"""GECC customer payment verification services."""
 
 from decimal import Decimal, InvalidOperation
 
@@ -7,6 +7,10 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from .contractor_services import require_comptroller
+from .customer_payment_authority_6088 import (
+    require_payment_verifier,
+    require_independent_payment_review,
+)
 from .models import CustomerPayment, CustomerPaymentAdjustment, Project, MSR
 from .services import audit
 
@@ -15,7 +19,7 @@ from .services import audit
 def verify_customer_payment(actor, payment_id):
     """Verify a customer receipt against its project's approved MSR."""
 
-    require_comptroller(actor)
+    actor = require_payment_verifier(actor)
 
     payment_ref = CustomerPayment.objects.get(pk=payment_id)
 
@@ -27,6 +31,8 @@ def verify_customer_payment(actor, payment_id):
     payment = CustomerPayment.objects.select_for_update().get(
         pk=payment_id
     )
+
+    require_independent_payment_review(actor, payment)
 
     if payment.status != CustomerPayment.Status.PENDING:
         raise ValidationError(
