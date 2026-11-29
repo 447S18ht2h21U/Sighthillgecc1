@@ -1,6 +1,15 @@
 import {useEffect,useRef,useState} from 'react';
 
 import {
+  SignedCommercialReview6355,
+  verifySignedReview6355,
+} from './SignedCommercialReview6355';
+
+import type {
+  SignedReview6355,
+} from './SignedCommercialReview6355';
+
+import {
   useRequiredInformation6325,
   RequiredInformationSummary6325,
   RequiredInformationError6325,
@@ -39,6 +48,7 @@ type Review={
   msr_id:string;
   msr_version:number;
   snapshot:Record<string,unknown>;
+  signed_review:SignedReview6355|null;
   price_summary:{
     base_price:string;
     discount:string;
@@ -50,6 +60,7 @@ type Review={
     package_digest:string;
     available:boolean;
     approval_recorded:boolean;
+    authorization_recovery:boolean;
     blockers:string[];
     envelope_sent:boolean;
     authorization_started:boolean;
@@ -176,6 +187,11 @@ function verifyReview(
     )||
     typeof value.approve_and_send.available!=='boolean'||
     typeof value.approve_and_send.approval_recorded!=='boolean'||
+    typeof value.approve_and_send.authorization_recovery!=='boolean'||
+    (
+      value.approve_and_send.authorization_recovery&&
+      !value.approve_and_send.approval_recorded
+    )||
     value.approve_and_send.envelope_sent!==false||
     value.approve_and_send.authorization_started!==false||
     !Array.isArray(value.approve_and_send.blockers)||
@@ -212,6 +228,10 @@ function verifyReview(
 
   }
 
+  verifySignedReview6355(
+    value.signed_review,packageId
+  );
+
   return value;
 
 }
@@ -247,7 +267,9 @@ function ExecutiveApproveAndSend6340({
   refresh:()=>Promise<void>;
 }){
 
-  const [reviewed,setReviewed]=useState(false);
+  const [reviewed,setReviewed]=useState(
+    review.approve_and_send.authorization_recovery
+  );
 
   const [fictional,setFictional]=useState(false);
 
@@ -455,10 +477,27 @@ function ExecutiveApproveAndSend6340({
   return <section className="sandbox-package">
 
     <h3>
-      {options.approval_recorded
-        ?'Continue approved commercial release'
-        :'Approve and Send'}
+      {options.authorization_recovery
+        ?'Resume DocuSign authorization'
+        :options.approval_recorded
+          ?'Continue approved commercial release'
+          :'Approve and Send'}
     </h3>
+
+    {options.authorization_recovery&&<div role="status" style={{
+      background:'#F0F8F5',
+      color:'#087F75',
+      padding:14,
+      borderRadius:8,
+    }}>
+      <strong>Management approval completed</strong>
+      <p>The approved documents are preserved.</p>
+      <p>
+        The previous authorization expired before sending started.
+        No document transmission was initiated by that attempt.
+      </p>
+      <p>Confirm the test recipients and resume authorization.</p>
+    </div>}
 
     {message&&<div role="alert" style={{
       border:'1px solid #C39A58',
@@ -501,6 +540,9 @@ function ExecutiveApproveAndSend6340({
         issues={validation.issues}/>
 
       {fields.map((field,index)=>
+        options.authorization_recovery&&index===0
+          ?null
+          :
 
         <div key={field.id}
           className={
@@ -572,10 +614,12 @@ function ExecutiveApproveAndSend6340({
         onClick={()=>void submit()}>
 
         {working
-          ?'Recording approval and checking authorization...'
-          :options.approval_recorded
-            ?'Continue to DocuSign'
-            :'Approve and Send'}
+          ?'Checking commercial authorization...'
+          :options.authorization_recovery
+            ?'Resume DocuSign authorization'
+            :options.approval_recorded
+              ?'Continue to DocuSign'
+              :'Approve and Send'}
 
       </button>
 
@@ -736,7 +780,13 @@ export function ExecutiveCommercialReview6335({
 
     <div className="actions">
 
-      <h2>Commercial approval</h2>
+      <h2>{
+        current?.signed_review
+          ?current.signed_review.state==='RECONCILIATION_REQUIRED'
+            ?'Commercial transaction review'
+            :'Signed Commercial Document Review'
+          :'Commercial approval'
+      }</h2>
 
       <button type="button"
         className="quiet"
@@ -871,6 +921,23 @@ export function ExecutiveCommercialReview6335({
 
       </section>
 
+      {current.signed_review
+        ?<SignedCommercialReview6355
+          key={
+            current.package.id+':'+
+            current.signed_review.state+':'+
+            (current.signed_review.binding_digest||'reconciliation')
+          }
+          value={current.signed_review}
+          packageId={current.package.id}
+          actorRole={actorRole}
+          api={api}
+          busy={busy||loading}
+          run={run}
+          refresh={refresh}
+        />
+        :<>
+
       <section className="sandbox-package">
 
         <h3>Documents to review</h3>
@@ -1004,6 +1071,7 @@ export function ExecutiveCommercialReview6335({
       }
 
       {
+        !current.approve_and_send.authorization_recovery&&
         (
           current.requirements.approval_review_available||
           current.requirements.release_status==='APPROVED'||
@@ -1020,6 +1088,9 @@ export function ExecutiveCommercialReview6335({
           run={run}
           refresh={refresh}
         />
+      }
+
+        </>
       }
 
       {current.package.decisions.length>0&&
@@ -1048,7 +1119,7 @@ export function ExecutiveCommercialReview6335({
       }
 
       <p className="muted">
-        Local development and controlled sandbox authorization only.
+        Local development and controlled sandbox records only.
         Operational signature verification and installation
         authorization are not enabled here.
       </p>

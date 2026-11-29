@@ -33,6 +33,7 @@ from .commercial_signing_5567 import (
     begin_authorization,
     commercial_sandbox_enabled,
     existing_send_blockers,
+    recoverable_authorization_6402,
 )
 
 
@@ -107,10 +108,7 @@ def record_approval(actor, package_id, expected_digest):
     if CommercialSigningAttempt.objects.filter(
         package=package,
     ).exists():
-        raise ValidationError(
-            "An existing authorization requires review. "
-            "Do not initiate another signing transaction."
-        )
+        recoverable_authorization_6402(actor, package)
 
     latest = package.decisions.order_by(
         "-created_at", "-id"

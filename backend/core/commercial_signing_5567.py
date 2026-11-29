@@ -274,6 +274,103 @@ def commercial_sandbox_enabled():
         )
 
 
+
+def recoverable_authorization_6402(
+    actor, package, *, expected_challenge_id=None,
+):
+    """Verify that an expired authorization may safely be resumed."""
+    from django.utils import timezone
+    from . import docusign
+
+    package, approval = approved_source(package)
+    authorize_sender(actor, package.plan.msr.project)
+
+    if approval.created_by_id != actor.pk:
+        raise PermissionDenied(
+            'Only the executive who approved and initiated '
+            'this authorization may resume it.'
+        )
+
+    attempts = list(
+        CommercialSigningAttempt.objects.filter(
+            package__plan__msr__project_id=package.plan.msr.project_id,
+        ).select_related('challenge')
+    )
+
+    if len(attempts) != 1:
+        raise ValidationError(
+            'Existing commercial transactions require reconciliation.'
+        )
+
+    attempt = attempts[0]
+    challenge = attempt.challenge
+
+    if (
+        attempt.package_id != package.pk
+        or attempt.package_digest != package.digest
+        or attempt.actor_id != actor.pk
+        or attempt.state != 'AUTH_PENDING'
+        or attempt.first_send_started_at is not None
+        or attempt.envelope_id
+        or challenge is None
+        or attempt.observations.exists()
+        or attempt.retained_documents.exists()
+    ):
+        raise ValidationError(
+            'The existing signing transaction cannot safely '
+            'be resumed. Do not send again.'
+        )
+
+    if expected_challenge_id is not None and (
+        str(challenge.pk) != str(expected_challenge_id)
+    ):
+        raise ValidationError(
+            'Authorization changed. Refresh before continuing.'
+        )
+
+    context = challenge.context
+
+    if (
+        challenge.actor_id != actor.pk
+        or not isinstance(context, dict)
+        or context.get('operation') != 'COMMERCIAL_SANDBOX_SEND'
+        or context.get('commercial_attempt_id') != str(attempt.pk)
+        or context.get('package_digest') != package.digest
+        or context.get('approval_id') != str(approval.pk)
+        or context.get('account_id') != attempt.account_id
+        or context.get('fictional_project') is not True
+    ):
+        raise ValidationError(
+            'The existing authorization history requires reconciliation.'
+        )
+
+    # Require expiration even when a failed callback consumed
+    # the challenge. Never replace a still-current authorization.
+
+    if challenge.expires_at > timezone.now():
+        raise ValidationError(
+            'The previous DocuSign authorization has not expired. '
+            'Wait until it expires, then refresh this review.'
+        )
+
+    config = docusign.configuration()
+
+    if config['blockers']:
+        raise ValidationError(
+            'The DocuSign sandbox connection requires attention.'
+        )
+
+    if config['account_id'] != attempt.account_id:
+        raise ValidationError(
+            'The DocuSign account changed. '
+            'The existing transaction requires reconciliation.'
+        )
+
+    controlled_commercial_recipients(package.plan.review)
+
+    return attempt, challenge
+
+
 @transaction.atomic
 def begin_authorization(
     actor,
@@ -340,11 +437,21 @@ def begin_authorization(
         config['account_id'],
     )
 
+    previous_challenge = None
+
     if attempt.challenge_id:
-        raise ValidationError(
-            'A commercial authorization challenge already exists. '
-            'Inspect it before creating another.'
+        recovered, previous_challenge = (
+            recoverable_authorization_6402(
+                actor,
+                package,
+                expected_challenge_id=attempt.challenge_id,
+            )
         )
+
+        if recovered.pk != attempt.pk or created:
+            raise ValidationError(
+                'Existing authorization recovery could not be verified.'
+            )
 
     context = {
         'operation': 'COMMERCIAL_SANDBOX_SEND',
@@ -372,6 +479,27 @@ def begin_authorization(
 
     attempt.challenge = challenge
     attempt.save(update_fields=['challenge'])
+
+    if previous_challenge is not None:
+        from .services import audit
+
+        audit(
+            actor,
+            'commercial_signing.authorization_resumed',
+            package.plan.msr.project_id,
+            {
+                'attempt_id': str(attempt.pk),
+                'package_id': str(package.pk),
+                'package_digest': package.digest,
+                'approval_id': str(approval.pk),
+                'previous_challenge_id': str(previous_challenge.pk),
+                'new_challenge_id': str(challenge.pk),
+                'previous_challenge_expires_at':
+                    previous_challenge.expires_at.isoformat(),
+                'transmission_started': False,
+                'sandbox_only': True,
+            },
+        )
 
     return {
         'authorization_url': result['authorization_url'],

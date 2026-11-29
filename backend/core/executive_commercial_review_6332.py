@@ -327,6 +327,7 @@ def executive_send_options_6340(actor, package):
         commercial_sandbox_enabled,
         controlled_commercial_recipients,
         existing_send_blockers,
+        recoverable_authorization_6402,
     )
 
     from .models import CommercialSigningAttempt
@@ -365,12 +366,27 @@ def executive_send_options_6340(actor, package):
             "Review the existing transaction; do not send again."
         )
 
+    authorization_recovery = False
+
     if CommercialSigningAttempt.objects.filter(
-        package=package,
+        package__plan__msr__project_id=project.pk,
     ).exists():
-        blockers.append(
-            "An existing authorization requires review."
-        )
+
+        try:
+            recoverable_authorization_6402(actor, package)
+
+        except (ValidationError, PermissionDenied) as exc:
+            blockers.append(
+                " ".join(
+                    str(item) for item in (
+                        exc.detail if isinstance(exc.detail, list)
+                        else [exc.detail]
+                    )
+                )
+            )
+
+        else:
+            authorization_recovery = True
 
     latest = package.decisions.order_by(
         "-created_at", "-id"
@@ -404,10 +420,101 @@ def executive_send_options_6340(actor, package):
         "package_digest": package.digest,
         "available": not blockers,
         "approval_recorded": approval_recorded,
+        "authorization_recovery": authorization_recovery,
         "blockers": list(dict.fromkeys(blockers)),
         "envelope_sent": False,
         "authorization_started": False,
     }
+
+
+
+def commercial_retrieval_options_6415(actor, package):
+    """Describe a known envelope without authorizing or contacting DocuSign."""
+    from uuid import UUID
+    from . import docusign
+    from .models import CommercialSigningAttempt
+
+    require_executive(actor)
+
+    result = {
+        "available": False,
+        "attempt_id": None,
+        "envelope_id": None,
+        "state": None,
+        "blocker": (
+            "The existing transaction requires investigation. "
+            "Do not send the documents again."
+        ),
+        "sandbox_only": True,
+        "sending_authorized": False,
+    }
+
+    attempts = list(
+        CommercialSigningAttempt.objects.filter(
+            package__plan__msr__project_id=
+                package.plan.msr.project_id,
+        )
+    )
+
+    if len(attempts) != 1:
+        return result
+
+    attempt = attempts[0]
+
+    if (
+        attempt.package_id != package.pk
+        or attempt.package_digest != package.digest
+        or attempt.first_send_started_at is None
+        or not attempt.envelope_id
+    ):
+        return result
+
+    try:
+        UUID(attempt.envelope_id)
+        UUID(attempt.account_id)
+    except (ValueError, TypeError, AttributeError):
+        return result
+
+    result["state"] = attempt.state
+
+    if attempt.state in {"DECLINED", "VOIDED"}:
+        result["blocker"] = (
+            "DocuSign recorded this transaction as "
+            + attempt.state.lower()
+            + ". Management review is required. Do not resend."
+        )
+        return result
+
+    if (
+        attempt.state not in {
+            "SENT_UNCHECKED", "SENT", "DELIVERED", "SIGNED",
+        }
+        or attempt.retained_documents.exists()
+    ):
+        return result
+
+    config = docusign.configuration()
+
+    if (
+        config["blockers"]
+        or config["account_id"] != attempt.account_id
+    ):
+        result["blocker"] = (
+            "The DocuSign connection requires administrator attention. "
+            "The existing documents must not be sent again."
+        )
+        return result
+
+    release.validate_package(package, check_current=False)
+
+    result.update({
+        "available": True,
+        "attempt_id": str(attempt.pk),
+        "envelope_id": attempt.envelope_id,
+        "blocker": "",
+    })
+
+    return result
 
 
 @never_cache
@@ -445,12 +552,54 @@ def detail(request, package_id):
     except ValidationError as exc:
         price_error = str(exc.detail)
 
+    from .signed_commercial_review_6354 import review_state
+    from .models import CommercialSigningAttempt
+
+    existing_attempts = CommercialSigningAttempt.objects.filter(
+        package__plan__msr__project_id=project.pk,
+    )
+
+    send_options = executive_send_options_6340(
+        request.user, package
+    )
+
+    signed_review = None
+
+    if (
+        existing_attempts.exists()
+        and not send_options["authorization_recovery"]
+    ):
+
+        try:
+
+            signed_review = review_state(
+                request.user, package
+            )
+
+        except (ValidationError, PermissionDenied):
+
+            signed_review = {
+                "retrieval": commercial_retrieval_options_6415(
+                    request.user, package
+                ),
+                "state": "RECONCILIATION_REQUIRED",
+                "review_available": False,
+                "review_completed": False,
+                "review_blocker": (
+                    "The existing commercial transaction "
+                    "requires reconciliation. Do not send again."
+                ),
+                "sandbox_only": True,
+                "sending_authorized": False,
+                "operational_signature_verified": False,
+                "installation_authorized": False,
+            }
+
     return private(Response({
         "report_scope": "EXECUTIVE_COMMERCIAL_REVIEW",
+        "signed_review": signed_review,
         "price_summary": price_summary,
-        "approve_and_send": executive_send_options_6340(
-            request.user, package
-        ),
+        "approve_and_send": send_options,
         "price_error": price_error,
         "actor_role": request.user.role,
         "read_only": True,
@@ -472,6 +621,94 @@ def detail(request, package_id):
         "operational_signature_verified": False,
         "installation_authorized": False,
     }))
+
+
+
+
+def approved_commercial_action_6348(
+    current_package_id,
+    attempts,
+):
+    """Classify unfinished work without assuming provider completion."""
+
+    attempts = list(attempts)
+
+    if not attempts:
+
+        return (
+            "SENDING_REQUIRED",
+            [
+                "Management approval is recorded. "
+                "Commercial sending remains outstanding."
+            ],
+        )
+
+    if len(attempts) != 1:
+
+        return (
+            "SENDING_RECONCILIATION_REQUIRED",
+            [
+                "Multiple commercial transactions require "
+                "reconciliation. Do not send again."
+            ],
+        )
+
+    attempt = attempts[0]
+
+    if attempt.package_id != current_package_id:
+
+        return (
+            "SENDING_RECONCILIATION_REQUIRED",
+            [
+                "An existing commercial transaction belongs "
+                "to an earlier document package. Review the "
+                "existing transaction before taking further action."
+            ],
+        )
+
+    state = attempt.state
+
+    started = attempt.first_send_started_at is not None
+
+    if state == "AUTH_PENDING" and not started:
+
+        return (
+            "SENDING_RECONCILIATION_REQUIRED",
+            [
+                "An existing DocuSign authorization is outstanding. "
+                "Review its status before continuing."
+            ],
+        )
+
+    if state == "COMPLETED_RETAINED" and started:
+
+        return (
+            "SIGNATURE_REVIEW_REQUIRED",
+            [
+                "Completed sandbox documents are retained. "
+                "Review the signature evidence. This status "
+                "does not establish operational signature verification."
+            ],
+        )
+
+    if state == "SENT_UNCHECKED" and started:
+
+        return (
+            "SENDING_RECONCILIATION_REQUIRED",
+            [
+                "A sending transaction is recorded but its "
+                "provider status has not been verified. "
+                "Review the existing transaction; do not send again."
+            ],
+        )
+
+    return (
+        "SENDING_RECONCILIATION_REQUIRED",
+        [
+            "The existing commercial transaction requires "
+            "status verification. Do not initiate another send."
+        ],
+    )
 
 
 def classify_commercial_action_6334(
@@ -528,7 +765,10 @@ def inventory(request):
 
     from django.db.models import F
 
-    from .models import SigningPlan
+    from .models import (
+        SigningPlan,
+        CommercialSigningAttempt,
+    )
 
     packages = commercial_packages(actor).exclude(
         plan__msr__project__state="CANCELLED",
@@ -606,6 +846,75 @@ def inventory(request):
             independent,
         )
 
+        if classification == "ALREADY_APPROVED":
+
+            attempts = list(
+                CommercialSigningAttempt.objects.filter(
+                    package__plan__msr__project_id=project.pk,
+                ).order_by(
+                    "created_at", "id",
+                )
+            )
+
+            classification, action_blockers = (
+                approved_commercial_action_6348(
+                    package.pk,
+                    attempts,
+                )
+            )
+
+            if classification == "SIGNATURE_REVIEW_REQUIRED":
+
+                from .signed_commercial_review_6354 import review_state
+
+                try:
+
+                    signed_review = review_state(
+                        actor, package
+                    )
+
+                except (ValidationError, PermissionDenied):
+
+                    classification = (
+                        "SENDING_RECONCILIATION_REQUIRED"
+                    )
+
+                    action_blockers = [
+                        "Retained commercial evidence requires "
+                        "reconciliation. Do not send again."
+                    ]
+
+                else:
+
+                    if signed_review["review_completed"]:
+
+                        classification = "ALREADY_APPROVED"
+
+                        action_blockers = []
+
+                    elif not signed_review["review_available"]:
+
+                        classification = "AWAITING_OTHER_REVIEWER"
+
+                        action_blockers = [
+                            signed_review["review_blocker"],
+                        ]
+
+                    elif signed_review["previous_review"]:
+
+                        previous = signed_review["previous_review"]
+
+                        if previous["decision"] == "CANNOT_APPROVE":
+
+                            action_blockers = [
+                                "Signed document review remains unresolved.",
+                                previous["reason"],
+                            ]
+
+        else:
+
+            action_blockers = requirements["blockers"]
+
         row = {
             "package_id": str(package.pk),
             "project_id": str(project.pk),
@@ -614,14 +923,19 @@ def inventory(request):
             "msr_version": package.plan.msr.number,
             "release_status": release_status,
             "classification": classification,
-            "blockers": requirements["blockers"],
+            "blockers": action_blockers,
         }
 
         if classification == "APPROVAL_REQUIRED":
 
             actions.append(row)
 
-        elif classification == "REQUIRES_REVIEW":
+        elif classification in {
+            "REQUIRES_REVIEW",
+            "SENDING_REQUIRED",
+            "SENDING_RECONCILIATION_REQUIRED",
+            "SIGNATURE_REVIEW_REQUIRED",
+        }:
 
             review_required.append(row)
 

@@ -465,6 +465,12 @@ def render_pdf(kind, record, prepared_at, sandbox_review=None, release_context=N
         values.update(customer_printed_name=review['customer']['name'],
                       gecc_representative_name=review['gecc']['name'],
                       gecc_role=review['gecc']['role'].replace('_', ' ').title())
+        if pre_sign_commercial_review is not None and kind in ('CONTRACT', 'INVOICE'):
+            # DocuSign owns the printed names, signatures and signing dates
+            # on new commercial signing copies. Approved signer identities
+            # remain bound to the signing plan and recipient routing.
+            values['customer_printed_name'] = ''
+            values['gecc_representative_name'] = ''
         if 'gecc_substitute_reason' in fields:
             values['gecc_substitute_reason'] = review['substitute_reason']
     if release_context:
@@ -538,7 +544,17 @@ def render_pdf(kind, record, prepared_at, sandbox_review=None, release_context=N
         for page in writer.pages:
             overlay=BytesIO();c=canvas.Canvas(overlay,pagesize=(float(page.mediabox.width),float(page.mediabox.height)))
             c.setFillColor(colors.HexColor('#8d2f1b'));c.setFont('Helvetica-Bold',10)
-            c.drawString(36,float(page.mediabox.height)-20,'FICTIONAL SANDBOX SIGNING TEST - NO ACTUAL AGREEMENT OR WORK VERIFICATION')
+            if pre_sign_commercial_review is not None:
+                # Keep the sandbox warning visible without occupying
+                # DocuSign's envelope identification/header area.
+                c.setFont('Helvetica-Bold', 7)
+                c.drawCentredString(
+                    float(page.mediabox.width) / 2,
+                    12,
+                    'FICTIONAL SANDBOX SIGNING TEST - NO ACTUAL AGREEMENT',
+                )
+            else:
+                c.drawString(36,float(page.mediabox.height)-20,'FICTIONAL SANDBOX SIGNING TEST - NO ACTUAL AGREEMENT OR WORK VERIFICATION')
             c.save();page.merge_page(PdfReader(BytesIO(overlay.getvalue())).pages[0])
     writer.add_metadata({'/Title':f'GECC {kind} | {record.project.code} | MSR {record.number}.0','/Subject':'Fictional pre-sign commercial sandbox test; no actual customer agreement' if pre_sign_commercial_review is not None else 'Fictional sandbox signing test; no actual agreement or work verification' if signing_test else 'Unsigned preparation copy from an approved immutable MSR','/GECCMSR':str(record.id),'/GECCSnapshotSHA256':canonical_hash(record.snapshot)})
     stream=BytesIO();writer.write(stream);content=stream.getvalue()

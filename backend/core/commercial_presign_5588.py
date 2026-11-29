@@ -515,6 +515,20 @@ def decide(actor, package_id, data):
     decision = data['decision']
     note = commercial_decision_note_6324(data)
 
+    if decision == 'REVOKED':
+
+        from .models import CommercialSigningAttempt
+
+        if CommercialSigningAttempt.objects.filter(
+            package__plan__msr__project_id=package.plan.msr.project_id,
+        ).exists():
+
+            raise ValidationError(
+                "An existing commercial signing transaction "
+                "requires separate review. Ordinary approval "
+                "revocation is not available."
+            )
+
     if decision == 'APPROVED':
         validate(package)
 

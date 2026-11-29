@@ -64,8 +64,14 @@ function validRow(
     row.customer_name.trim()&&
     count(row.msr_version)&&
     row.msr_version>0&&
-    ['REVIEW_REQUIRED','REVOKED','BLOCKED']
-      .includes(row.release_status)&&
+    (
+      ['SENDING_REQUIRED',
+       'SENDING_RECONCILIATION_REQUIRED',
+       'SIGNATURE_REVIEW_REQUIRED'].includes(classification)
+        ?row.release_status==='APPROVED'
+        :['REVIEW_REQUIRED','REVOKED','BLOCKED']
+          .includes(row.release_status)
+    )&&
     row.classification===classification&&
     Array.isArray(row.blockers)&&
     row.blockers.every(b=>
@@ -117,7 +123,14 @@ export async function executiveCommercialSource6335(
       row=>validRow(row,'APPROVAL_REQUIRED')
     )||
     !value.review_required.every(
-      row=>validRow(row,'REQUIRES_REVIEW')
+      row=>[
+        'REQUIRES_REVIEW',
+        'SENDING_REQUIRED',
+        'SENDING_RECONCILIATION_REQUIRED',
+        'SIGNATURE_REVIEW_REQUIRED',
+      ].some(
+        classification=>validRow(row,classification)
+      )
     )||
     (
       value.action_count+
@@ -181,7 +194,13 @@ export async function executiveCommercialSource6335(
       label:(
         row.classification==='APPROVAL_REQUIRED'
           ?'Commercial approval - '
-          :'Commercial requirements - '
+          :row.classification==='SENDING_REQUIRED'
+            ?'Complete commercial sending - '
+            :row.classification==='SENDING_RECONCILIATION_REQUIRED'
+              ?'Review commercial sending status - '
+              :row.classification==='SIGNATURE_REVIEW_REQUIRED'
+                ?'Review signed document evidence - '
+                :'Commercial requirements - '
       )+row.customer_name,
       detail:[
         row.project_code,

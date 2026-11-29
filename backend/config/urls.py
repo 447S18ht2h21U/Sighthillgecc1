@@ -601,3 +601,18 @@ urlpatterns += [
         executive_approve_and_send_6339.approve_and_send,
     ),
 ]
+
+
+# Protected executive review of retained signed commercial documents.
+from core import signed_commercial_review_6354
+
+urlpatterns += [
+    path(
+        "api/signed-commercial-review/<uuid:package_id>/",
+        signed_commercial_review_6354.review,
+    ),
+    path(
+        "api/signed-commercial-review/<uuid:package_id>/documents/<uuid:document_id>/",
+        signed_commercial_review_6354.download,
+    ),
+]

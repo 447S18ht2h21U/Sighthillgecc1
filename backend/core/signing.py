@@ -62,6 +62,11 @@ def envelope_preview(documents, customer, gecc, commercial):
                 tab = {**positions[field], 'documentId': str(document_id), 'recipientId': recipient_id, 'tabLabel': field}
                 if tab_type == 'signHereTabs':
                     tab['optional'] = 'false'
+                    if commercial:
+                        # Candidate scale for the measured commercial
+                        # signature boxes. Provider visual acceptance
+                        # is required before operational deployment.
+                        tab['scaleValue'] = '0.5'
                 tabs[tab_type].append(tab)
             if prefix == 'customer' and 'customer_payment_initials' in positions:
                 tabs.setdefault('initialHereTabs', []).append({**positions['customer_payment_initials'], 'documentId': str(document_id), 'recipientId': recipient_id, 'tabLabel': 'customer_payment_initials', 'optional': 'false'})
