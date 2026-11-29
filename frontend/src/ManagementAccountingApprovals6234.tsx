@@ -14,6 +14,9 @@ type Pending={
 
 type Source={
   report_scope:string;
+  read_only:boolean;
+  approval_summary_only:boolean;
+  trial_balance_calculated:boolean;
   actor_role:string;
   development_only:boolean;
   operational_posting_enabled:boolean;
@@ -34,8 +37,11 @@ function validate(result:Source,actorRole:string){
 
   if(
     result.report_scope!==
-      'FICTIONAL_CORPORATE_ACCOUNTING_WORKSPACE'||
+      'FICTIONAL_ACCOUNTING_APPROVAL_SUMMARY'||
     result.actor_role!==actorRole||
+    result.read_only!==true||
+    result.approval_summary_only!==true||
+    result.trial_balance_calculated!==false||
     result.development_only!==true||
     result.operational_posting_enabled!==false||
     result.financial_posting_authorized!==false||
@@ -98,7 +104,7 @@ export function ManagementAccountingApprovals6234({
     setRows(null);
     setError('');
 
-    void api<Source>('corporate-accounting/')
+    void api<Source>('accounting-approvals/')
       .then(result=>{
 
         if(active)setRows(
@@ -124,6 +130,7 @@ export function ManagementAccountingApprovals6234({
       <h3>Pending Accounting Approvals</h3>
 
       <button type="button" className="quiet"
+        disabled={rows===null&&!error}
         onClick={()=>setRefresh(value=>value+1)}>
         Refresh accounting approvals
       </button>

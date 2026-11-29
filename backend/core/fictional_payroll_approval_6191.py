@@ -4,6 +4,8 @@ Fictional approval never authorizes actual payroll, contractor
 payment, accounting posting or operational project completion.
 """
 
+from .verified_pdf_extraction_6300 import pdf_extraction_scope
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -50,6 +52,7 @@ def independent_pair(
         raise ValidationError(str(error))
 
 
+@pdf_extraction_scope
 def payroll_approval_review(actor, project):
     require_management(actor)
 

@@ -45,13 +45,27 @@ export function CorporateFinancialReports5457({
       ?initialTarget.slice('accounting:'.length)
       :''
   );
+  const [executiveSummaryOpen,setExecutiveSummaryOpen]=useState(false);
+  const [savedReportsOpen,setSavedReportsOpen]=useState(false);
   const [reports, setReports] = useState<FinancialReport[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if(
+      !savedReportsOpen||
+      statementsOpen||
+      accountingOpen||
+      financingOpen
+    )return;
+
     let active = true;
+
+    setLoading(true);
+    setError('');
+    setReports([]);
+    setSelectedId(null);
 
     api<ReportResponse>('financial-reports/')
       .then(data => {
@@ -70,7 +84,13 @@ export function CorporateFinancialReports5457({
       });
 
     return () => { active = false; };
-  }, [api]);
+  }, [
+    api,
+    savedReportsOpen,
+    statementsOpen,
+    accountingOpen,
+    financingOpen,
+  ]);
 
   const selected = reports.find(item => item.id === selectedId);
 
@@ -142,8 +162,42 @@ export function CorporateFinancialReports5457({
         </span>
       </button>
     </section>
-    <ExecutiveFinancialReports6227 api={api}/>
-    <details style={{marginTop:20}}>
+    <section className="management-section-6113">
+      {!executiveSummaryOpen&&
+        <div className="management-period-heading-6117A">
+          <div>
+            <h2>Executive Financial Summary</h2>
+            <p className="muted">
+              Review the management financial summary when needed.
+            </p>
+          </div>
+
+          <button type="button"
+            className="quiet"
+            aria-expanded={false}
+            onClick={()=>setExecutiveSummaryOpen(true)}>
+            View executive financial summary
+          </button>
+        </div>
+      }
+
+      {executiveSummaryOpen&&<>
+        <button type="button"
+          className="quiet"
+          aria-expanded={true}
+          onClick={()=>setExecutiveSummaryOpen(false)}>
+          Close executive financial summary
+        </button>
+
+        <ExecutiveFinancialReports6227 api={api}/>
+      </>}
+    </section>
+    <details
+      style={{marginTop:20}}
+      open={savedReportsOpen}
+      onToggle={event=>{
+        setSavedReportsOpen(event.currentTarget.open);
+      }}>
       <summary>Saved financial reports</summary>
     <section
       aria-label="Corporate Financial Reports"

@@ -537,3 +537,13 @@ urlpatterns.append(
         name="payroll-settlement-journals-6259",
     )
 )
+
+
+# STEP 1907P-6291: Lightweight management accounting approvals.
+urlpatterns.append(
+    path(
+        "api/accounting-approvals/",
+        corporate_accounting_api_6232.accounting_approvals_6291,
+        name="accounting-approvals-6291",
+    )
+)

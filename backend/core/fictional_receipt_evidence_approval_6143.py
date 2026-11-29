@@ -15,6 +15,11 @@ from django.utils import timezone
 
 from pypdf import PdfReader
 
+from .verified_pdf_extraction_6300 import (
+    pdf_extraction_scope,
+    verified_first_page,
+)
+
 from rest_framework.exceptions import (
     PermissionDenied,
     ValidationError,
@@ -52,7 +57,7 @@ DISCLOSURE_EXCEPTION = (
 )
 
 
-def verified_pdf(encoded, expected_digest):
+def verified_pdf_content_6300(encoded, expected_digest):
     try:
         content = base64.b64decode(
             encoded,
@@ -72,6 +77,15 @@ def verified_pdf(encoded, expected_digest):
             "Retained PDF fingerprint mismatch."
         )
 
+    return content
+
+
+def verified_pdf(encoded, expected_digest):
+
+    content = verified_pdf_content_6300(
+        encoded, expected_digest
+    )
+
     reader = PdfReader(BytesIO(content))
 
     if reader.is_encrypted:
@@ -87,12 +101,25 @@ def normalized(value):
 
 
 def extract_provisions(reader):
-    if len(reader.pages) != 1:
+
+    page_count = len(reader.pages)
+
+    if page_count != 1:
         raise ValidationError(
             "Unexpected Completion Certificate page count."
         )
 
-    text = reader.pages[0].extract_text() or ""
+    return extract_provisions_text_6300(
+        page_count,
+        reader.pages[0].extract_text() or "",
+    )
+
+
+def extract_provisions_text_6300(page_count, text):
+    if page_count != 1:
+        raise ValidationError(
+            "Unexpected Completion Certificate page count."
+        )
 
     if not text.strip():
         raise ValidationError(
@@ -167,6 +194,7 @@ def extract_provisions(reader):
     return result
 
 
+@pdf_extraction_scope
 def compare_retained_certificates(project, review):
     msr = project.current_approved
 
@@ -184,9 +212,16 @@ def compare_retained_certificates(project, review):
         kind="CERT_SIGNED_SANDBOX_6069",
     )
 
-    original_reader = verified_pdf(
+    original_digest = certificate["original_pdf_sha256"]
+
+    original_content = verified_pdf_content_6300(
         original.data["pdf_base64"],
-        certificate["original_pdf_sha256"],
+        original_digest,
+    )
+
+    original_page_count, original_raw_text = verified_first_page(
+        original_content,
+        original_digest,
     )
 
     documents = retained.data["documents"]
@@ -213,17 +248,20 @@ def compare_retained_certificates(project, review):
     for entry in entries:
         digest = entry["pdf_sha256"].lower()
 
-        reader = verified_pdf(
+        content = verified_pdf_content_6300(
             entry["pdf_base64"],
             digest,
         )
 
-        first_page = normalized(
-            reader.pages[0].extract_text() or ""
+        page_count, raw_text = verified_first_page(
+            content,
+            digest,
         )
 
+        first_page = normalized(raw_text)
+
         if (
-            len(reader.pages) == 1
+            page_count == 1
             and "I ACKNOWLEDGE AND AGREE:" in first_page
         ):
             if signed is not None:
@@ -231,11 +269,11 @@ def compare_retained_certificates(project, review):
                     "Duplicate signed certificate."
                 )
 
-            signed = reader
+            signed = (page_count, raw_text)
             signed_digest = digest
 
         elif (
-            len(reader.pages) == 3
+            page_count == 3
             and "Certificate Of Completion" in first_page
         ):
             if completion is not None:
@@ -243,7 +281,7 @@ def compare_retained_certificates(project, review):
                     "Duplicate provider completion record."
                 )
 
-            completion = reader
+            completion = (page_count, raw_text)
             completion_digest = digest
 
         else:
@@ -256,25 +294,23 @@ def compare_retained_certificates(project, review):
             "Signed certificate evidence incomplete."
         )
 
-    before = extract_provisions(original_reader)
-    after = extract_provisions(signed)
+    before = extract_provisions_text_6300(
+        original_page_count,
+        original_raw_text,
+    )
+
+    after = extract_provisions_text_6300(*signed)
 
     if before != after:
         raise ValidationError(
             "Certificate provision text comparison differs."
         )
 
-    original_text = normalized(
-        original_reader.pages[0].extract_text() or ""
-    )
+    original_text = normalized(original_raw_text)
 
-    signed_text = normalized(
-        signed.pages[0].extract_text() or ""
-    )
+    signed_text = normalized(signed[1])
 
-    completion_text = normalized(
-        completion.pages[0].extract_text() or ""
-    )
+    completion_text = normalized(completion[1])
 
     envelope = certificate["envelope_id"].upper()
 

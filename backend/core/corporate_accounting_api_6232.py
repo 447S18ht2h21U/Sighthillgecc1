@@ -1,5 +1,7 @@
 """Protected fictional corporate accounting workspace API."""
 
+from .verified_pdf_extraction_6300 import pdf_extraction_scope
+
 from django.db import transaction
 from django.views.decorators.cache import never_cache
 
@@ -374,7 +376,58 @@ OPERATIONS={
 }
 
 
+
+def accounting_pending_inventory_6291(periods,journals):
+    pending=[]
+
+    for period in periods["periods"]:
+
+        if period["opening_approval_available"]:
+
+            pending.append({
+                "kind":"ACCOUNTING_PERIOD_OPENING",
+                "record_id":period["period_id"],
+                "label":"Approve accounting period opening",
+                "reference":period["period_start"],
+                "approval_available":True,
+            })
+
+        if period["closing_approval_available"]:
+
+            pending.append({
+                "kind":"ACCOUNTING_PERIOD_CLOSING",
+                "record_id":period["period_id"],
+                "label":"Approve accounting period closing",
+                "reference":period["period_start"],
+                "approval_available":True,
+            })
+
+    for journal in journals["journals"]:
+
+        if journal["approval_available"]:
+
+            pending.append({
+                "kind":"CORPORATE_JOURNAL",
+                "record_id":journal["journal_id"],
+                "label":"Approve accounting journal",
+                "reference":journal["source_reference"],
+                "approval_available":True,
+            })
+
+    if len(pending)!=(
+        periods["pending_approval_count"]
+        +journals["pending_approval_count"]
+    ):
+
+        raise ValidationError(
+            "Accounting approval inventory does not reconcile."
+        )
+
+    return pending
+
+
 @transaction.atomic
+@pdf_extraction_scope
 def accounting_workspace(actor,as_of):
 
     current=require_actor(actor)
@@ -462,50 +515,7 @@ def accounting_workspace(actor,as_of):
             "Multiple opening balance records require review."
         )
 
-    pending=[]
-
-    for period in periods["periods"]:
-
-        if period["opening_approval_available"]:
-
-            pending.append({
-                "kind":"ACCOUNTING_PERIOD_OPENING",
-                "record_id":period["period_id"],
-                "label":"Approve accounting period opening",
-                "reference":period["period_start"],
-                "approval_available":True,
-            })
-
-        if period["closing_approval_available"]:
-
-            pending.append({
-                "kind":"ACCOUNTING_PERIOD_CLOSING",
-                "record_id":period["period_id"],
-                "label":"Approve accounting period closing",
-                "reference":period["period_start"],
-                "approval_available":True,
-            })
-
-    for journal in journals["journals"]:
-
-        if journal["approval_available"]:
-
-            pending.append({
-                "kind":"CORPORATE_JOURNAL",
-                "record_id":journal["journal_id"],
-                "label":"Approve accounting journal",
-                "reference":journal["source_reference"],
-                "approval_available":True,
-            })
-
-    if len(pending)!=(
-        periods["pending_approval_count"]
-        +journals["pending_approval_count"]
-    ):
-
-        raise ValidationError(
-            "Accounting approval inventory does not reconcile."
-        )
+    pending=accounting_pending_inventory_6291(periods,journals)
 
     chart=catalog_snapshot()
 
@@ -727,4 +737,59 @@ def corporate_accounting(request):
             **SAFE_FLAGS,
         },
         status=201,
+    )
+
+
+@transaction.atomic
+@pdf_extraction_scope
+def accounting_approval_summary_6291(actor):
+
+    current=require_actor(actor)
+
+    periods=period_directory(current)
+    journals=journal_directory(current)
+
+    for item in (periods,journals):
+
+        if item.get("actor_role")!=current.role:
+            raise ValidationError(
+                "Accounting approval reviewer identity differs."
+            )
+
+        for key in (
+            "development_only",
+            "operational_posting_enabled",
+            "financial_posting_authorized",
+            "accounting_policy_approved",
+            "lender_ready",
+        ):
+            if item.get(key) is not SAFE_FLAGS[key]:
+                raise ValidationError(
+                    "Accounting approval safeguards require review."
+                )
+
+    pending=accounting_pending_inventory_6291(
+        periods,journals
+    )
+
+    return {
+        "report_scope":
+            "FICTIONAL_ACCOUNTING_APPROVAL_SUMMARY",
+        "actor_role":current.role,
+        "read_only":True,
+        "approval_summary_only":True,
+        "trial_balance_calculated":False,
+        "pending_approval_count":len(pending),
+        "pending_approvals":pending,
+        **SAFE_FLAGS,
+    }
+
+
+@never_cache
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def accounting_approvals_6291(request):
+
+    return protected_response(
+        accounting_approval_summary_6291(request.user)
     )

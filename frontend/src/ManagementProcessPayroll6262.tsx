@@ -1,3 +1,4 @@
+import {ProcessingBanner6279} from './ProcessingBanner6279';
 import {useEffect,useRef,useState} from 'react';
 
 import {
@@ -1084,7 +1085,15 @@ export function ManagementProcessPayroll6262({
       bank payment or financial posting is authorized.
     </p>
 
-    {loading&&<p role="status">Loading payroll records...</p>}
+    {busy ?
+      <ProcessingBanner6279
+        title="Processing your payroll request..."
+        detail="VERIDIAN is processing your selected payroll action."
+      /> : loading ?
+      <ProcessingBanner6279
+        title="Preparing your payroll workspace..."
+        detail="VERIDIAN is checking payroll records and outstanding responsibilities."
+      /> : null}
 
     {error&&<div role="alert" className="vpp-error">
       <strong>Payroll records require review.</strong>

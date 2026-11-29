@@ -4,6 +4,8 @@ No actual expense verification, payroll authorization, posting
 or payment authority is established by this service.
 """
 
+from .verified_pdf_extraction_6300 import pdf_extraction_scope
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -40,6 +42,7 @@ FALSE_FLAGS = {
 }
 
 
+@pdf_extraction_scope
 def expense_approval_review(actor, project):
     require_management(actor)
 

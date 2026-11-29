@@ -1,3 +1,4 @@
+import {ProcessingBanner6279} from './ProcessingBanner6279';
 import { ManagementAccountingApprovals6234 } from './ManagementAccountingApprovals6234';
 import { ManagementVendorCashRequirements6226 } from './ManagementVendorCashRequirements6226';
 import { ManagementPendingApprovals6216 } from './ManagementPendingApprovals6216';
@@ -193,12 +194,16 @@ export function FinancialManagementHome6113({
   const [showPaymentDetails,setShowPaymentDetails] = useState(false);
   const [openStage,setOpenStage] = useState<string|null>(null);
   const [showInventory,setShowInventory] = useState(false);
+  const [vendorCashOpen6287,setVendorCashOpen6287]=useState(false);
+  const [managementReportsOpen6287,setManagementReportsOpen6287]=useState(false);
 
   const [cashPeriod,setCashPeriod] =
     useState<'7'|'30'|'60'|'90'>('30');
 
   useEffect(()=>{
-    let active = true;
+    if(!managementReportsOpen6287)return;
+
+    let active=true;
 
     setError('');
     setProjects(null);
@@ -228,9 +233,11 @@ export function FinancialManagementHome6113({
       });
 
     return ()=>{active=false;};
-  },[api,revision]);
+  },[api,revision,managementReportsOpen6287]);
 
   useEffect(()=>{
+    if(!managementReportsOpen6287)return;
+
     let active=true;
 
     setReport(null);
@@ -259,7 +266,7 @@ export function FinancialManagementHome6113({
       });
 
     return ()=>{active=false;};
-  },[api,reportPeriod,revision]);
+  },[api,reportPeriod,revision,managementReportsOpen6287]);
 
   const selectedReceiptTotal =
     report&&report.period===reportPeriod
@@ -402,6 +409,12 @@ export function FinancialManagementHome6113({
       </div>
 
       <button type="button" className="quiet"
+        disabled={
+          managementReportsOpen6287&&(
+            (projects===null&&!error)||
+            (report===null&&!reportError)
+          )
+        }
         onClick={()=>setRevision(value=>value+1)}>
         Refresh
       </button>
@@ -423,12 +436,40 @@ export function FinancialManagementHome6113({
       onOpen={target=>onNavigate('financialReports',target)}
     />
 
-    <ManagementVendorCashRequirements6226
-      api={api}
-      actorRole={actorRole}
-      revision={revision}
-      onOpen={()=>onNavigate('accountsPayable')}
-    />
+    <section className="management-section-6113">
+      {!vendorCashOpen6287&&
+        <div className="management-period-heading-6117A">
+          <div>
+            <h2>Vendor cash requirements</h2>
+            <p className="muted">
+              Review upcoming vendor payments when needed.
+            </p>
+          </div>
+          <button type="button"
+            className="quiet"
+            aria-expanded={false}
+            onClick={()=>setVendorCashOpen6287(true)}>
+            View vendor cash requirements
+          </button>
+        </div>
+      }
+
+      {vendorCashOpen6287&&<>
+        <button type="button"
+          className="quiet"
+          aria-expanded={true}
+          onClick={()=>setVendorCashOpen6287(false)}>
+          Hide vendor cash requirements
+        </button>
+
+        <ManagementVendorCashRequirements6226
+          api={api}
+          actorRole={actorRole}
+          revision={revision}
+          onOpen={()=>onNavigate('accountsPayable')}
+        />
+      </>}
+    </section>
 
 
     <section className="management-section-6113">
@@ -464,6 +505,50 @@ export function FinancialManagementHome6113({
       </div>
     </section>
 
+    <section className="management-section-6113">
+      <div className="management-period-heading-6117A">
+        <div>
+          <h2>Management performance reports</h2>
+          <p className="muted">
+            Review sales, project progress and financial performance.
+          </p>
+        </div>
+        <button type="button"
+          className="quiet"
+          aria-expanded={managementReportsOpen6287}
+          onClick={()=>{
+            if(managementReportsOpen6287){
+              setProjects(null);
+              setReport(null);
+              setError('');
+              setReportError('');
+              setOpenStage(null);
+              setShowInventory(false);
+              setShowPaymentDetails(false);
+              setManagementReportsOpen6287(false);
+            }else{
+              setManagementReportsOpen6287(true);
+            }
+          }}>
+          {managementReportsOpen6287
+            ?'Hide management performance reports'
+            :'View management performance reports'}
+        </button>
+      </div>
+
+      {managementReportsOpen6287&&
+        (
+          (projects===null&&!error)||
+          (report===null&&!reportError)
+        )&&
+        <ProcessingBanner6279
+          title="Preparing your management reports..."
+          detail="VERIDIAN is gathering project and financial information."
+        />
+      }
+    </section>
+
+    {managementReportsOpen6287&&<>
     <section className="management-section-6113">
       <h2>Sales performance and project overview</h2>
 
@@ -696,6 +781,7 @@ export function FinancialManagementHome6113({
           <span>Reporting period</span>
 
           <select
+            disabled={report===null&&!reportError}
             value={reportPeriod}
             onChange={event=>setReportPeriod(
               event.target.value as ReportingPeriod
@@ -846,6 +932,7 @@ export function FinancialManagementHome6113({
       </>}
 
     </section>
+    </>}
 
     <section className="management-section-6113">
       <div className="management-period-heading-6117A">

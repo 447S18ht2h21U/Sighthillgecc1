@@ -1,0 +1,106 @@
+/* Shared VERIDIAN processing notification. */
+
+.vpb-6279 {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 16px 0;
+  padding: 20px;
+  border: 1px solid #C39A58;
+  border-left: 5px solid #C39A58;
+  border-radius: 8px;
+  background: #FFF8E8;
+  color: #142B3B;
+  font-family: Inter, Arial, sans-serif;
+}
+
+.vpb-6279-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.vpb-6279 .vpb-6279-heading h2 {
+  margin: 0;
+  color: #805000;
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.vpb-6279-spinner {
+  box-sizing: border-box;
+  display: block;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border: 4px solid #D7E3E7;
+  border-top-color: #087F75;
+  border-radius: 50%;
+  animation: vpb-spin-6279 0.95s linear infinite;
+}
+
+.vpb-6279 .vpb-6279-detail {
+  margin: 8px 0 14px;
+  color: #142B3B;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.vpb-6279-track {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  background: #D7E3E7;
+  border-radius: 8px;
+}
+
+.vpb-6279-progress {
+  height: 100%;
+  width: 30%;
+  background: #087F75;
+  border-radius: 8px;
+  animation: vpb-move-6279 1.8s ease-in-out infinite;
+}
+
+.vpb-6279 .vpb-6279-status {
+  margin: 12px 0 0;
+  color: #142B3B;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vpb-6279 .vpb-6279-long {
+  margin: 10px 0 0;
+  color: #805000;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+@keyframes vpb-spin-6279 {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes vpb-move-6279 {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(340%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vpb-6279-spinner,
+  .vpb-6279-progress {
+    animation: none;
+  }
+
+  .vpb-6279-progress {
+    width: 100%;
+    opacity: 0.65;
+  }
+}
+
+@media print {
+  .vpb-6279 {
+    display: none !important;
+  }
+}

@@ -1,3 +1,4 @@
+import {ProcessingBanner6279} from './ProcessingBanner6279';
 import React, {
   useEffect,
   useRef,
@@ -1194,6 +1195,7 @@ export function IntegratedFinancialStatements6244({
   ]);
 
   function changePeriod(next:Period){
+    if(loading)return;
     setPeriod(next);
     setInputError('');
 
@@ -1212,6 +1214,7 @@ export function IntegratedFinancialStatements6244({
   }
 
   function applyDates(){
+    if(loading)return;
     if(
       !start ||
       !end ||
@@ -1281,7 +1284,7 @@ export function IntegratedFinancialStatements6244({
 
       <label>
         Reporting period
-        <select value={period}
+        <select disabled={loading} value={period}
           onChange={event=>
             changePeriod(event.target.value as Period)
           }>
@@ -1320,7 +1323,7 @@ export function IntegratedFinancialStatements6244({
       </label>
 
       <button type="button"
-        className="vfs-action"
+        className="vfs-action" disabled={loading}
         onClick={applyDates}>
         Update financial statements
       </button>
@@ -1339,9 +1342,10 @@ export function IntegratedFinancialStatements6244({
     </p>
 
     {loading &&
-      <p role="status">
-        Loading financial statements...
-      </p>
+      <ProcessingBanner6279
+        title="Preparing your financial statements..."
+        detail="VERIDIAN is gathering and reconciling your financial records."
+      />
     }
 
     {error &&

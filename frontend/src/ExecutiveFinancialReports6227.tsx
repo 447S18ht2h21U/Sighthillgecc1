@@ -1,3 +1,4 @@
+import {ProcessingBanner6279} from './ProcessingBanner6279';
 import {useEffect,useState} from 'react';
 
 type API=<T>(
@@ -276,7 +277,7 @@ export function ExecutiveFinancialReports6227({
 
     <label>
       Reporting period
-      <select value={period}
+      <select value={period} disabled={loading}
         onChange={event=>setPeriod(
           event.target.value as Period
         )}>
@@ -302,9 +303,12 @@ export function ExecutiveFinancialReports6227({
 
     </div>
 
-    {loading&&<p role="status">
-      Checking corporate financial sources...
-    </p>}
+    {loading &&
+      <ProcessingBanner6279
+        title="Preparing your executive financial summary..."
+        detail="VERIDIAN is checking the available corporate financial records."
+      />
+    }
 
     {error&&<p role="alert" className="error">
       {error}

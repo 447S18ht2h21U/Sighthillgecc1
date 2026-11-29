@@ -1,3 +1,4 @@
+import {ProcessingBanner6279} from './ProcessingBanner6279';
 import {useState} from 'react';
 
 import type {ReactNode} from 'react';
@@ -969,10 +970,11 @@ export function ManagementWeeklyPayroll6248({
       </p>
     }
 
-    {loading&&
-      <p role="status">
-        Loading approved compensation records...
-      </p>
+    {loading &&
+      <ProcessingBanner6279
+        title="Preparing your weekly payroll report..."
+        detail="VERIDIAN is gathering approved compensation and payroll records."
+      />
     }
 
     {(error||sourceError)&&

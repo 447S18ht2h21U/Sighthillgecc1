@@ -5,6 +5,8 @@ designated integrated acceptance project. It must not certify
 company-wide balances, historical completeness or lender readiness.
 """
 
+from .verified_pdf_extraction_6300 import pdf_extraction_scope
+
 from datetime import date
 from decimal import Decimal
 
@@ -675,6 +677,7 @@ def reconciliation(rows,internal,conventional):
 
 
 @transaction.atomic
+@pdf_extraction_scope
 def financial_statements(actor,*,start,end):
 
     current=require_actor(actor)
