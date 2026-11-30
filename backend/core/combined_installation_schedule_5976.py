@@ -18,6 +18,10 @@ from .models import (
 from .operational_visibility import operational_project_scope
 from .installation_schedule_services import create_future_installation_schedule
 from .technical_assignment_services import create_technical_assignment
+from .installation_operational_authority_6445 import (
+    require_operational_duty,
+    responsible_installation_manager,
+)
 
 
 class CombinedScheduleInput(serializers.Serializer):
@@ -41,27 +45,25 @@ class CombinedScheduleInput(serializers.Serializer):
 def schedule_and_assign(*, actor, project_id, scheduled_date, technician_ids):
     """Save the appointment and every new assignment, or save nothing."""
 
-    current_actor = User.objects.filter(
-        pk=actor.pk,
-        is_active=True,
-        role=Role.INSTALLATION_MANAGER,
-    ).first()
+    current_actor, _ = require_operational_duty(
+        actor,
+        project_id,
+        "SCHEDULING",
+    )
 
-    if current_actor is None:
-        raise PermissionDenied(
-            "An active Installation Manager is required."
-        )
-
-    if not operational_project_scope(current_actor).filter(
-        pk=project_id
-    ).exists():
-        raise PermissionDenied(
-            "Project is outside your authorized operational scope."
-        )
+    require_operational_duty(
+        current_actor,
+        project_id,
+        "TECHNICIAN_ASSIGNMENT",
+    )
 
     project = get_object_or_404(
         Project.objects.select_for_update(),
         pk=project_id,
+    )
+
+    permanent_manager = responsible_installation_manager(
+        project
     )
 
     if project.state == "CANCELLED":
@@ -123,7 +125,7 @@ def schedule_and_assign(*, actor, project_id, scheduled_date, technician_ids):
         actor=current_actor,
         project=project,
         scheduled_date=scheduled_date,
-        installation_manager=current_actor,
+        installation_manager=permanent_manager,
     )
 
     assignments = []
@@ -141,7 +143,7 @@ def schedule_and_assign(*, actor, project_id, scheduled_date, technician_ids):
         "project_id": str(project.pk),
         "schedule_id": str(schedule.pk),
         "scheduled_date": scheduled_date.isoformat(),
-        "installation_manager_id": str(current_actor.pk),
+        "installation_manager_id": str(permanent_manager.pk),
         "assignments": [
             {
                 "id": str(assignment.pk),

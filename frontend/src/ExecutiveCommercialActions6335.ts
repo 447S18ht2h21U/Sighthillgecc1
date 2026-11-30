@@ -67,7 +67,8 @@ function validRow(
     (
       ['SENDING_REQUIRED',
        'SENDING_RECONCILIATION_REQUIRED',
-       'SIGNATURE_REVIEW_REQUIRED'].includes(classification)
+       'SIGNATURE_REVIEW_REQUIRED',
+       'ASSIGNMENT_REQUIRED'].includes(classification)
         ?row.release_status==='APPROVED'
         :['REVIEW_REQUIRED','REVOKED','BLOCKED']
           .includes(row.release_status)
@@ -128,6 +129,7 @@ export async function executiveCommercialSource6335(
         'SENDING_REQUIRED',
         'SENDING_RECONCILIATION_REQUIRED',
         'SIGNATURE_REVIEW_REQUIRED',
+        'ASSIGNMENT_REQUIRED',
       ].some(
         classification=>validRow(row,classification)
       )
@@ -200,7 +202,9 @@ export async function executiveCommercialSource6335(
               ?'Review commercial sending status - '
               :row.classification==='SIGNATURE_REVIEW_REQUIRED'
                 ?'Review signed document evidence - '
-                :'Commercial requirements - '
+                :row.classification==='ASSIGNMENT_REQUIRED'
+                  ?'Assign Installation Manager - '
+                  :'Commercial requirements - '
       )+row.customer_name,
       detail:[
         row.project_code,

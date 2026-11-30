@@ -10,6 +10,12 @@ from .services import audit
 from .installation_eligibility import ensure_installation_eligible
 
 from django.utils import timezone
+from .installation_operational_authority_6445 import (
+    require_operational_duty,
+    require_responsible_manager,
+    coverage_audit_payload,
+    retain_coverage_activity,
+)
 
 def _authorized_installation_actor(actor):
     from rest_framework.exceptions import PermissionDenied
@@ -59,8 +65,16 @@ def create_installation_schedule(
     scheduled_date,
     installation_manager,
 ):
-    current_actor, temporary_authorization = _authorized_installation_actor(actor)
-    _require_project_access(current_actor, project.pk)
+    current_actor, coverage = require_operational_duty(
+        actor,
+        project.pk,
+        "SCHEDULING",
+    )
+
+    installation_manager = require_responsible_manager(
+        project,
+        installation_manager,
+    )
 
     if (installation_manager.role != Role.INSTALLATION_MANAGER or not installation_manager.is_active):
         raise ValidationError(
@@ -82,16 +96,13 @@ def create_installation_schedule(
         'scheduled_date': str(scheduled_date),
         'installation_manager_id': str(installation_manager.id),
     }
-    if temporary_authorization is not None:
-        details['temporary_duty_authorization_id'] = str(temporary_authorization.pk)
+    details.update(
+        coverage_audit_payload(coverage, "SCHEDULING")
+    )
     event = audit(current_actor, 'installation_schedule.created', schedule.id, details)
-    if temporary_authorization is not None:
-        from .models import TemporaryDutyActivity
-        TemporaryDutyActivity.objects.create(
-            authorization=temporary_authorization,
-            employee=current_actor,
-            audit_event=event,
-        )
+    retain_coverage_activity(
+        current_actor, coverage, event
+    )
     return schedule
 
 
@@ -111,8 +122,16 @@ def create_future_installation_schedule(
     from .installation_future_date_policy_4565 import assess_future_installation_date
     from .models import CustomerSignatureEvidence, TemporaryDutyActivity
 
-    current_actor, delegation = _authorized_installation_actor(actor)
-    _require_project_access(current_actor, project.pk)
+    current_actor, coverage = require_operational_duty(
+        actor,
+        project.pk,
+        "SCHEDULING",
+    )
+
+    installation_manager = require_responsible_manager(
+        project,
+        installation_manager,
+    )
 
     if type(scheduled_date) is not date:
         raise ValidationError("A valid installation date is required.")
@@ -163,15 +182,13 @@ def create_future_installation_schedule(
         "installation_manager_id": str(installation_manager.pk),
         "future_date_assessment": "NORMAL_WAIT_VERIFIED",
     }
-    if delegation is not None:
-        details["temporary_duty_authorization_id"] = str(delegation.pk)
+    details.update(
+        coverage_audit_payload(coverage, "SCHEDULING")
+    )
     event = audit(current_actor, "installation_schedule.created", schedule.pk, details)
-    if delegation is not None:
-        TemporaryDutyActivity.objects.create(
-            authorization=delegation,
-            employee=current_actor,
-            audit_event=event,
-        )
+    retain_coverage_activity(
+        current_actor, coverage, event
+    )
     return schedule
 
 
@@ -180,15 +197,31 @@ def complete_installation_schedule(
     actor,
     schedule_id,
 ):
-    current_actor, temporary_authorization = _authorized_installation_actor(actor)
+    from .models import Project
 
-    schedule = (
-        InstallationSchedule.objects
-        .select_for_update()
-        .get(pk=schedule_id)
+    reference = InstallationSchedule.objects.get(
+        pk=schedule_id
     )
 
-    _require_project_access(current_actor, schedule.project_id)
+    Project.objects.select_for_update().get(
+        pk=reference.project_id
+    )
+
+    current_actor, coverage = require_operational_duty(
+        actor,
+        reference.project_id,
+        "SCHEDULING",
+    )
+
+    schedule = InstallationSchedule.objects.select_for_update().get(
+        pk=schedule_id,
+        project_id=reference.project_id,
+    )
+
+    require_responsible_manager(
+        schedule.project,
+        schedule.installation_manager,
+    )
 
     if schedule.status != InstallationSchedule.Status.SCHEDULED:
         raise ValidationError(
@@ -208,16 +241,13 @@ def complete_installation_schedule(
     )
 
     details = {'project_id': str(schedule.project_id)}
-    if temporary_authorization is not None:
-        details['temporary_duty_authorization_id'] = str(temporary_authorization.pk)
+    details.update(
+        coverage_audit_payload(coverage, "SCHEDULING")
+    )
     event = audit(current_actor, 'installation_schedule.completed', schedule.id, details)
-    if temporary_authorization is not None:
-        from .models import TemporaryDutyActivity
-        TemporaryDutyActivity.objects.create(
-            authorization=temporary_authorization,
-            employee=current_actor,
-            audit_event=event,
-        )
+    retain_coverage_activity(
+        current_actor, coverage, event
+    )
     return schedule
 
 @transaction.atomic
@@ -225,15 +255,31 @@ def cancel_installation_schedule(
     actor,
     schedule_id,
 ):
-    current_actor, temporary_authorization = _authorized_installation_actor(actor)
+    from .models import Project
 
-    schedule = (
-        InstallationSchedule.objects
-        .select_for_update()
-        .get(pk=schedule_id)
+    reference = InstallationSchedule.objects.get(
+        pk=schedule_id
     )
 
-    _require_project_access(current_actor, schedule.project_id)
+    Project.objects.select_for_update().get(
+        pk=reference.project_id
+    )
+
+    current_actor, coverage = require_operational_duty(
+        actor,
+        reference.project_id,
+        "SCHEDULING",
+    )
+
+    schedule = InstallationSchedule.objects.select_for_update().get(
+        pk=schedule_id,
+        project_id=reference.project_id,
+    )
+
+    require_responsible_manager(
+        schedule.project,
+        schedule.installation_manager,
+    )
 
     if schedule.status != InstallationSchedule.Status.SCHEDULED:
         raise ValidationError(
@@ -251,15 +297,12 @@ def cancel_installation_schedule(
     )
 
     details = {'project_id': str(schedule.project_id)}
-    if temporary_authorization is not None:
-        details['temporary_duty_authorization_id'] = str(temporary_authorization.pk)
+    details.update(
+        coverage_audit_payload(coverage, "SCHEDULING")
+    )
     event = audit(current_actor, 'installation_schedule.cancelled', schedule.id, details)
-    if temporary_authorization is not None:
-        from .models import TemporaryDutyActivity
-        TemporaryDutyActivity.objects.create(
-            authorization=temporary_authorization,
-            employee=current_actor,
-            audit_event=event,
-        )
+    retain_coverage_activity(
+        current_actor, coverage, event
+    )
 
     return schedule

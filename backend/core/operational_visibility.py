@@ -1,4 +1,4 @@
-﻿"""Project visibility for operational workflows, separate from commercial access."""
+"""Project visibility for operational workflows, separate from commercial access."""
 
 from django.utils import timezone
 
@@ -12,10 +12,31 @@ def operational_project_scope(user):
     if user is None or not user.is_authenticated or not user.is_active:
         return queryset.none()
 
+    if user.role == Role.INSTALLATION_MANAGER:
+        from .installation_manager_scope_6440 import (
+            permanent_installation_manager_scope,
+        )
+
+        from django.db.models import Q
+        from .installation_manager_coverage_6441 import (
+            temporary_coverage_project_ids,
+        )
+
+        permanent = permanent_installation_manager_scope(user)
+
+        temporary = temporary_coverage_project_ids(
+            user,
+            "VIEW_PROJECT",
+        )
+
+        return queryset.filter(
+            Q(pk__in=permanent.values("pk"))
+            | Q(pk__in=temporary)
+        ).distinct()
+
     if user.role in (
         Role.COMPTROLLER,
         Role.SALES_MANAGER,
-        Role.INSTALLATION_MANAGER,
     ):
         return queryset
 
@@ -45,6 +66,23 @@ def operational_project_scope(user):
         temporary_duty__closed_at__isnull=True,
         temporary_duty__employee=user,
         temporary_duty__approved_by__is_active=True,
+    ).exclude(
+        installation_coverage_permissions__isnull=False,
     ).values_list("project_id", flat=True)
+
+    if user.role == Role.CEO:
+
+        from django.db.models import Q
+        from .installation_manager_coverage_6441 import (
+            temporary_coverage_project_ids,
+        )
+
+        return queryset.filter(
+            Q(pk__in=access_ids)
+            | Q(pk__in=temporary_coverage_project_ids(
+                user,
+                "VIEW_PROJECT",
+            ))
+        ).distinct()
 
     return queryset.filter(pk__in=access_ids)

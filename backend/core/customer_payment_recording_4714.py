@@ -8,8 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .models import CustomerPayment, Project, Role, User
 from .customer_payment_authority_6088 import (
-    require_payment_recorder,
-    payment_project_scope,
+    require_project_payment_recorder,
 )
 from .rules import EASTERN
 from .services import audit
@@ -37,21 +36,23 @@ def record_pending_customer_payment(
     payment_reference, payment_method=None,
     payment_method_description='',
 ):
-    actor = require_payment_recorder(actor)
+    # Lock the project before checking current assignment
+    # and temporary authority. No client-supplied role or
+    # covering employee identity can authorize this action.
 
     project = Project.objects.select_for_update().filter(
         pk=project_id
     ).first()
 
-    if (
-        project is None
-        or not payment_project_scope(actor).filter(
-            pk=project.pk
-        ).exists()
-    ):
+    if project is None:
         raise PermissionDenied(
             "Project is outside authorized operational scope."
         )
+
+    actor, coverage = require_project_payment_recorder(
+        actor,
+        project.pk,
+    )
 
     if project.state == "CANCELLED" or project.current_approved_id is None:
         raise ValidationError(
@@ -130,7 +131,7 @@ def record_pending_customer_payment(
         recorded_by=actor,
     )
 
-    audit(actor, "customer.payment.recorded", payment.pk, {
+    audit_payload = {
         "project_id": str(project.pk),
         "msr_id": str(msr.pk),
         "kind": kind,
@@ -141,6 +142,41 @@ def record_pending_customer_payment(
         "payment_method_description": method_description,
         "status": "PENDING",
         "bank_confirmed": False,
-    })
+    }
+
+    if coverage is not None:
+
+        audit_payload.update({
+            "temporary_coverage_permission_id": str(
+                coverage.pk
+            ),
+            "temporary_project_access_id": str(
+                coverage.project_access_id
+            ),
+            "temporary_duty_authorization_id": str(
+                coverage.project_access.temporary_duty_id
+            ),
+            "permanent_assignment_id": str(
+                coverage.assignment_id
+            ),
+            "permitted_duty": "RECORD_PAYMENT",
+        })
+
+    event = audit(
+        actor,
+        "customer.payment.recorded",
+        payment.pk,
+        audit_payload,
+    )
+
+    if coverage is not None:
+
+        from .models import TemporaryDutyActivity
+
+        TemporaryDutyActivity.objects.create(
+            authorization=coverage.project_access.temporary_duty,
+            employee=actor,
+            audit_event=event,
+        )
 
     return payment

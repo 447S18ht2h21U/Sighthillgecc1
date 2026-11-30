@@ -35,7 +35,99 @@ type PreviousReview={
 };
 
 
+
+type Manager6447={
+  id:string;
+  name:string;
+  username:string;
+};
+
+type Handoff6447={
+  project_id:string;
+  package_id:string;
+  binding_digest:string;
+  review_completed:boolean;
+  assignment_current:boolean;
+  assignment_required:boolean;
+  assignment:null|{
+    id:string;
+    manager:Manager6447;
+    manager_active:boolean;
+    assigned_by:string;
+    assigned_at:string;
+    msr_id:string;
+    sandbox_only:boolean;
+  };
+  available_managers:Manager6447[];
+  schedule_reassignment_restricted:boolean;
+  sandbox_only:boolean;
+  operational_signature_verified:boolean;
+  installation_authorized:boolean;
+  payment_recorded:boolean;
+  sending_authorized:boolean;
+};
+
+function verifyHandoff6447(
+  value:Handoff6447,
+  packageId:string,
+  binding:string,
+){
+
+  const managerValid=(manager:Manager6447)=>
+    Boolean(manager&&uuid.test(manager.id)&&
+      typeof manager.name==='string'&&manager.name.trim()&&
+      typeof manager.username==='string'&&manager.username.trim());
+
+  if(
+    !value||
+    value.package_id!==packageId||
+    !uuid.test(value.project_id)||
+    value.binding_digest!==binding||
+    value.sandbox_only!==true||
+    value.operational_signature_verified!==false||
+    value.installation_authorized!==false||
+    value.payment_recorded!==false||
+    value.sending_authorized!==false||
+    typeof value.review_completed!=='boolean'||
+    typeof value.assignment_current!=='boolean'||
+    typeof value.assignment_required!=='boolean'||
+    typeof value.schedule_reassignment_restricted!=='boolean'||
+    value.assignment_current===value.assignment_required||
+    !Array.isArray(value.available_managers)||
+    !value.available_managers.every(managerValid)||
+    new Set(value.available_managers.map(m=>m.id)).size
+      !==value.available_managers.length||
+    (
+      value.assignment!==null&&(
+        !value.assignment||
+        !uuid.test(value.assignment.id)||
+        !managerValid(value.assignment.manager)||
+        typeof value.assignment.manager_active!=='boolean'||
+        value.assignment.sandbox_only!==true||
+        !uuid.test(value.assignment.msr_id)||
+        !validDate(value.assignment.assigned_at)||
+        !value.assignment.assigned_by
+      )
+    )||
+    (
+      value.assignment_current&&(
+        !value.review_completed||
+        !value.assignment||
+        !value.assignment.manager_active
+      )
+    )
+  ){
+    throw new Error(
+      'Installation Manager assignment information could not be verified.'
+    );
+  }
+
+  return value;
+}
+
 export type SignedReview6355={
+  handoff?:Handoff6447|null;
+  handoff_blocker?:string;
   state:string;
   review_available:boolean;
   review_completed:boolean;
@@ -218,6 +310,22 @@ export function verifySignedReview6355(
     throw new Error(
       'Retained signed document evidence could not be verified.'
     );
+
+  }
+
+  if(value.handoff){
+
+    const handoff=verifyHandoff6447(
+      value.handoff,
+      packageId,
+      value.binding_digest!
+    );
+
+    if(handoff.review_completed!==value.review_completed){
+      throw new Error(
+        'Commercial review and assignment status disagree.'
+      );
+    }
 
   }
 
@@ -569,6 +677,8 @@ export function SignedCommercialReview6355({
 }){
 
   const [reviewed,setReviewed]=useState(false);
+  const [managerId,setManagerId]=useState('');
+  const [reassignmentReason,setReassignmentReason]=useState('');
 
   const [rejecting,setRejecting]=useState(false);
 
@@ -594,6 +704,203 @@ export function SignedCommercialReview6355({
   const confirmationId=prefix+'-confirmation';
 
   const reasonId=prefix+'-reason';
+  const managerField=prefix+'-manager';
+  const reassignmentField=prefix+'-reassignment';
+  const handoff=current.handoff;
+
+  const canAssign=Boolean(
+    handoff&&
+    !handoff.assignment_current&&
+    (current.review_completed||current.review_available)
+  );
+
+  async function completeHandoff(){
+
+    if(
+      inFlight.current||busy||working||uncertain||
+      !canAssign||!handoff
+    )return;
+
+    const issues:{fieldId:string;message:string}[]=[];
+
+    if(!current.review_completed&&!reviewed){
+      issues.push({
+        fieldId:confirmationId,
+        message:'Confirm that you reviewed all three signed documents.',
+      });
+    }
+
+    if(!handoff.available_managers.some(m=>m.id===managerId)){
+      issues.push({
+        fieldId:managerField,
+        message:'Select an Installation Manager.',
+      });
+    }
+
+    if(
+      handoff.assignment&&
+      (!reassignmentReason.trim()||
+       reassignmentReason.trim().length>2000)
+    ){
+      issues.push({
+        fieldId:reassignmentField,
+        message:'Explain why the existing assignment must change.',
+      });
+    }
+
+    if(!validation.validate(issues))return;
+
+    inFlight.current=true;
+    setWorking(true);
+    setError('');
+
+    try{
+
+      await run(async()=>{
+
+        const response=await api<Handoff6447&{
+          report_scope:string;
+          assignment_newly_recorded:boolean;
+        }>(
+          'commercial-handoff/'+packageId+'/',
+          'POST',
+          {
+            binding_digest:handoff.binding_digest,
+            installation_manager_id:managerId,
+            documents_reviewed:current.review_completed||reviewed,
+            expected_assignment_id:handoff.assignment?.id||null,
+            reassignment_reason:handoff.assignment
+              ?reassignmentReason.trim():'',
+          }
+        );
+
+        const checked=verifyHandoff6447(
+          response,packageId,handoff.binding_digest
+        );
+
+        if(
+          response.report_scope!=='INSTALLATION_MANAGER_HANDOFF'||
+          typeof response.assignment_newly_recorded!=='boolean'||
+          !checked.review_completed||
+          !checked.assignment_current||
+          checked.assignment?.manager.id!==managerId||
+          checked.project_id!==handoff.project_id
+        ){
+          throw new Error(
+            'The completed assignment could not be verified.'
+          );
+        }
+
+        await refresh();
+
+      });
+
+    }catch(cause){
+
+      setUncertain(true);
+
+      setError(
+        'The final assignment status could not be confirmed. '+
+        'Refresh review before trying again. '+
+        (cause instanceof Error?cause.message:String(cause))
+      );
+
+    }finally{
+
+      inFlight.current=false;
+      setWorking(false);
+
+    }
+
+  }
+
+  function managerSelection(){
+
+    if(!handoff)return null;
+
+    return <div style={{margin:'16px 0'}}>
+
+      <label htmlFor={managerField}>
+        <strong>Installation Manager</strong>
+        <RequiredMarker6325/>
+      </label>
+
+      <select
+        {...validation.attributes(managerField)}
+        value={managerId}
+        aria-required="true"
+        disabled={busy||working}
+        onChange={event=>{
+
+          setManagerId(event.target.value);
+
+          if(event.target.value){
+            validation.clearField(managerField);
+          }
+
+        }}
+      >
+        <option value="">Select Installation Manager</option>
+        {handoff.available_managers.map(manager=>
+          <option key={manager.id} value={manager.id}>
+            {manager.name} ({manager.username})
+          </option>
+        )}
+      </select>
+
+      <RequiredInformationError6325
+        fieldId={managerField}
+        message={validation.message(managerField)}
+      />
+
+      {handoff.available_managers.length===0&&
+        <p role="alert" style={warningStyle}>
+          No eligible Installation Manager is available.
+          Management must resolve the assignment.
+        </p>}
+
+      {handoff.assignment&&<>
+
+        <p>
+          Current assignment: {handoff.assignment.manager.name}
+        </p>
+
+        <label htmlFor={reassignmentField}>
+          Reason for changing the assignment
+          <RequiredMarker6325/>
+        </label>
+
+        <textarea
+          {...validation.attributes(reassignmentField)}
+          value={reassignmentReason}
+          maxLength={2000}
+          disabled={busy||working}
+          onChange={event=>{
+
+            setReassignmentReason(event.target.value);
+
+            if(event.target.value.trim()){
+              validation.clearField(reassignmentField);
+            }
+
+          }}
+        />
+
+        <RequiredInformationError6325
+          fieldId={reassignmentField}
+          message={validation.message(reassignmentField)}
+        />
+
+      </>}
+
+      <p className="muted">
+        Assignment establishes project responsibility.
+        It does not authorize installation.
+      </p>
+
+    </div>;
+
+  }
 
 
   async function submit(
@@ -891,6 +1198,68 @@ export function SignedCommercialReview6355({
 
       </div>}
 
+      {current.review_completed&&<>
+
+        {handoff?.assignment_current&&handoff.assignment
+          ?<div role="status" style={{
+              background:'#F0F8F5',
+              color:'#087F75',
+              padding:14,
+              borderRadius:8,
+            }}>
+
+              <strong>Installation Manager assigned</strong>
+
+              <p>{handoff.assignment.manager.name}</p>
+
+              <p>
+                Assigned by {handoff.assignment.assigned_by}
+                {' | '}
+                {displayDate(handoff.assignment.assigned_at)}
+              </p>
+
+              <p>
+                The Installation Manager can review the project.
+                Installation readiness requirements still apply.
+              </p>
+
+            </div>
+          :<>
+
+            <h3>Assign Installation Manager</h3>
+
+            <p>
+              Commercial review is complete.
+              Select the manager responsible for this project.
+            </p>
+
+            {!canAssign&&<p role="alert" style={warningStyle}>
+              {current.handoff_blocker||
+                'Assignment is unavailable. Refresh review or contact management.'}
+            </p>}
+
+            {canAssign&&!uncertain&&<>
+
+              <RequiredInformationSummary6325
+                issues={validation.issues}
+              />
+
+              {managerSelection()}
+
+              <button
+                type="button"
+                disabled={busy||working}
+                onClick={()=>void completeHandoff()}
+              >
+                Assign Installation Manager
+              </button>
+
+            </>}
+
+          </>}
+
+      </>}
+
       {current.review_available&&
        !current.review_completed&&
        !uncertain&&<>
@@ -953,15 +1322,22 @@ export function SignedCommercialReview6355({
 
           </div>
 
+          {canAssign&&managerSelection()}
+
+          {!canAssign&&<p role="status" style={warningStyle}>
+            {current.handoff_blocker||
+              'Installation Manager assignment is not available. Refresh review or resolve the outstanding requirements.'}
+          </p>}
+
           <div className="actions">
 
-            <button
+            {canAssign&&<button
               type="button"
               disabled={busy||working}
-              onClick={()=>void submit('COMPLETED')}
+              onClick={()=>void completeHandoff()}
             >
-              Complete review
-            </button>
+              Complete review and assign Installation Manager
+            </button>}
 
             <button
               type="button"

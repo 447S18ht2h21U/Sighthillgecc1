@@ -72,6 +72,27 @@ def begin(actor, session_key, context=None):
     if (
         isinstance(context, dict)
         and context.get('operation')
+            == 'SANDBOX_CERTIFICATE_106_SEND_6534'
+    ):
+        from .fictional_certificate_send_6534 import authorize_context
+        authorize_context(actor, context)
+    elif (
+        isinstance(context, dict)
+        and context.get('operation')
+            == 'SANDBOX_CERTIFICATE_106_DOCUMENT_6527'
+    ):
+        from .fictional_certificate_document_6527 import authorize_context
+        authorize_context(actor, context)
+    elif (
+        isinstance(context, dict)
+        and context.get('operation')
+            == 'SANDBOX_CERTIFICATE_106_DRAFT_6515'
+    ):
+        from .fictional_certificate_oauth_6515 import authorize_context
+        authorize_context(actor, context)
+    elif (
+        isinstance(context, dict)
+        and context.get('operation')
             == 'SANDBOX_CERTIFICATE_DRAFT_6063'
     ):
         from .completion_certificate_provider_6063 import authorize_context
@@ -118,6 +139,27 @@ def consume(actor, session_key, state):
             or challenge.configuration_digest != configuration_digest(config) or config['blockers']):
         raise ValidationError('Invalid or expired authorization state. Start verification again.')
     if (
+        isinstance(challenge.context, dict)
+        and challenge.context.get('operation')
+            == 'SANDBOX_CERTIFICATE_106_SEND_6534'
+    ):
+        from .fictional_certificate_send_6534 import authorize_context
+        authorize_context(actor, challenge.context)
+    elif (
+        isinstance(challenge.context, dict)
+        and challenge.context.get('operation')
+            == 'SANDBOX_CERTIFICATE_106_DOCUMENT_6527'
+    ):
+        from .fictional_certificate_document_6527 import authorize_context
+        authorize_context(actor, challenge.context)
+    elif (
+        isinstance(challenge.context, dict)
+        and challenge.context.get('operation')
+            == 'SANDBOX_CERTIFICATE_106_DRAFT_6515'
+    ):
+        from .fictional_certificate_oauth_6515 import authorize_context
+        authorize_context(actor, challenge.context)
+    elif (
         isinstance(challenge.context, dict)
         and challenge.context.get('operation')
             == 'SANDBOX_CERTIFICATE_DRAFT_6063'
@@ -242,6 +284,15 @@ def finish(actor, session_key, state, code, error=None):
     with transaction.atomic():
         proof = DocusignVerification.objects.create(actor=actor, challenge=challenge, identity=identity, digest=canonical_hash(identity))
         audit(actor, 'docusign.account_verified', actor.id, {'verification_id': str(proof.id), 'identity': identity, 'digest': proof.digest})
+    if challenge.context.get('operation') == 'SANDBOX_CERTIFICATE_106_SEND_6534':
+        from .fictional_certificate_send_6534 import finish as finish_certificate_106_send
+        return finish_certificate_106_send(actor, challenge, config, token)
+    if challenge.context.get('operation') == 'SANDBOX_CERTIFICATE_106_DOCUMENT_6527':
+        from .fictional_certificate_document_6527 import finish as finish_certificate_document
+        return finish_certificate_document(actor, challenge, config, token)
+    if challenge.context.get('operation') == 'SANDBOX_CERTIFICATE_106_DRAFT_6515':
+        from .fictional_certificate_oauth_6515 import finish as finish_certificate_106
+        return finish_certificate_106(actor, challenge, config, token)
     if challenge.context.get('operation') == 'SANDBOX_CERTIFICATE_SEND_6071':
         from .completion_certificate_send_6071 import finish as finish_certificate_send
         return finish_certificate_send(actor, challenge, config, token)

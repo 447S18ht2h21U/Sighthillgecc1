@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
+import {
+  FictionalInstallationAppointment6467,
+  FICTIONAL_PROJECT_6467,
+} from './FictionalInstallationAppointment6467';
+
 type Api = <T,>(
   path: string,
   method?: string,
@@ -267,6 +272,15 @@ export function UnifiedInstallationSchedule5979({
   }
 
   async function save() {
+
+    if (projectId === FICTIONAL_PROJECT_6467) {
+      setError(
+        'Use the fictional installation appointment controls above. ' +
+        'Actual installation scheduling remains unavailable.'
+      );
+      return;
+    }
+
     if (inFlight.current || busy || uncertain) return;
 
     if (
@@ -485,6 +499,17 @@ export function UnifiedInstallationSchedule5979({
       <p role="alert" className="error">
         Your installation scheduling authority could not be established.
       </p>}
+
+    {projectId === FICTIONAL_PROJECT_6467 &&
+      selectedProject && managerEligible &&
+      !loading && !loadError &&
+      <FictionalInstallationAppointment6467
+        key={projectId}
+        api={api}
+        actorId={actorId}
+        projectId={projectId}
+      />
+    }
 
     <form onSubmit={event => {
       event.preventDefault();

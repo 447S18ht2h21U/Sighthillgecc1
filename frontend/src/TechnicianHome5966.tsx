@@ -1,10 +1,19 @@
+import {
+  TechnicianJobs6475,
+  type TechnicianApi6475,
+} from './TechnicianJobs6475';
+
 type Props = {
+  api: TechnicianApi6475;
+  actorId: string;
   onAssignedJobs: () => void;
   onInstallation: () => void;
   onPayroll: () => void;
 };
 
 export function TechnicianHome5966({
+  api,
+  actorId,
   onAssignedJobs,
   onInstallation,
   onPayroll,
@@ -31,6 +40,14 @@ export function TechnicianHome5966({
     <section
       className="sales-home-5960b technician-home-5966"
       aria-label="Technician Home">
+
+      <TechnicianJobs6475
+        key={actorId}
+        api={api}
+        actorId={actorId}
+        summary
+        onOpenJobs={onAssignedJobs}
+      />
 
       <h2>What would you like to do?</h2>
 

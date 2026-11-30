@@ -21,7 +21,6 @@ from .customer_payment_confirmation_choices_6111 import (
 from .models import CustomerPayment, CustomerPaymentAdjustment
 from .customer_payment_authority_6088 import (
     require_payment_reader,
-    require_payment_recorder,
     require_payment_verifier,
     payment_project_scope,
 )
@@ -2217,7 +2216,7 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
         ])
 
     def create(self, request):
-        require_payment_recorder(request.user)
+        require_payment_reader(request.user)
         fields = RecordPaymentInput(data=request.data)
         fields.is_valid(raise_exception=True)
 

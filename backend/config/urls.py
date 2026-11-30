@@ -616,3 +616,169 @@ urlpatterns += [
         signed_commercial_review_6354.download,
     ),
 ]
+
+
+# STEP 1907P-6439: Protected executive commercial handoff.
+from core import installation_manager_handoff_6439
+
+urlpatterns.append(
+    path(
+        "api/commercial-handoff/<uuid:package_id>/",
+        installation_manager_handoff_6439.handoff,
+        name="commercial-handoff-6439",
+    )
+)
+
+
+# STEP 1907P-6443: Protected temporary IM coverage administration.
+from core import installation_manager_coverage_admin_6442
+
+urlpatterns += [
+    path(
+        "api/installation-manager-coverage/<uuid:assignment_id>/",
+        installation_manager_coverage_admin_6442.coverage,
+        name="installation-manager-coverage-6443",
+    ),
+    path(
+        "api/installation-manager-coverage-revoke/<uuid:access_id>/",
+        installation_manager_coverage_admin_6442.revoke,
+        name="installation-manager-coverage-revoke-6443",
+    ),
+]
+
+
+# STEP 1907P-6467: Protected fictional acceptance only.
+from core.fictional_installation_appointment_api_6467 import (
+    appointment as fictional_appointment_6467,
+)
+
+urlpatterns += [
+    path(
+        "api/fictional-installation-appointment/<uuid:project_id>/",
+        fictional_appointment_6467,
+    ),
+]
+
+
+# STEP 1907P-6475: Task-focused Technician job directory.
+from core.technician_jobs_6475 import jobs as technician_jobs_6475
+
+urlpatterns += [
+    path(
+        "api/technician-jobs/",
+        technician_jobs_6475,
+    ),
+]
+
+
+# STEP 1907P-6476: Protected fictional Technician work reports.
+from core.fictional_technician_work_6476 import (
+    work as fictional_technician_work_6476,
+    manager_queue as fictional_technician_review_queue_6476,
+)
+
+urlpatterns += [
+    path(
+        "api/fictional-technician-work/<uuid:project_id>/",
+        fictional_technician_work_6476,
+    ),
+    path(
+        "api/fictional-technician-review-queue/",
+        fictional_technician_review_queue_6476,
+    ),
+]
+
+
+# STEP 1907P-6490: Protected fictional manager inspection.
+from core.fictional_manager_inspection_api_6490 import (
+    inspection as fictional_manager_inspection_6490,
+)
+
+urlpatterns += [
+    path(
+        "api/fictional-manager-inspection/<uuid:project_id>/",
+        fictional_manager_inspection_6490,
+    ),
+]
+
+
+# STEP 1907P-6504: Protected fictional certificate review.
+from core.fictional_certificate_api_6504 import (
+    certificate_review as fictional_certificate_review_6504,
+)
+
+urlpatterns += [
+    path(
+        "api/fictional-certificate-review/<uuid:project_id>/",
+        fictional_certificate_review_6504,
+    ),
+]
+
+
+# STEP 1907P-6515: Protected fictional certificate draft integration.
+from core import fictional_certificate_signing_api_6515
+
+urlpatterns += [
+    path(
+        "api/fictional-certificate-signing/<uuid:project_id>/",
+        fictional_certificate_signing_api_6515.prepare,
+    ),
+    path(
+        "api/fictional-certificate-signing/<uuid:project_id>/connect/",
+        fictional_certificate_signing_api_6515.connect,
+    ),
+]
+
+
+# STEP 1907P-6516: Protected certificate signing workspace.
+from core.fictional_certificate_workspace_6516 import (
+    workspace as fictional_certificate_workspace_6516,
+)
+
+urlpatterns += [
+    path(
+        "api/fictional-certificate-workspace/<uuid:project_id>/",
+        fictional_certificate_workspace_6516,
+    ),
+]
+
+
+# STEP 1907P-6528: Protected fictional provider PDF review.
+from core import fictional_certificate_layout_api_6528
+
+urlpatterns += [
+    path(
+        "api/fictional-certificate-layout/<uuid:project_id>/",
+        fictional_certificate_layout_api_6528.layout,
+    ),
+    path(
+        "api/fictional-certificate-layout/<uuid:project_id>/connect/",
+        fictional_certificate_layout_api_6528.connect,
+    ),
+]
+
+
+# STEP 1907P-6535: Protected fictional certificate transmission.
+from core.fictional_certificate_send_api_6535 import (
+    send_certificate as fictional_certificate_send_6535,
+)
+
+urlpatterns += [
+    path(
+        "api/fictional-certificate-send/<uuid:project_id>/",
+        fictional_certificate_send_6535,
+    ),
+]
+
+
+# STEP 1907P-6543: Protected replacement certificate review.
+from core.fictional_certificate_reconciliation_api_6543 import (
+    reconciliation_review as fictional_certificate_review_6543,
+)
+
+urlpatterns += [
+    path(
+        "api/fictional-certificate-reconciliation/<uuid:project_id>/",
+        fictional_certificate_review_6543,
+    ),
+]

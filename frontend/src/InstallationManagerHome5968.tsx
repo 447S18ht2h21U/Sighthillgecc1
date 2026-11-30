@@ -1,3 +1,10 @@
+import {
+  InstallationManagerWorkQueue6477,
+} from './InstallationManagerWorkQueue6477';
+import type {
+  TechnicianApi6475,
+} from './TechnicianJobs6475';
+
 type Activity =
   'readiness' |
   'payments' |
@@ -7,8 +14,10 @@ type Activity =
   'payroll';
 
 export function InstallationManagerHome5968({
+  api,
   onChoose,
 }: {
+  api: TechnicianApi6475;
   onChoose: (activity: Activity) => void;
 }) {
   const actions: {
@@ -52,6 +61,8 @@ export function InstallationManagerHome5968({
     <section
       className="sales-home-5960b installation-manager-home-5968"
       aria-label="Installation Manager Home">
+
+      <InstallationManagerWorkQueue6477 api={api} />
 
       <h2>What would you like to do?</h2>
 

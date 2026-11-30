@@ -4229,3 +4229,211 @@ class CorporateJournalPurpose(Entity):
         raise ValidationError(
             "Controlled journal classifications cannot be deleted."
         )
+
+
+# STEP 1907P-6437: Pre-installation responsibility assignment.
+class InstallationManagerAssignment(Entity):
+    """Auditable responsibility, independent of installation scheduling."""
+
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.PROTECT,
+        related_name="installation_manager_assignments",
+    )
+
+    msr = models.ForeignKey(
+        MSR,
+        on_delete=models.PROTECT,
+        related_name="installation_manager_assignments",
+    )
+
+    release_package = models.ForeignKey(
+        ReleasePackage,
+        on_delete=models.PROTECT,
+        related_name="installation_manager_assignments",
+    )
+
+    review_event = models.ForeignKey(
+        AuditEvent,
+        on_delete=models.PROTECT,
+        related_name="installation_manager_assignments",
+    )
+
+    installation_manager = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="preinstallation_projects",
+    )
+
+    assigned_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="installation_manager_assignments_created",
+    )
+
+    sandbox_only = models.BooleanField(default=True)
+
+    ended_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    ended_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="installation_manager_assignments_ended",
+    )
+
+    end_reason = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project"],
+                condition=models.Q(ended_at__isnull=True),
+                name="one_active_installation_manager_assignment",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        ended_at__isnull=True,
+                        ended_by__isnull=True,
+                        end_reason="",
+                    )
+                    |
+                    (
+                        models.Q(
+                            ended_at__isnull=False,
+                            ended_by__isnull=False,
+                        )
+                        & ~models.Q(end_reason="")
+                    )
+                ),
+                name="installation_manager_assignment_end_integrity",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+
+        if not self._state.adding:
+
+            old = type(self).objects.get(pk=self.pk)
+
+            immutable = (
+                "project_id",
+                "msr_id",
+                "release_package_id",
+                "review_event_id",
+                "installation_manager_id",
+                "assigned_by_id",
+                "sandbox_only",
+                "created_at",
+            )
+
+            if any(
+                getattr(old, name) != getattr(self, name)
+                for name in immutable
+            ):
+                raise ValidationError(
+                    "Historical assignment identity is immutable."
+                )
+
+            if old.ended_at is not None:
+                raise ValidationError(
+                    "Ended assignments are immutable."
+                )
+
+            if (
+                self.ended_at is None
+                or self.ended_by_id is None
+                or not self.end_reason.strip()
+            ):
+                raise ValidationError(
+                    "Ending an assignment requires an audited reason."
+                )
+
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Historical installation manager assignments cannot be deleted."
+        )
+
+
+# STEP 1907P-6441: Exact permitted duties for temporary IM coverage.
+class InstallationManagerCoveragePermission(Entity):
+    """Immutable restriction on existing temporary project authority."""
+
+    project_access = models.ForeignKey(
+        TemporaryProjectAccessAuthorization,
+        on_delete=models.PROTECT,
+        related_name="installation_coverage_permissions",
+    )
+
+    assignment = models.ForeignKey(
+        InstallationManagerAssignment,
+        on_delete=models.PROTECT,
+        related_name="temporary_coverage_permissions",
+    )
+
+    class Duty(models.TextChoices):
+        VIEW_PROJECT = "VIEW_PROJECT", "View assigned project"
+        RECORD_PAYMENT = "RECORD_PAYMENT", "Record customer payment"
+        EQUIPMENT = "EQUIPMENT", "Prepare equipment and materials"
+        SCHEDULING = "SCHEDULING", "Manage installation scheduling"
+        TECHNICIAN_ASSIGNMENT = (
+            "TECHNICIAN_ASSIGNMENT", "Assign technicians"
+        )
+        INSPECTION = "INSPECTION", "Manage installation inspection"
+        COMPLETION_CERTIFICATE = (
+            "COMPLETION_CERTIFICATE", "Manage Completion Certificate"
+        )
+
+    duty = models.CharField(
+        max_length=32,
+        choices=Duty.choices,
+    )
+
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="installation_coverage_permissions_approved",
+    )
+
+    sandbox_only = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project_access", "duty"],
+                name="unique_installation_coverage_duty",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    duty__in=[
+                        "VIEW_PROJECT",
+                        "RECORD_PAYMENT",
+                        "EQUIPMENT",
+                        "SCHEDULING",
+                        "TECHNICIAN_ASSIGNMENT",
+                        "INSPECTION",
+                        "COMPLETION_CERTIFICATE",
+                    ]
+                ),
+                name="valid_installation_coverage_duty",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "Temporary coverage permissions are immutable."
+            )
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Historical coverage permissions cannot be deleted."
+        )

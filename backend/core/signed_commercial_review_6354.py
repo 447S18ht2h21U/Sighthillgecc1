@@ -85,10 +85,12 @@ def require_independent_reviewer(actor, package, attempt):
 
     require_executive(actor)
 
+    # STEP 1907P-6437: The sending executive may review the
+    # completed documents. Document preparation and executive
+    # review remain separate responsibilities.
     if actor.pk in {
         package.created_by_id,
         package.plan.created_by_id,
-        attempt.actor_id,
     }:
 
         raise PermissionDenied(
@@ -436,7 +438,23 @@ def review_state(actor, package):
 
         independent = False
 
+    handoff = None
+    handoff_blocker = ""
+
+    if independent:
+
+        from .installation_manager_handoff_6439 import (
+            handoff_state,
+        )
+
+        try:
+            handoff = handoff_state(actor, package)
+        except (ValidationError, PermissionDenied) as exc:
+            handoff_blocker = str(exc.detail)
+
     return {
+        "handoff": handoff,
+        "handoff_blocker": handoff_blocker,
         "package_id": str(package.pk),
         "attempt_id": str(attempt.pk),
         "observation_id": str(observation.pk),
@@ -635,6 +653,12 @@ def review(request, package_id):
     recorded = False
 
     if request.method == "POST":
+
+        if request.data.get("decision") == "COMPLETED":
+            raise ValidationError(
+                "Select an Installation Manager and complete "
+                "the combined commercial handoff."
+            )
 
         event, recorded = record_review(
             request.user,

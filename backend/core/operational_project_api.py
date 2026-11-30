@@ -1322,6 +1322,7 @@ class OperationalProjectViewSet(viewsets.ReadOnlyModelViewSet):
         methods=["post"],
         url_path="record-equipment-unit-inspection",
     )
+    @__import__('django.db', fromlist=['transaction']).transaction.atomic
     def record_equipment_unit_inspection(self, request, pk=None):
         """Record a development-only pending physical-unit observation."""
         from datetime import datetime
@@ -1337,6 +1338,29 @@ class OperationalProjectViewSet(viewsets.ReadOnlyModelViewSet):
             request, Role.INSTALLATION_MANAGER
         )
         project = self.get_object()
+
+        from .installation_operational_authority_6445 import (
+            require_operational_duty,
+        )
+
+        actor, coverage = require_operational_duty(
+            actor,
+            project.pk,
+            "EQUIPMENT",
+        )
+
+        # Existing evidence-entry role restrictions remain in
+        # force until the underlying evidence service supports
+        # independently authorized temporary coverage.
+
+        if coverage is not None:
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied(
+                "Temporary coverage for this evidence workflow "
+                "is not yet enabled."
+            )
+
         payload = request.data
 
         required = {
@@ -1454,11 +1478,13 @@ class OperationalProjectViewSet(viewsets.ReadOnlyModelViewSet):
             "completion_authorized": False,
         }, status=201)
 
+
     @action(
         detail=True,
         methods=["post"],
         url_path="record-installation-inspection",
     )
+    @__import__('django.db', fromlist=['transaction']).transaction.atomic
     def record_installation_inspection(self, request, pk=None):
         """Assigned Installation Manager records an immutable candidate."""
         from .models import Role
@@ -1471,6 +1497,29 @@ class OperationalProjectViewSet(viewsets.ReadOnlyModelViewSet):
             request, Role.INSTALLATION_MANAGER
         )
         project = self.get_object()
+
+        from .installation_operational_authority_6445 import (
+            require_operational_duty,
+        )
+
+        actor, coverage = require_operational_duty(
+            actor,
+            project.pk,
+            "INSPECTION",
+        )
+
+        # Existing evidence-entry role restrictions remain in
+        # force until the underlying evidence service supports
+        # independently authorized temporary coverage.
+
+        if coverage is not None:
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied(
+                "Temporary coverage for this evidence workflow "
+                "is not yet enabled."
+            )
+
         payload = request.data
 
         if (
@@ -1501,6 +1550,7 @@ class OperationalProjectViewSet(viewsets.ReadOnlyModelViewSet):
             "customer_delivery_verified": False,
             "completion_authorized": False,
         }, status=201)
+
 
     @action(
         detail=True,

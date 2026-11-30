@@ -888,9 +888,34 @@ def inventory(request):
 
                     if signed_review["review_completed"]:
 
-                        classification = "ALREADY_APPROVED"
+                        from .installation_manager_handoff_6439 import (
+                            handoff_state,
+                        )
 
-                        action_blockers = []
+                        try:
+                            handoff = handoff_state(
+                                actor, package
+                            )
+                        except (ValidationError, PermissionDenied):
+                            classification = (
+                                "SENDING_RECONCILIATION_REQUIRED"
+                            )
+                            action_blockers = [
+                                "The completed commercial handoff "
+                                "requires management reconciliation."
+                            ]
+                        else:
+                            if handoff["assignment_current"]:
+                                classification = "ALREADY_APPROVED"
+                                action_blockers = []
+                            else:
+                                classification = (
+                                    "ASSIGNMENT_REQUIRED"
+                                )
+                                action_blockers = [
+                                    "Commercial review completed. "
+                                    "Assign the Installation Manager."
+                                ]
 
                     elif not signed_review["review_available"]:
 
@@ -935,6 +960,7 @@ def inventory(request):
             "SENDING_REQUIRED",
             "SENDING_RECONCILIATION_REQUIRED",
             "SIGNATURE_REVIEW_REQUIRED",
+            "ASSIGNMENT_REQUIRED",
         }:
 
             review_required.append(row)

@@ -16,44 +16,18 @@ def create_technical_assignment(
     effective_date,
 ):
 
-    from rest_framework.exceptions import PermissionDenied
     from .models import User
+    from .installation_operational_authority_6445 import (
+        require_operational_duty,
+        coverage_audit_payload,
+        retain_coverage_activity,
+    )
 
-    if actor is None:
-        raise PermissionDenied('An active authorized installation manager or comptroller is required.')
-
-    current_actor = User.objects.filter(pk=actor.pk, is_active=True).first()
-    if current_actor is None:
-        raise PermissionDenied('An active authorized installation manager or comptroller is required.')
-
-    temporary_authorization = None
-    if current_actor.role not in (Role.INSTALLATION_MANAGER, Role.COMPTROLLER):
-        from .models import TemporaryDutyAuthorization
-        from .temporary_duty_services import is_temporary_duty_active
-
-        candidates = TemporaryDutyAuthorization.objects.filter(
-            employee=current_actor,
-            permanent_role=current_actor.role,
-            temporary_role=Role.INSTALLATION_MANAGER,
-            status=TemporaryDutyAuthorization.Status.APPROVED,
-        ).order_by('-starts_at', '-pk')
-
-        temporary_authorization = next(
-            (
-                candidate for candidate in candidates
-                if is_temporary_duty_active(candidate, current_actor)
-            ),
-            None,
-        )
-        if temporary_authorization is None:
-            raise PermissionDenied('Valid temporary Installation Manager authority is required.')
-
-    from .operational_visibility import operational_project_scope
-
-    if not operational_project_scope(current_actor).filter(pk=project.pk).exists():
-        raise PermissionDenied(
-            'Project is outside the authorized operational scope.'
-        )
+    current_actor, coverage = require_operational_duty(
+        actor,
+        project.pk,
+        "TECHNICIAN_ASSIGNMENT",
+    )
 
     if technical_associate is None or not User.objects.filter(pk=technical_associate.pk, is_active=True, role=Role.TECHNICIAN).exists():
         raise ValidationError(
@@ -75,7 +49,7 @@ def create_technical_assignment(
             assignment = ProjectTechnicalAssignment.objects.create(
                 project=project,
                 technical_associate=technical_associate,
-                assigned_by=actor,
+                assigned_by=current_actor,
                 effective_date=effective_date,
                 status=ProjectTechnicalAssignment.Status.ACTIVE,
             )
@@ -125,10 +99,11 @@ def create_technical_assignment(
         "technical_associate_id": str(technical_associate.pk),
         "effective_date": effective_date.isoformat(),
     }
-    if temporary_authorization is not None:
-        payload["temporary_duty_authorization_id"] = str(
-            temporary_authorization.pk
+    payload.update(
+        coverage_audit_payload(
+            coverage, "TECHNICIAN_ASSIGNMENT"
         )
+    )
 
     event = audit(
         current_actor,
@@ -137,14 +112,9 @@ def create_technical_assignment(
         payload,
     )
 
-    if temporary_authorization is not None:
-        from .models import TemporaryDutyActivity
-
-        TemporaryDutyActivity.objects.create(
-            authorization=temporary_authorization,
-            employee=current_actor,
-            audit_event=event,
-        )
+    retain_coverage_activity(
+        current_actor, coverage, event
+    )
 
     return assignment
 
@@ -154,52 +124,31 @@ def end_technical_assignment(
     assignment_id,
 ):
 
-    from rest_framework.exceptions import PermissionDenied
-    from .models import User
-
-    if actor is None:
-        raise PermissionDenied('An active authorized installation manager or comptroller is required.')
-
-    current_actor = User.objects.filter(pk=actor.pk, is_active=True).first()
-    if current_actor is None:
-        raise PermissionDenied('An active authorized installation manager or comptroller is required.')
-
-    temporary_authorization = None
-    if current_actor.role not in (Role.INSTALLATION_MANAGER, Role.COMPTROLLER):
-        from .models import TemporaryDutyAuthorization
-        from .temporary_duty_services import is_temporary_duty_active
-
-        candidates = TemporaryDutyAuthorization.objects.filter(
-            employee=current_actor,
-            permanent_role=current_actor.role,
-            temporary_role=Role.INSTALLATION_MANAGER,
-            status=TemporaryDutyAuthorization.Status.APPROVED,
-        ).order_by('-starts_at', '-pk')
-
-        temporary_authorization = next(
-            (
-                candidate for candidate in candidates
-                if is_temporary_duty_active(candidate, current_actor)
-            ),
-            None,
-        )
-        if temporary_authorization is None:
-            raise PermissionDenied('Valid temporary Installation Manager authority is required.')
-
-    assignment = (
-        ProjectTechnicalAssignment.objects
-        .select_for_update()
-        .get(pk=assignment_id)
+    from .models import Project
+    from .installation_operational_authority_6445 import (
+        require_operational_duty,
+        coverage_audit_payload,
+        retain_coverage_activity,
     )
 
-    from .operational_visibility import operational_project_scope
+    reference = ProjectTechnicalAssignment.objects.get(
+        pk=assignment_id
+    )
 
-    if not operational_project_scope(current_actor).filter(
-        pk=assignment.project_id
-    ).exists():
-        raise PermissionDenied(
-            'Project is outside the authorized operational scope.'
-        )
+    Project.objects.select_for_update().get(
+        pk=reference.project_id
+    )
+
+    current_actor, coverage = require_operational_duty(
+        actor,
+        reference.project_id,
+        "TECHNICIAN_ASSIGNMENT",
+    )
+
+    assignment = ProjectTechnicalAssignment.objects.select_for_update().get(
+        pk=assignment_id,
+        project_id=reference.project_id,
+    )
 
     if assignment.status != ProjectTechnicalAssignment.Status.ACTIVE:
         raise ValidationError(
@@ -223,10 +172,11 @@ def end_technical_assignment(
         "technical_associate_id": str(assignment.technical_associate_id),
         "ended_at": assignment.ended_at.isoformat(),
     }
-    if temporary_authorization is not None:
-        payload["temporary_duty_authorization_id"] = str(
-            temporary_authorization.pk
+    payload.update(
+        coverage_audit_payload(
+            coverage, "TECHNICIAN_ASSIGNMENT"
         )
+    )
 
     event = audit(
         current_actor,
@@ -235,13 +185,8 @@ def end_technical_assignment(
         payload,
     )
 
-    if temporary_authorization is not None:
-        from .models import TemporaryDutyActivity
-
-        TemporaryDutyActivity.objects.create(
-            authorization=temporary_authorization,
-            employee=current_actor,
-            audit_event=event,
-        )
+    retain_coverage_activity(
+        current_actor, coverage, event
+    )
 
     return assignment

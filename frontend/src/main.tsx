@@ -1,3 +1,4 @@
+import { TechnicianJobs6475 } from './TechnicianJobs6475';
 import { ExecutiveCommercialReview6335 } from './ExecutiveCommercialReview6335';
 import { ManagementAccountsPayable6218 } from './ManagementAccountsPayable6218';
 import { ForecastEstimateManagement6200 } from './ForecastEstimateManagement6200';
@@ -1149,7 +1150,13 @@ function App(){
 {panel==='financialReports'&&user.role==='COMPTROLLER'&&<CorporateFinancialReports5457 api={api}/>} {panel==='marketingMsrs'&&user.role==='MARKETING'&&<MarketingMSRDirectory api={api}/>}
   {panel==='salesHistory'&&<CustomerSalesHistory5005 projectId={selected?.id??''} actorRole={user.role} onRecordStatus={async (id, status, reason) => {await api(`projects/${id}/sales-status/`, 'POST', {sales_status: status, reason});}} />}{panel==='visibleMsrs'&&['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<VisibleMSRDirectory api={api}/>}
 {panel==='dashboard' && user.role==='CEO' && <FictionalPaymentException5928 key={user.id} api={api} actorRole={user.role}/>}
-{panel==='dashboard'&&<ProjectStatusDashboard onOpenProject={['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role) ? openDashboardProject : undefined} onReviewInstallation={reviewDashboardInstallation} onBack={()=>setPanel(['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)?'projects':'installation')} backLabel={['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)?'Back to Customers & Projects':'Back to Installation Scheduling'}/>}
+{panel==='dashboard'&&user.role==='TECHNICIAN'&&
+    <TechnicianJobs6475
+      key={user.id}
+      api={api}
+      actorId={user.id}
+    />}
+  {panel==='dashboard'&&user.role!=='TECHNICIAN'&&<ProjectStatusDashboard onOpenProject={['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role) ? openDashboardProject : undefined} onReviewInstallation={reviewDashboardInstallation} onBack={()=>setPanel(['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)?'projects':'installation')} backLabel={['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)?'Back to Customers & Projects':'Back to Installation Scheduling'}/>}
   {panel==='technicianAssignments'&&['INSTALLATION_MANAGER','CEO','COMPTROLLER'].includes(user.role)&&<TechnicianAssignments api={api}/>}
   {panel==='contractorDirectory'&&['CEO','COMPTROLLER'].includes(user.role)&&<ContractorDirectory api={api} onBack={()=>setPanel(user.role==='CEO'?'dashboard':'projects')} returnLabel={user.role==='CEO'?'Return to Project Status Dashboard':'Return to Customers & Projects'}/>}
  {panel==='installation'&&user.role==='COMPTROLLER'&&
@@ -1214,7 +1221,15 @@ function App(){
       }}
     />}
 
-  {panel==='installation'&&
+  {panel==='installation'&&user.role==='TECHNICIAN'&&
+    <TechnicianJobs6475
+      key={user.id}
+      api={api}
+      actorId={user.id}
+      workMode
+    />}
+
+  {panel==='installation'&&user.role!=='TECHNICIAN'&&
     !(user.role==='INSTALLATION_MANAGER'&&
       ['scheduling','readiness'].includes(installationTask5968))&&
     <InstallationScheduling
@@ -1304,7 +1319,7 @@ function App(){
  {user.role==='COMPTROLLER'&&!['accounts','customers','audit','dashboard','installation','completionInspection','technicianAssignments','contractorDirectory','visibleMsrs','salesHistory'].includes(panel)&&<DocusignSetup api={api} run={run} busy={busy}/>}
  {panel==='installationManagerHome'&&
     user.role==='INSTALLATION_MANAGER'&&
-    <InstallationManagerHome5968
+    <InstallationManagerHome5968 api={api}
       onChoose={activity=>{
         if(activity==='payments'){
           setPanel('managerPayments');
@@ -1345,6 +1360,8 @@ function App(){
 
   {panel==='technicianHome'&&user.role==='TECHNICIAN'&&
     <TechnicianHome5966
+      api={api}
+      actorId={user.id}
       onAssignedJobs={()=>setPanel('dashboard')}
       onInstallation={()=>{
         setInstallationFocusId(null);

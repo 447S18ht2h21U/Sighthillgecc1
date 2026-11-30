@@ -28,6 +28,37 @@ def connect(request):
 def callback(request):
     # Do not render tracebacks containing authorization codes or request data.
     try:
+
+        from .fictional_certificate_completed_read_6576 import (
+            is_completed_read_state,
+            finish as finish_completed_read,
+        )
+
+        if is_completed_read_state(
+            request.query_params.get("state")
+        ):
+            return private(Response(finish_completed_read(
+                actor=request.user,
+                session_key=request.session.session_key,
+                state=request.query_params.get("state"),
+                code=request.query_params.get("code"),
+                error=request.query_params.get("error"),
+            )))
+
+        from .fictional_certificate_direct_send_6563 import (
+            is_direct_state,
+            finish_direct,
+        )
+
+        if is_direct_state(request.query_params.get('state')):
+            return private(Response(finish_direct(
+                actor=request.user,
+                session_key=request.session.session_key,
+                state=request.query_params.get('state'),
+                code=request.query_params.get('code'),
+                error=request.query_params.get('error'),
+            )))
+
         from .commercial_send_callback_5573 import (
             is_commercial_state,
             finish as finish_commercial,
