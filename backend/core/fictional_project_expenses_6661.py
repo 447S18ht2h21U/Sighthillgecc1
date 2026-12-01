@@ -1,0 +1,325 @@
+"""Project 106 protected fictional expense preparation.
+
+Reuse the existing validated distributor expense engine.
+Receipt transmission and formal completion remain pending.
+No operational financial or payroll authority is established.
+"""
+
+from decimal import Decimal
+
+from rest_framework.exceptions import ValidationError
+
+from .documents import canonical_hash
+
+from .models import Project
+
+from .fictional_project_completion_review_6593 import (
+    management_context,
+    PROJECT_CODE,
+)
+
+from .fictional_completion_review_api_6594 import (
+    management_review,
+)
+
+from .fictional_receipt_approval_6649 import (
+    retained_approval,
+)
+
+from .fictional_receipt_workspace_6651 import (
+    retained_pdf,
+)
+
+from .fictional_project_expenses_6160 import (
+    CATEGORY_LABELS,
+    amount,
+)
+
+from .project_profitability_6159 import (
+    EXPENSE_CATEGORIES,
+)
+
+from .models import (
+    DistributorInvoiceAllocation,
+    DistributorInvoiceEquipmentReview,
+    DistributorInvoiceVerification,
+    ProjectCostRecord,
+)
+
+from hashlib import sha256
+
+
+def require(condition, message):
+
+    if not condition:
+        raise ValidationError(message)
+
+
+def prepare_project_expenses(actor, project):
+
+    actor, project, msr, manager, assignment = (
+        management_context(actor, project.pk)
+    )
+
+    receipt = retained_pdf(actor, project.pk)
+
+    approval = retained_approval(actor, project.pk)
+
+    require(
+        receipt is not None and approval is not None,
+        "Retained Receipt and independent approval required.",
+    )
+
+    review = management_review(actor, project.pk)
+
+    require(
+        review["purchased_equipment_matches_installed"] is True
+        and review["distributor_review_available"] is True
+        and not review["blockers"]
+        and bool(review["distributor_reviews"]),
+        "Verified distributor sources require reconciliation.",
+    )
+
+    retail = amount(
+        review["approved_total"],
+        "approved retail price",
+    )
+
+    require(
+        retail > 0
+        and retail == amount(
+            review["payment_total"], "confirmed payments"
+        )
+        and Decimal(review["remaining_balance"]) == 0,
+        "Customer payment evidence does not reconcile.",
+    )
+
+    approved_sources = {
+        row["allocation_id"]: row
+        for row in review["distributor_reviews"]
+    }
+
+    allocations = list(
+        DistributorInvoiceAllocation.objects.filter(
+            project=project,
+            msr=msr,
+        ).select_related("invoice").order_by("pk")
+    )
+
+    require(
+        bool(allocations)
+        and len(approved_sources) == len(allocations)
+        and set(approved_sources) == {
+            str(item.pk) for item in allocations
+        },
+        "Distributor source inventory differs.",
+    )
+
+    totals = {
+        "equipment": Decimal("0.00"),
+        "materials": Decimal("0.00"),
+    }
+
+    sources = []
+
+    for allocation in allocations:
+
+        invoice = allocation.invoice
+
+        approved = approved_sources[str(allocation.pk)]
+
+        require(
+            approved["original_verification_independent"] is True,
+            "Independent distributor verification required.",
+        )
+
+        require(
+            invoice.currency == "USD",
+            "Non-USD invoice requires separate review.",
+        )
+
+        digest = sha256(
+            bytes(invoice.content)
+        ).hexdigest()
+
+        require(
+            digest == invoice.content_sha256.lower()
+            and digest == approved["invoice_sha256"].lower(),
+            "Distributor invoice fingerprint differs.",
+        )
+
+        equipment_review = (
+            DistributorInvoiceEquipmentReview.objects.get(
+                pk=approved["equipment_review_id"],
+                allocation=allocation,
+            )
+        )
+
+        verification = (
+            DistributorInvoiceVerification.objects.get(
+                pk=approved["verification_id"],
+                allocation=allocation,
+            )
+        )
+
+        snapshot_digest = canonical_hash(msr.snapshot)
+
+        participants = {
+            invoice.uploaded_by_id,
+            allocation.created_by_id,
+            equipment_review.reviewed_by_id,
+        }
+
+        require(
+            verification.verified_by_id not in participants
+            and approval.created_by_id not in participants
+            and approval.created_by_id != verification.verified_by_id
+            and equipment_review.invoice_sha256.lower() == digest
+            and verification.invoice_sha256.lower() == digest
+            and equipment_review.snapshot_sha256 == snapshot_digest
+            and verification.snapshot_sha256 == snapshot_digest
+            and verification.decision == "VERIFIED"
+            and equipment_review.distributor_invoice_confirmed is True
+            and equipment_review.invoice_details_confirmed is True
+            and equipment_review.equipment_information_confirmed is True,
+            "Independent distributor evidence differs.",
+        )
+
+        all_allocations = list(
+            DistributorInvoiceAllocation.objects.filter(
+                invoice=invoice
+            )
+        )
+
+        require(
+            len(all_allocations) == 1,
+            "Shared or historical invoice allocations require review.",
+        )
+
+        equipment = amount(
+            allocation.equipment_amount,
+            "equipment expense",
+        )
+
+        materials = amount(
+            allocation.material_amount,
+            "materials expense",
+        )
+
+        other = amount(
+            allocation.other_amount,
+            "other distributor expense",
+        )
+
+        invoice_total = amount(
+            invoice.invoice_total,
+            "invoice total",
+        )
+
+        require(
+            other == Decimal("0.00")
+            and equipment + materials + other == invoice_total,
+            "Distributor invoice expenses do not reconcile.",
+        )
+
+        totals["equipment"] += equipment
+        totals["materials"] += materials
+
+        sources.append({
+            "invoice_id": str(invoice.pk),
+            "invoice_number": invoice.invoice_number,
+            "invoice_date": invoice.invoice_date.isoformat(),
+            "allocation_id": str(allocation.pk),
+            "verification_id": str(verification.pk),
+            "equipment_review_id": str(equipment_review.pk),
+            "invoice_sha256": digest,
+            "equipment_amount": str(equipment),
+            "materials_amount": str(materials),
+            "invoice_total": str(invoice_total),
+        })
+
+    rows = []
+
+    for category in EXPENSE_CATEGORIES:
+
+        established = category in totals
+
+        rows.append({
+            "category": category,
+            "label": CATEGORY_LABELS[category],
+            "amount": (
+                str(totals[category])
+                if established else None
+            ),
+            "status": (
+                "SOURCE_ESTABLISHED_FICTIONAL"
+                if established else "REQUIRES_CONFIRMATION"
+            ),
+            "source": (
+                "Verified distributor invoice"
+                if established else None
+            ),
+            "editable": not established,
+        })
+
+    established_total = sum(
+        totals.values(), Decimal("0.00")
+    )
+
+    legacy_count = ProjectCostRecord.objects.filter(
+        project=project
+    ).count()
+
+    blockers = [
+        "Remaining project expenses require confirmation.",
+        "Independent expense approval is required.",
+        "Approved compensation arrangements require integration.",
+    ]
+
+    if legacy_count:
+
+        blockers.append(
+            "Existing project cost records require reconciliation."
+        )
+
+    result = {
+        "classification": "FICTIONAL_ACCEPTANCE_ONLY",
+        "project_id": str(project.pk),
+        "project_code": project.code,
+        "msr_id": str(msr.pk),
+        "msr_version": msr.number,
+        "snapshot_sha256": canonical_hash(msr.snapshot),
+        "customer_name": project.customer.legal_name,
+        "retail_price": str(retail),
+        "expense_rows": rows,
+        "distributor_sources": sources,
+        "established_expenses": str(established_total),
+        "unallocated_retail_amount": str(
+            retail - established_total
+        ),
+        "legacy_project_cost_record_count": legacy_count,
+        "independent_approval_id": str(approval.pk),
+        "independent_approval_digest": approval.digest,
+        "receipt_evidence_id": str(receipt.pk),
+        "receipt_evidence_digest": receipt.digest,
+        "receipt_pdf_sha256": receipt.data["pdf_sha256"],
+        "gross_profit": None,
+        "total_expenses": None,
+        "compensation_total": None,
+        "company_profit": None,
+        "blockers": blockers,
+        "development_only": True,
+        "read_only": True,
+        "expenses_complete": False,
+        "expense_statement_approved": False,
+        "payroll_authorized": False,
+        "financial_posting_authorized": False,
+        "payment_release_authorized": False,
+        "customer_delivery_verified": False,
+        "receipt_issuance_authorized": False,
+        "project_completion_authorized": False,
+    }
+
+    result["source_digest"] = canonical_hash(result)
+
+    return result

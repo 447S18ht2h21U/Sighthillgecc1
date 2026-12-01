@@ -101,6 +101,19 @@ def evidence_reference(binding,stage):
 
 def validate_cost_journal_shape(journal):
 
+
+
+    from .shared_journal_transactions_6685 import (
+        is_shared_stage,
+        validate_shared_stage_shape,
+    )
+
+    if is_shared_stage(journal):
+
+        validate_shared_stage_shape(journal)
+
+        return
+
     if not journal.source_reference.startswith(PREFIX):
 
         return
@@ -309,6 +322,22 @@ def require_dependencies(actor,binding,stage):
 
 
 def validate_cost_before_approval(actor,journal):
+
+
+
+    from .shared_journal_transactions_6685 import (
+        is_shared_stage,
+        validate_shared_stage_before_approval,
+    )
+
+    if is_shared_stage(journal):
+
+        validate_shared_stage_before_approval(
+            actor,
+            journal,
+        )
+
+        return
 
     if not journal.source_reference.startswith(PREFIX):
 

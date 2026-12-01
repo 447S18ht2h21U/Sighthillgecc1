@@ -782,3 +782,49 @@ urlpatterns += [
         fictional_certificate_review_6543,
     ),
 ]
+
+# STEP 1907P-6594: Read-only fictional management completion evidence.
+from core import fictional_completion_review_api_6594
+
+urlpatterns += [
+    path(
+        "api/fictional-project-completion-review/<uuid:project_id>/",
+        fictional_completion_review_api_6594.completion_review,
+    ),
+    path(
+        "api/fictional-project-completion-review/<uuid:project_id>/documents/<str:document_id>/",
+        fictional_completion_review_api_6594.signed_document,
+    ),
+]
+
+# STEP 1907P-6601: Authorized distributor invoice project directory.
+urlpatterns += [
+    path(
+        "api/distributor-invoice-projects/",
+        distributor_invoice_api_6006.authorized_projects_6601,
+    ),
+]
+
+# STEP 1907P-6651: Protected fictional Receipt approval and retention.
+from core import fictional_receipt_workspace_6651
+
+urlpatterns += [
+    path(
+        "api/fictional-receipt-workspace/<uuid:project_id>/",
+        fictional_receipt_workspace_6651.workspace,
+    ),
+    path(
+        "api/fictional-receipt-workspace/<uuid:project_id>/document/",
+        fictional_receipt_workspace_6651.document,
+    ),
+]
+
+# STEP 1907P-6662: Protected fictional project expense statements.
+from core import fictional_expense_workspace_6662
+
+urlpatterns += [
+    path(
+        "api/fictional-expense-workspace/<uuid:project_id>/",
+        fictional_expense_workspace_6662.workspace,
+    ),
+]

@@ -57,7 +57,7 @@ def money(value):
     return value
 
 
-def invoice_row(invoice):
+def invoice_row(invoice, actor=None):
 
     issues = []
     allocations = []
@@ -188,7 +188,58 @@ def invoice_row(invoice):
                 + ": allocation evidence requires review."
             )
 
+        verification_available = False
+        verification_message = ""
+
+        if decisions:
+            verification_message = (
+                "Independent verification completed."
+                if independently_verified
+                else "Existing review requires controlled reconciliation."
+            )
+
+        elif not original_valid or not current or amount <= ZERO:
+            verification_message = (
+                "Invoice or project evidence requires correction."
+            )
+
+        elif actor is None:
+            verification_message = (
+                "An authorized independent reviewer is required."
+            )
+
+        else:
+            from rest_framework.exceptions import (
+                PermissionDenied,
+                ValidationError,
+            )
+
+            from .distributor_invoice_services_5999 import (
+                require_independent_invoice_reviewer,
+            )
+
+            try:
+                require_independent_invoice_reviewer(
+                    actor, allocation, invoice
+                )
+
+                verification_available = True
+
+                verification_message = (
+                    "Independent invoice verification required."
+                )
+
+            except (PermissionDenied, ValidationError) as exc:
+
+                verification_message = str(exc.detail)
+
         allocations.append({
+            "verification_available":verification_available,
+            "verification_message":verification_message,
+            "verification_status":(
+                verification.decision
+                if verification else "NOT_VERIFIED"
+            ),
             "allocation_id":str(allocation.pk),
             "project_id":str(allocation.project_id),
             "project_code":allocation.project.code,
@@ -256,7 +307,7 @@ def management_invoice_register(actor):
     ).iterator():
 
         try:
-            rows.append(invoice_row(invoice))
+            rows.append(invoice_row(invoice, actor))
 
         except (ValueError,TypeError,ArithmeticError):
 

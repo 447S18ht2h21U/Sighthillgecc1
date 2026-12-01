@@ -364,7 +364,10 @@ def project_cost_accounting_review(actor):
             "Independent fictional payroll approval required."
         )
 
-    payroll_report=management_project_payroll(current)
+    payroll_report=management_project_payroll(
+        current,
+        project_id=project.pk,
+    )
 
     if (
         payroll_report["development_only"] is not True
@@ -599,3 +602,425 @@ def project_cost_accounting(request):
     return protected_response(
         project_cost_accounting_review(request.user)
     )
+
+
+
+def verified_expense_amounts_6680(calculation):
+
+    """Extract approved expense categories without fixed test amounts."""
+
+    from collections.abc import Mapping
+
+    if not isinstance(calculation, Mapping):
+
+        raise ValidationError(
+            "Approved expense calculation requires review."
+        )
+
+    expenses = calculation.get("expenses")
+
+    if not isinstance(expenses, Mapping):
+
+        raise ValidationError(
+            "Approved expense category structure requires review."
+        )
+
+    if set(expenses) != set(EXPECTED_EXPENSES):
+
+        raise ValidationError(
+            "Approved expense categories differ."
+        )
+
+    amounts = {
+        key: money(expenses[key])
+        for key in EXPECTED_EXPENSES
+    }
+
+    if sum(amounts.values(), ZERO) != money(
+        calculation["total_expenses"]
+    ):
+
+        raise ValidationError(
+            "Approved expense amounts do not reconcile."
+        )
+
+    if (
+        money(calculation["retail_price"])
+        - sum(amounts.values(), ZERO)
+        != money(calculation["gross_profit"])
+    ):
+
+        raise ValidationError(
+            "Approved project gross profit differs."
+        )
+
+    return amounts
+
+
+def shared_cost_lines_6680(
+    calculation,
+    employee,
+    contractors,
+):
+
+    amounts = verified_expense_amounts_6680(
+        calculation
+    )
+
+    employee = money(employee)
+    contractors = money(contractors)
+
+    gross = money(calculation["gross_profit"])
+
+    if employee + contractors > gross:
+
+        raise ValidationError(
+            "Compensation exceeds approved project gross profit."
+        )
+
+    expected = {
+        "REMAINING_EXPENSES": sum(
+            (
+                amounts[key]
+                for key in EXPENSE_MAPPING
+            ),
+            ZERO,
+        ),
+        "CONTRACTOR_COMPENSATION": contractors,
+        "EMPLOYEE_COMPENSATION": employee,
+    }
+
+    rows = []
+
+    for stage in STAGES:
+
+        value = expected[stage]
+
+        if value == ZERO:
+
+            rows.append({
+                "stage": stage,
+                "lines": [],
+                "total_debits": "0.00",
+                "total_credits": "0.00",
+                "journal_required": False,
+            })
+
+            continue
+
+        raw = proposed_lines(
+            stage,
+            amounts,
+            contractors,
+            employee,
+        )
+
+        # A zero-value expense category does not require
+        # a zero-value journal line.
+
+        raw = [
+            row
+            for row in raw
+            if money(row["debit"]) > ZERO
+            or money(row["credit"]) > ZERO
+        ]
+
+        normalized, debits, credits = normalize_lines(
+            raw
+        )
+
+        if debits != value or credits != value:
+
+            raise ValidationError(
+                "Project expense accounting proposal differs."
+            )
+
+        rows.append({
+            "stage": stage,
+            "lines": normalized,
+            "total_debits": display(debits),
+            "total_credits": display(credits),
+            "journal_required": True,
+        })
+
+    return rows
+
+
+@transaction.atomic
+def shared_project_cost_review_6680(actor, project):
+
+    from .shared_commercial_accounting_6679 import (
+        project_commercial_accounting,
+    )
+
+    current = require_actor(actor)
+
+    commercial = project_commercial_accounting(
+        current,
+        project,
+    )
+
+    return _shared_project_cost_review_6690(
+        current,
+        project,
+        commercial,
+    )
+
+
+def _shared_project_cost_review_6690(
+    actor,
+    project,
+    commercial,
+):
+
+    from .project_compensation_source_6670 import (
+        require_supported_project,
+        approved_project_calculation,
+    )
+
+    from .shared_commercial_accounting_6679 import (
+        project_commercial_accounting,
+    )
+
+    from .fictional_expense_workspace_6662 import (
+        workspace_state,
+    )
+
+    from .management_project_payroll_6193 import (
+        management_project_payroll,
+    )
+
+    current = require_actor(actor)
+
+    require_supported_project(
+        current,
+        project,
+    )
+
+    if (
+        not isinstance(commercial, dict)
+        or commercial.get("project_id") != str(project.pk)
+        or commercial.get("msr_id")
+            != str(project.current_approved_id)
+        or commercial.get("development_only") is not True
+        or commercial.get("financial_posting_authorized") is not False
+        or commercial.get("source_digest") != canonical_hash({
+            key: value
+            for key, value in commercial.items()
+            if key != "source_digest"
+        })
+    ):
+
+        raise ValidationError(
+            "Verified commercial source requires review."
+        )
+
+    compensation = approved_project_calculation(
+        current,
+        project,
+    )
+
+    if str(project.pk) == PROJECT_ID:
+
+        historical = project_cost_accounting_review(
+            current
+        )
+
+        binding = historical["source"]
+
+        amounts = {
+            key: money(value)
+            for key, value in binding[
+                "approved_expenses"
+            ].items()
+        }
+
+        calculation = {
+            "expenses": {
+                key: display(value)
+                for key, value in amounts.items()
+            },
+            "retail_price": binding["retail_price"],
+            "total_expenses":
+                binding["total_project_expenses"],
+            "gross_profit":
+                binding["gross_project_profit"],
+        }
+
+        expense_approval_id = binding[
+            "expense_approval_id"
+        ]
+
+        expense_approval_digest = binding[
+            "expense_approval_digest"
+        ]
+
+    else:
+
+        expense = workspace_state(
+            current,
+            project.pk,
+        )
+
+        if (
+            expense["expense_statement_approved"]
+                is not True
+            or expense["approval"] is None
+            or expense["statement"] is None
+            or expense["financial_posting_authorized"]
+                is not False
+        ):
+
+            raise ValidationError(
+                "Independent approved expense evidence required."
+            )
+
+        calculation = expense["statement"]["calculation"]
+
+        expense_approval_id = expense[
+            "approval"
+        ]["evidence_id"]
+
+        expense_approval_digest = expense[
+            "approval"
+        ]["evidence_digest"]
+
+    amounts = verified_expense_amounts_6680(
+        calculation
+    )
+
+    distributor = commercial[
+        "vendor_source"
+    ]["distributor_source"]
+
+    if (
+        amounts["equipment"] != money(
+            distributor["equipment_amount"]
+        )
+        or amounts["materials"] != money(
+            distributor["materials_amount"]
+        )
+        or money(calculation["retail_price"])
+            != money(commercial["retail_sales"])
+        or money(calculation["total_expenses"])
+            != money(compensation["total_expenses"])
+        or money(calculation["gross_profit"])
+            != money(compensation["gross_profit"])
+    ):
+
+        raise ValidationError(
+            "Expense, commercial and compensation sources differ."
+        )
+
+    directory = management_project_payroll(
+        current,
+        project_id=project.pk,
+    )
+
+    independently_approved = (
+        directory["approved_project_count"] == 1
+        and not directory["review_required"]
+    )
+
+    if independently_approved:
+
+        employee = money(directory["employee_total"])
+        contractors = money(directory["contractor_total"])
+
+        if employee + contractors != money(
+            compensation["compensation_total"]
+        ):
+
+            raise ValidationError(
+                "Approved compensation directory does not reconcile."
+            )
+
+    else:
+
+        # Never manufacture an approved accrual from
+        # a calculated but unapproved compensation amount.
+
+        employee = ZERO
+        contractors = ZERO
+
+    proposals = shared_cost_lines_6680(
+        calculation,
+        display(employee),
+        display(contractors),
+    )
+
+    if not independently_approved:
+
+        for row in proposals:
+
+            if row["stage"] != "REMAINING_EXPENSES":
+
+                row["lines"] = []
+                row["total_debits"] = None
+                row["total_credits"] = None
+                row["journal_required"] = None
+
+    for row in proposals:
+
+        row["preparation_available"] = False
+
+        row["status"] = (
+            "SOURCE_RECONCILED"
+            if row["stage"] == "REMAINING_EXPENSES"
+            or independently_approved
+            else "AWAITING_INDEPENDENT_PAYROLL_APPROVAL"
+        )
+
+    result = {
+        "project_id": str(project.pk),
+        "project_code": project.code,
+        "msr_id": str(project.current_approved_id),
+        "expense_approval_id": expense_approval_id,
+        "expense_approval_digest":
+            expense_approval_digest,
+        "commercial_source_digest":
+            commercial["source_digest"],
+        "compensation_calculation_digest":
+            compensation["calculation_digest"],
+        "approved_expenses": {
+            key: display(value)
+            for key, value in amounts.items()
+        },
+        "total_project_expenses":
+            calculation["total_expenses"],
+        "distributor_expenses":
+            commercial["distributor_expenses"],
+        "remaining_project_expenses": display(
+            sum(
+                (
+                    amounts[key]
+                    for key in EXPENSE_MAPPING
+                ),
+                ZERO,
+            )
+        ),
+        "independent_payroll_approval":
+            independently_approved,
+        "employee_compensation":
+            display(employee)
+            if independently_approved else None,
+        "contractor_compensation":
+            display(contractors)
+            if independently_approved else None,
+        "proposed_accounting_date":
+            commercial["customer_source"]["recognition_date"],
+        "recognition_date_is_fictional": True,
+        "proposals": proposals,
+        "development_only": True,
+        "read_only": True,
+        "financial_posting_authorized": False,
+        "actual_payroll_authorized": False,
+        "payment_release_authorized": False,
+        "journal_creation_available": False,
+    }
+
+    result["source_digest"] = canonical_hash(
+        result
+    )
+
+    return result

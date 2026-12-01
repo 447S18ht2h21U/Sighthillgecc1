@@ -23,6 +23,7 @@ from .documents import canonical_hash
 from .models import (
     DistributorInvoice,
     DistributorInvoiceAllocation,
+    DistributorInvoiceEquipmentReview,
     DistributorInvoiceVerification,
     InstallationSchedule,
     Project,
@@ -82,13 +83,14 @@ def _project(actor, project_id):
         raise PermissionDenied("Active project required.")
 
     if actor.role == Role.INSTALLATION_MANAGER:
-        assigned = InstallationSchedule.objects.filter(
-            project=project,
-            installation_manager=actor,
-            status__in=(
-                InstallationSchedule.Status.SCHEDULED,
-                InstallationSchedule.Status.COMPLETED,
-            ),
+        from .installation_manager_scope_6440 import (
+            permanent_installation_manager_scope,
+        )
+
+        assigned = permanent_installation_manager_scope(
+            actor
+        ).filter(
+            pk=project.pk,
         ).exists()
 
         if not assigned:
@@ -516,6 +518,52 @@ def allocate_existing_invoice(
     )
 
 
+def require_independent_invoice_reviewer(actor, allocation, invoice):
+    """Require independent management review of retained purchase evidence."""
+
+    require_distributor_invoice_authority(
+        actor,
+        VERIFY_DISTRIBUTOR_INVOICE,
+    )
+
+    reviews = list(
+        DistributorInvoiceEquipmentReview.objects.filter(
+            allocation=allocation
+        )[:2]
+    )
+
+    if len(reviews) != 1:
+        raise ValidationError(
+            "One retained equipment information review is required."
+        )
+
+    review = reviews[0]
+
+    if actor.pk in {
+        invoice.uploaded_by_id,
+        allocation.created_by_id,
+        review.reviewed_by_id,
+    }:
+        raise PermissionDenied(
+            "You cannot independently verify an invoice "
+            "you uploaded, allocated or reviewed for equipment."
+        )
+
+    if (
+        review.invoice_sha256 != invoice.content_sha256
+        or review.snapshot_sha256
+            != canonical_hash(allocation.msr.snapshot)
+        or review.distributor_invoice_confirmed is not True
+        or review.invoice_details_confirmed is not True
+        or review.equipment_information_confirmed is not True
+    ):
+        raise ValidationError(
+            "Retained invoice equipment evidence requires review."
+        )
+
+    return review
+
+
 @transaction.atomic
 def verify_distributor_invoice(
     *,
@@ -567,6 +615,12 @@ def verify_distributor_invoice(
     )
 
     _verify_content(invoice)
+
+    require_independent_invoice_reviewer(
+        current,
+        allocation,
+        invoice,
+    )
 
     if DistributorInvoiceVerification.objects.filter(
         allocation=allocation,

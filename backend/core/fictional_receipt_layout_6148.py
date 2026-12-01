@@ -203,6 +203,12 @@ def render_revised_fictional_receipt(actor, project):
         project,
     )
 
+    return _render_validated_receipt(
+        project, review, approval
+    )
+
+
+def _render_validated_receipt(project, review, approval):
     msr = project.current_approved
 
     reference = verify_approved_final_receipt()
@@ -250,14 +256,61 @@ def render_revised_fictional_receipt(actor, project):
         if row.get("model_number")
     ]
 
-    if len(packages) != 1:
+    individual_equipment = (
+        project.code == "106-SA-2026-11-29"
+        and str(project.pk)
+            == "1a7a89c6-213d-459c-b45a-7d1bc5a34586"
+        and review.get("classification")
+            == "FICTIONAL_ACCEPTANCE_ONLY"
+        and review.get("purchased_equipment_matches_installed")
+            is True
+        and review.get("distributor_review_available")
+            is True
+        and approval.kind == "FICTIONAL_RECEIPT_REVIEW_6649"
+    )
+
+    if not individual_equipment and len(packages) != 1:
         raise ValidationError(
             "Multiple equipment packages require additional mapping."
+        )
+
+    if not packages:
+        raise ValidationError(
+            "Approved equipment source required."
         )
 
     package = packages[0]
 
     equipment = review["equipment_rows"]
+
+    if individual_equipment:
+
+        identities = set()
+
+        for unit in equipment:
+
+            for field in (
+                "brand",
+                "description",
+                "model_number",
+                "serial_number",
+            ):
+                required_text(
+                    unit[field], field
+                )
+
+            identity = (
+                unit["model_number"].strip().casefold(),
+                unit["serial_number"].strip().casefold(),
+            )
+
+            if identity in identities:
+                raise ValidationError(
+                    "Repeated installed equipment identity."
+                )
+
+            identities.add(identity)
+
 
     if not equipment or not payments:
         raise ValidationError(
@@ -275,13 +328,15 @@ def render_revised_fictional_receipt(actor, project):
     ):
         required_text(common[field], field)
 
-    brand = required_text(
-        package["brand"], "equipment brand"
-    )
+    if not individual_equipment:
 
-    system = required_text(
-        package["system_type"], "residential system"
-    )
+        brand = required_text(
+            package["brand"], "equipment brand"
+        )
+
+        system = required_text(
+            package["system_type"], "residential system"
+        )
 
     logo, license_graphic = reference_graphics(reference)
 
@@ -440,8 +495,8 @@ def render_revised_fictional_receipt(actor, project):
     equipment_rows = [
         [
             str(unit["quantity"]),
-            brand,
-            system,
+            unit["brand"] if individual_equipment else brand,
+            unit["description"] if individual_equipment else system,
             unit["model_number"],
             unit["serial_number"],
         ]

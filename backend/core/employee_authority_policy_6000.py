@@ -47,8 +47,9 @@ DISTRIBUTOR_INVOICE_AUTHORITY = {
         Role.COMPTROLLER,
     }),
 
+    # STEP 1907P-6609: Independent management verification.
     VERIFY_DISTRIBUTOR_INVOICE: frozenset({
-        Role.INSTALLATION_MANAGER,
+        Role.COMPTROLLER,
         Role.CEO,
     }),
 

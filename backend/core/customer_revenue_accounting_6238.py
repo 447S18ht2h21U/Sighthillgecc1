@@ -318,6 +318,19 @@ def source_reference_digest(binding,stage):
 
 def validate_customer_journal_shape(journal):
 
+
+
+    from .shared_journal_transactions_6685 import (
+        is_shared_stage,
+        validate_shared_stage_shape,
+    )
+
+    if is_shared_stage(journal):
+
+        validate_shared_stage_shape(journal)
+
+        return
+
     if not journal.source_reference.startswith(PREFIX):
 
         return
@@ -496,6 +509,22 @@ def require_stage_dependencies(binding,stage):
 
 
 def validate_customer_before_approval(actor,journal):
+
+
+
+    from .shared_journal_transactions_6685 import (
+        is_shared_stage,
+        validate_shared_stage_before_approval,
+    )
+
+    if is_shared_stage(journal):
+
+        validate_shared_stage_before_approval(
+            actor,
+            journal,
+        )
+
+        return
 
     if not journal.source_reference.startswith(PREFIX):
 

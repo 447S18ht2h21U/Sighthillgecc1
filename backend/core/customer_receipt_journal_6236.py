@@ -150,6 +150,18 @@ def check_no_overlap(exclude_journal_id=None):
 
 def validate_receipt_journal_shape(journal):
 
+    from .shared_journal_transactions_6685 import (
+        is_new_advance,
+        validate_new_advance_shape,
+    )
+
+    if is_new_advance(journal):
+
+        validate_new_advance_shape(journal)
+
+        return
+
+
     if not journal.source_reference.startswith(PREFIX):
 
         return
@@ -199,6 +211,18 @@ def validate_receipt_journal_shape(journal):
 
 
 def validate_receipt_before_approval(actor,journal):
+
+    from .shared_journal_transactions_6685 import (
+        is_new_advance,
+        validate_new_advance_before_approval,
+    )
+
+    if is_new_advance(journal):
+
+        validate_new_advance_before_approval(actor, journal)
+
+        return
+
 
     if not journal.source_reference.startswith(PREFIX):
 

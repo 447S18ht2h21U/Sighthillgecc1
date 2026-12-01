@@ -1,6 +1,7 @@
 import { AccountsPayableSummary6225 } from './AccountsPayableSummary6225';
 import { VendorObligationReview6221 } from './VendorObligationReview6221';
 import {useEffect,useState} from 'react';
+import { InvoiceReview } from './DistributorInvoiceWorkspace6007';
 
 type API=<T>(
   path:string,method?:string,data?:unknown
@@ -17,6 +18,10 @@ type Allocation={
   current_approved_msr:boolean;
   allocation_verified:boolean;
   original_verification_independent:boolean;
+  msr_id:string;
+  verification_available:boolean;
+  verification_message:string;
+  verification_status:string;
 };
 
 type Invoice={
@@ -212,6 +217,9 @@ export function ManagementAccountsPayable6218({
   const [summaryRevision,setSummaryRevision]=useState(0);
   const [selectedId,setSelectedId]=useState(initialInvoiceId);
   const [filter,setFilter]=useState('');
+  const [reviewingAllocation,setReviewingAllocation]=useState('');
+  const [verificationBusy,setVerificationBusy]=useState(false);
+  const [verificationMessage,setVerificationMessage]=useState('');
 
   useEffect(()=>{
 
@@ -485,10 +493,13 @@ export function ManagementAccountsPayable6218({
                         ?'Allocation verified'
                         :'Requires review'}
                     </div>
-                    {!row.original_verification_independent&&
+                    {row.allocation_verified&&
+                      !row.original_verification_independent&&
                       <small>
                         Original review was not independent.
                       </small>}
+                    {!row.allocation_verified&&
+                      <small>{row.verification_message}</small>}
                   </td>
 
                   <td>{money(row.equipment_amount)}</td>
@@ -522,6 +533,99 @@ export function ManagementAccountsPayable6218({
             </ul>
           </div>
         }
+
+        {verificationMessage&&
+          <p role="status">{verificationMessage}</p>}
+
+        {selected.allocations.some(
+          row=>!row.original_verification_independent
+        )&&
+          <section className="management-review-6117A">
+
+            <h3>Action Required - Independent invoice verification</h3>
+
+            <p>
+              Review the original invoice and confirm the
+              costs assigned to each project before financial approval.
+            </p>
+
+            {selected.allocations.filter(
+              row=>!row.original_verification_independent
+            ).map(row=>
+              <div key={row.allocation_id}
+                style={{marginBottom:16}}>
+
+                <strong>{row.project_code}</strong>
+
+                <p>{row.verification_message}</p>
+
+                {row.verification_available&&
+                  <>
+
+                    <a
+                      href={
+                        '/api/distributor-invoices/'+
+                        row.project_id+'/'+
+                        row.allocation_id+'/original/'
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer">
+                      Download original invoice for review
+                    </a>
+
+                    <div style={{marginTop:10}}>
+
+                      <button type="button"
+                        disabled={verificationBusy}
+                        onClick={()=>{
+
+                          setVerificationMessage('');
+
+                          setReviewingAllocation(
+                            reviewingAllocation===row.allocation_id
+                              ?'':row.allocation_id
+                          );
+                        }}>
+
+                        {reviewingAllocation===row.allocation_id
+                          ?'Close verification'
+                          :'Review and verify invoice'}
+
+                      </button>
+
+                    </div>
+
+                    {reviewingAllocation===row.allocation_id&&
+                      <InvoiceReview
+                        key={row.allocation_id}
+                        invoice={{
+                          allocation_id:row.allocation_id,
+                        }}
+                        workspace={{
+                          project_id:row.project_id,
+                          msr_id:row.msr_id,
+                        }}
+                        api={api}
+                        disabled={loading}
+                        onBusy={setVerificationBusy}
+                        onChanged={()=>{
+
+                          setReviewingAllocation('');
+
+                          setVerificationMessage(
+                            'Invoice review recorded. Financial records refreshed.'
+                          );
+
+                          setRevision(value=>value+1);
+                        }}
+                      />}
+
+                  </>}
+
+              </div>
+            )}
+
+          </section>}
 
         <VendorObligationReview6221
           key={selected.invoice_id}

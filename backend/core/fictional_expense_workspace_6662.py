@@ -1,0 +1,543 @@
+"""Protected fictional project 106 expense statements.
+
+Explicit fictional amounts, independent approval, retained
+source fingerprints and no operational financial authority.
+"""
+
+from decimal import Decimal
+from uuid import uuid4
+
+from django.db import transaction
+from django.utils import timezone
+
+from rest_framework.decorators import (
+    api_view,
+    permission_classes,
+)
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import ValidationError, PermissionDenied
+from rest_framework.response import Response
+
+from .documents import canonical_hash
+from .models import Project
+
+from .fictional_project_completion_review_6593 import (
+    management_context,
+)
+
+from .fictional_project_expenses_6661 import (
+    prepare_project_expenses,
+)
+
+from .project_profitability_6159 import (
+    EXPENSE_CATEGORIES,
+    money_value,
+    ProfitabilityError,
+)
+
+from .fictional_certificate_provider_protection_6513 import (
+    single_record,
+    verify_record,
+    store_record,
+)
+
+STATEMENT_KIND = "FICTIONAL_EXPENSE_STMT_6662"
+APPROVAL_KIND = "FICTIONAL_EXPENSE_APPR_6662"
+
+STATEMENT_ACTION = "expense.fictional106_statement_prepared"
+APPROVAL_ACTION = "expense.fictional106_statement_approved"
+
+EDITABLE = tuple(
+    category
+    for category in EXPENSE_CATEGORIES
+    if category not in ("equipment", "materials")
+)
+
+SAFE_FLAGS = {
+    "development_only": True,
+    "sending_authorized": False,
+    "actual_expenses_verified": False,
+    "payroll_authorized": False,
+    "financial_posting_authorized": False,
+    "payment_release_authorized": False,
+    "customer_delivery_verified": False,
+    "receipt_issuance_authorized": False,
+    "project_completion_authorized": False,
+}
+
+
+def require(condition, message):
+
+    if not condition:
+        raise ValidationError(message)
+
+
+def money(value, label):
+
+    try:
+
+        return money_value(value, label)
+
+    except ProfitabilityError as error:
+
+        raise ValidationError(str(error)) from None
+
+
+def context(actor, project_id):
+
+    actor, project, msr, manager, assignment = (
+        management_context(actor, project_id)
+    )
+
+    source = prepare_project_expenses(actor, project)
+
+    require(
+        source["legacy_project_cost_record_count"] == 0,
+        "Existing expense records require reconciliation.",
+    )
+
+    return actor, project, msr, source
+
+
+def calculation(source, amounts):
+
+    require(
+        isinstance(amounts, dict)
+        and set(amounts) == set(EDITABLE),
+        "Enter all five remaining project expense amounts.",
+    )
+
+    expenses = {}
+
+    for row in source["expense_rows"]:
+
+        category = row["category"]
+
+        value = (
+            amounts[category]
+            if category in EDITABLE
+            else row["amount"]
+        )
+
+        expenses[category] = money(value, category)
+
+    require(
+        set(expenses) == set(EXPENSE_CATEGORIES),
+        "Complete project expense categories required.",
+    )
+
+    retail = money(
+        source["retail_price"],
+        "approved retail price",
+    )
+
+    total = sum(
+        expenses.values(),
+        Decimal("0.00"),
+    )
+
+    gross = retail - total
+
+    return {
+        "retail_price": format(retail, ".2f"),
+        "expenses": {
+            key: format(value, ".2f")
+            for key, value in expenses.items()
+        },
+        "total_expenses": format(total, ".2f"),
+        "gross_profit": format(gross, ".2f"),
+    }
+
+
+def retained_statement(project, msr, source):
+
+    row = single_record(msr, STATEMENT_KIND)
+
+    if row is None:
+        return None
+
+    verify_record(row, STATEMENT_ACTION)
+
+    data = row.data
+
+    require(
+        data.get("status") == "FICTIONAL_EXPENSE_PREPARED"
+        and data.get("project_id") == str(project.pk)
+        and data.get("msr_id") == str(msr.pk)
+        and data.get("source_digest") == source["source_digest"]
+        and data.get("prepared_by") == str(row.created_by_id)
+        and data.get("preparer_role") in (
+            "CEO", "COMPTROLLER"
+        )
+        and data.get("fictional_confirmed") is True
+        and data.get("all_expenses_confirmed") is True
+        and data.get("no_overlap_confirmed") is True,
+        "Retained expense statement differs.",
+    )
+
+    require(
+        all(
+            data.get(key) is value
+            for key, value in SAFE_FLAGS.items()
+        ),
+        "Unexpected financial authority.",
+    )
+
+    require(
+        calculation(source, data["entered_amounts"])
+        == data["calculation"],
+        "Retained expense calculation differs.",
+    )
+
+    return row
+
+
+def retained_approval(project, msr, statement):
+
+    row = single_record(msr, APPROVAL_KIND)
+
+    if row is None:
+        return None
+
+    require(
+        statement is not None,
+        "Expense approval lacks a retained statement.",
+    )
+
+    verify_record(row, APPROVAL_ACTION)
+
+    data = row.data
+
+    require(
+        data.get("status") == "FICTIONAL_EXPENSE_APPROVED"
+        and data.get("project_id") == str(project.pk)
+        and data.get("msr_id") == str(msr.pk)
+        and data.get("statement_id") == str(statement.pk)
+        and data.get("statement_digest") == statement.digest
+        and data.get("reviewed_by") == str(row.created_by_id)
+        and row.created_by_id != statement.created_by_id
+        and data.get("reviewer_role") in (
+            "CEO", "COMPTROLLER"
+        )
+        and data["reviewer_role"]
+            != statement.data["preparer_role"]
+        and data.get("review_confirmed") is True
+        and data.get("fictional_confirmed") is True
+        and row.created_at >= statement.created_at,
+        "Independent expense approval differs.",
+    )
+
+    require(
+        all(
+            data.get(key) is value
+            for key, value in SAFE_FLAGS.items()
+        ),
+        "Unexpected expense approval authority.",
+    )
+
+    return row
+
+
+def serialize(row):
+
+    if row is None:
+        return None
+
+    return {
+        **row.data,
+        "evidence_id": str(row.pk),
+        "evidence_digest": row.digest,
+    }
+
+
+def workspace_state(actor, project_id):
+
+    actor, project, msr, source = context(
+        actor, project_id
+    )
+
+    statement = retained_statement(
+        project, msr, source
+    )
+
+    approval = retained_approval(
+        project, msr, statement
+    )
+
+    approval_available = bool(
+        statement is not None
+        and approval is None
+        and actor.pk != statement.created_by_id
+        and actor.role != statement.data["preparer_role"]
+    )
+
+    return {
+        **source,
+        "actor_role": actor.role,
+        "statement": serialize(statement),
+        "approval": serialize(approval),
+        "preparation_available": statement is None,
+        "approval_available": approval_available,
+        "expenses_complete": statement is not None,
+        "expense_statement_approved": approval is not None,
+        "gross_profit": (
+            statement.data["calculation"]["gross_profit"]
+            if approval is not None else None
+        ),
+        "total_expenses": (
+            statement.data["calculation"]["total_expenses"]
+            if approval is not None else None
+        ),
+        **SAFE_FLAGS,
+    }
+
+
+@transaction.atomic
+def prepare(
+    *,
+    actor,
+    project_id,
+    expected_source_digest,
+    amounts,
+    fictional_confirmed,
+    all_expenses_confirmed,
+    no_overlap_confirmed,
+):
+
+    actor, project, msr, source = context(
+        actor, project_id
+    )
+
+    Project.objects.select_for_update().get(pk=project.pk)
+
+    actor, project, msr, source = context(
+        actor, project_id
+    )
+
+    require(
+        expected_source_digest == source["source_digest"],
+        "Expense sources changed. Refresh and review.",
+    )
+
+    require(
+        fictional_confirmed is True
+        and all_expenses_confirmed is True
+        and no_overlap_confirmed is True,
+        "Complete all expense confirmations.",
+    )
+
+    require(
+        retained_statement(project, msr, source) is None
+        and single_record(msr, APPROVAL_KIND) is None,
+        "An expense statement already exists.",
+    )
+
+    calculated = calculation(source, amounts)
+
+    data = {
+        "transaction_id": str(uuid4()),
+        "status": "FICTIONAL_EXPENSE_PREPARED",
+        "project_id": str(project.pk),
+        "msr_id": str(msr.pk),
+        "source_digest": source["source_digest"],
+        "prepared_by": str(actor.pk),
+        "preparer_role": actor.role,
+        "prepared_at": timezone.now().isoformat(),
+        "entered_amounts": {
+            key: calculated["expenses"][key]
+            for key in EDITABLE
+        },
+        "calculation": calculated,
+        "fictional_confirmed": True,
+        "all_expenses_confirmed": True,
+        "no_overlap_confirmed": True,
+        **SAFE_FLAGS,
+    }
+
+    row = store_record(
+        msr,
+        actor,
+        STATEMENT_KIND,
+        STATEMENT_ACTION,
+        data,
+    )
+
+    verified = retained_statement(
+        project, msr, source
+    )
+
+    require(
+        verified is not None and verified.pk == row.pk,
+        "Expense statement retention failed.",
+    )
+
+    return workspace_state(actor, project.pk)
+
+
+@transaction.atomic
+def approve(
+    *,
+    actor,
+    project_id,
+    expected_statement_digest,
+    review_confirmed,
+    fictional_confirmed,
+):
+
+    actor, project, msr, source = context(
+        actor, project_id
+    )
+
+    Project.objects.select_for_update().get(pk=project.pk)
+
+    actor, project, msr, source = context(
+        actor, project_id
+    )
+
+    statement = retained_statement(
+        project, msr, source
+    )
+
+    require(
+        statement is not None,
+        "Prepared expense statement required.",
+    )
+
+    if (
+        actor.pk == statement.created_by_id
+        or actor.role == statement.data["preparer_role"]
+    ):
+
+        raise PermissionDenied(
+            "The other management officer must approve expenses."
+        )
+
+    require(
+        retained_approval(project, msr, statement) is None,
+        "Expense statement already approved.",
+    )
+
+    require(
+        expected_statement_digest == statement.digest,
+        "Expense statement changed. Review again.",
+    )
+
+    require(
+        review_confirmed is True
+        and fictional_confirmed is True,
+        "Complete the independent review confirmations.",
+    )
+
+    data = {
+        "transaction_id": str(uuid4()),
+        "status": "FICTIONAL_EXPENSE_APPROVED",
+        "project_id": str(project.pk),
+        "msr_id": str(msr.pk),
+        "statement_id": str(statement.pk),
+        "statement_digest": statement.digest,
+        "reviewed_by": str(actor.pk),
+        "reviewer_role": actor.role,
+        "reviewed_at": timezone.now().isoformat(),
+        "review_confirmed": True,
+        "fictional_confirmed": True,
+        **SAFE_FLAGS,
+    }
+
+    row = store_record(
+        msr,
+        actor,
+        APPROVAL_KIND,
+        APPROVAL_ACTION,
+        data,
+    )
+
+    verified = retained_approval(
+        project, msr, statement
+    )
+
+    require(
+        verified is not None and verified.pk == row.pk,
+        "Expense approval retention failed.",
+    )
+
+    return workspace_state(actor, project.pk)
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def workspace(request, project_id):
+
+    if request.method == "GET":
+
+        result = workspace_state(
+            request.user,
+            project_id,
+        )
+
+    else:
+
+        data = request.data
+
+        require(
+            isinstance(data, dict),
+            "Invalid expense action.",
+        )
+
+        action = data.get("action")
+
+        if action == "prepare":
+
+            require(
+                set(data) == {
+                    "action",
+                    "source_digest",
+                    "amounts",
+                    "fictional_confirmed",
+                    "all_expenses_confirmed",
+                    "no_overlap_confirmed",
+                },
+                "Invalid expense preparation fields.",
+            )
+
+            result = prepare(
+                actor=request.user,
+                project_id=project_id,
+                expected_source_digest=data["source_digest"],
+                amounts=data["amounts"],
+                fictional_confirmed=data["fictional_confirmed"],
+                all_expenses_confirmed=data["all_expenses_confirmed"],
+                no_overlap_confirmed=data["no_overlap_confirmed"],
+            )
+
+        elif action == "approve":
+
+            require(
+                set(data) == {
+                    "action",
+                    "statement_digest",
+                    "review_confirmed",
+                    "fictional_confirmed",
+                },
+                "Invalid expense approval fields.",
+            )
+
+            result = approve(
+                actor=request.user,
+                project_id=project_id,
+                expected_statement_digest=data["statement_digest"],
+                review_confirmed=data["review_confirmed"],
+                fictional_confirmed=data["fictional_confirmed"],
+            )
+
+        else:
+
+            raise ValidationError(
+                "Unsupported expense action."
+            )
+
+    response = Response(result)
+
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+
+    return response

@@ -142,6 +142,19 @@ def journal_lines(stage):
 
 def validate_vendor_journal_shape(journal):
 
+
+
+    from .shared_journal_transactions_6685 import (
+        is_shared_stage,
+        validate_shared_stage_shape,
+    )
+
+    if is_shared_stage(journal):
+
+        validate_shared_stage_shape(journal)
+
+        return
+
     if not journal.source_reference.startswith(PREFIX):
 
         return
@@ -204,7 +217,36 @@ def validate_vendor_journal_shape(journal):
         )
 
 
-def settlement_binding(actor,obligation):
+def settlement_binding(
+    actor,
+    obligation,
+    *,
+    expected_amount=None,
+    recognition_date=None,
+):
+
+    required_amount = (
+        AMOUNT
+        if expected_amount is None
+        else money(expected_amount)
+    )
+
+    required_date = (
+        RECOGNITION_DATE
+        if recognition_date is None
+        else recognition_date
+    )
+
+    if (
+        required_amount <= ZERO
+        or obligation.amount != required_amount
+        or type(required_date) is not date
+    ):
+
+        raise ValidationError(
+            "Vendor settlement source amount or date differs."
+        )
+
 
     review=settlement_review(
         actor,obligation
@@ -217,7 +259,7 @@ def settlement_binding(actor,obligation):
         or review["bank_settlement_verified"] is not False
         or money(
             review["approved_fictional_obligation"]
-        )!=AMOUNT
+        )!=required_amount
     ):
 
         raise ValidationError(
@@ -233,7 +275,7 @@ def settlement_binding(actor,obligation):
         return None
 
     if (
-        settled!=AMOUNT
+        settled!=required_amount
         or money(
             review["fictional_outstanding_balance"]
         )!=ZERO
@@ -252,7 +294,7 @@ def settlement_binding(actor,obligation):
         item is None
         or item["settlement"] is None
         or row["payment_approved"] is not True
-        or money(item["amount"])!=AMOUNT
+        or money(item["amount"])!=required_amount
         or item["status"]!="SETTLEMENT_CONFIRMED_FICTIONAL"
         or item["payment_method"] not in ("CHECK","ACH","WIRE")
     ):
@@ -264,13 +306,13 @@ def settlement_binding(actor,obligation):
     settled_item=item["settlement"]
 
     if (
-        money(settled_item["amount"])!=AMOUNT
+        money(settled_item["amount"])!=required_amount
         or settled_item["development_only"] is not True
         or settled_item["bank_settlement_verified"] is not False
         or settled_item["financial_posting_authorized"] is not False
         or date.fromisoformat(
             settled_item["settlement_date"]
-        )<RECOGNITION_DATE
+        )<required_date
     ):
 
         raise ValidationError(
@@ -514,6 +556,22 @@ def require_dependencies(actor,source,stage):
 
 
 def validate_vendor_before_approval(actor,journal):
+
+
+
+    from .shared_journal_transactions_6685 import (
+        is_shared_stage,
+        validate_shared_stage_before_approval,
+    )
+
+    if is_shared_stage(journal):
+
+        validate_shared_stage_before_approval(
+            actor,
+            journal,
+        )
+
+        return
 
     if not journal.source_reference.startswith(PREFIX):
 

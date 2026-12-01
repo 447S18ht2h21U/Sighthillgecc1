@@ -118,11 +118,14 @@ def week_dates(day):
 
 
 @transaction.atomic
-def payroll_obligation_review(actor):
+def payroll_obligation_review(actor, *, project_id=None):
 
     current=require_actor(actor)
 
-    report=management_project_payroll(current)
+    report=management_project_payroll(
+        current,
+        project_id=project_id,
+    )
 
     if (
         report["report_scope"]
@@ -478,6 +481,8 @@ def payroll_obligation_review(actor):
         "currency":"USD",
         "source_count":len(rows),
         "approved_project_count":len(approvals),
+        "selected_project_count":report["selected_project_count"],
+        "multi_project_scope":report["multi_project_scope"],
         "employee_gross_compensation":
             display(totals["EMPLOYEE"]),
         "contractor_gross_compensation":

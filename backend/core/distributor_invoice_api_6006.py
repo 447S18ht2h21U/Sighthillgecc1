@@ -838,3 +838,53 @@ def extract_invoice(request, project_id):
     response["Cache-Control"] = "private, no-store"
 
     return response
+
+
+# STEP 1907P-6601: One authoritative purchasing project directory.
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def authorized_projects_6601(request):
+
+    from .models import Project
+    from .installation_manager_scope_6440 import (
+        permanent_installation_manager_scope,
+    )
+
+    actor = _reader(request)
+
+    if actor.role == Role.INSTALLATION_MANAGER:
+        projects = permanent_installation_manager_scope(actor)
+    else:
+        projects = Project.objects.all()
+
+    projects = (
+        projects.exclude(state="CANCELLED")
+        .filter(current_approved__status="APPROVED")
+        .select_related("customer", "current_approved")
+        .order_by("customer__legal_name", "code")
+    )
+
+    rows = []
+
+    for project in projects:
+
+        if (
+            project.current_approved.project_id != project.pk
+            or type(project.current_approved.snapshot) is not dict
+        ):
+            continue
+
+        rows.append({
+            "id": str(project.pk),
+            "code": project.code,
+            "customer_name": project.customer.legal_name,
+            "location": project.location,
+            "state": project.state,
+        })
+
+    response = Response(rows)
+
+    response["Cache-Control"] = "private, no-store"
+
+    return response

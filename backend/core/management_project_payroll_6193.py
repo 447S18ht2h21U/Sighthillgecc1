@@ -10,6 +10,10 @@ from rest_framework.exceptions import ValidationError
 
 from .models import Project, ProjectEvidence
 
+from .project_compensation_source_6670 import (
+    ACCEPTANCE_PROJECTS,
+)
+
 from .project_compensation_arrangements_6168 import (
     require_management,
 )
@@ -24,124 +28,182 @@ from .fictional_payroll_approval_6191 import (
 )
 
 
-def management_project_payroll(actor):
+def management_project_payroll(actor, *, project_id=None):
     require_management(actor)
 
-    # This acceptance phase supports the single designated
-    # fictional project. Do not silently represent other
-    # projects as having no payroll obligations.
+    # Transitional acceptance directory. Unregistered projects
+    # are not represented as having zero payroll obligations.
 
-    project = Project.objects.get(
-        pk="be368760-9d10-4157-8e8c-2eb3a6ade90e",
-        code="101-SA-2026-10-05",
+    query = Project.objects.filter(
+        pk__in=ACCEPTANCE_PROJECTS,
+    ).select_related(
+        "current_approved",
+    ).order_by("code", "pk")
+
+    if project_id is not None:
+
+        if str(project_id) not in ACCEPTANCE_PROJECTS:
+
+            raise ValidationError(
+                "Project payroll source requires review."
+            )
+
+        query = query.filter(pk=project_id)
+
+    selected = list(query)
+
+    expected_count = (
+        len(ACCEPTANCE_PROJECTS)
+        if project_id is None else 1
     )
 
-    preparation_exists = ProjectEvidence.objects.filter(
-        msr=project.current_approved,
-        kind=PREPARATION_KIND,
-    ).exists()
+    if len(selected) != expected_count:
+
+        raise ValidationError(
+            "Registered acceptance project inventory differs."
+        )
 
     projects = []
     employees = []
     contractors = []
     review_required = []
 
-    if preparation_exists:
-        try:
-            review = payroll_approval_review(actor, project)
+    for project in selected:
 
-        except ValidationError:
+        registered_code = ACCEPTANCE_PROJECTS[
+            str(project.pk)
+        ][0]
+
+        if project.code != registered_code:
+
+            raise ValidationError(
+                "Registered project identity differs."
+            )
+
+        if (
+            project.current_approved_id is None
+            or project.state == "CANCELLED"
+        ):
+
             review_required.append({
                 "project_id": str(project.pk),
                 "project_code": project.code,
-                "reason": "Retained payroll evidence requires review.",
+                "reason": "Current approved project requires review.",
             })
 
-        else:
-            retained = review["retained_approval"]
-            snapshot = review["snapshot"]
+            continue
 
-            if retained is None:
-                state = "AWAITING_INDEPENDENT_REVIEW"
+        preparation_exists = ProjectEvidence.objects.filter(
+            msr=project.current_approved,
+            kind=PREPARATION_KIND,
+        ).exists()
 
-            elif not review["current_sources_match_retained"]:
-                state = "REQUIRES_REVIEW"
+        if not preparation_exists:
 
-            else:
-                state = "APPROVED_FICTIONAL"
-
-            item = {
+            review_required.append({
                 "project_id": str(project.pk),
                 "project_code": project.code,
-                "msr_id": str(project.current_approved_id),
-                "arrangement_version": snapshot["arrangement_version"],
-                "preparation_id": review["preparation_id"],
-                "approval_id": (
-                    retained["evidence_id"]
-                    if retained is not None else None
-                ),
-                "approval_digest": (
-                    retained["evidence_digest"]
-                    if retained is not None else None
-                ),
-                "prepared_by_role": review["preparer_role"],
-                "approved_by_role": (
-                    retained["reviewer_role"]
-                    if retained is not None else None
-                ),
-                "approved_at": (
-                    retained["approved_at"]
-                    if retained is not None else None
-                ),
-                "employee_total": snapshot["employee_total"],
-                "contractor_total": snapshot["contractor_total"],
-                "combined_total": snapshot["combined_total"],
-                "state": state,
-                "development_only": True,
-                **FALSE_FLAGS,
-            }
+                "reason": "Project payroll preparation is not established.",
+            })
 
-            projects.append(item)
+            continue
 
-            if state == "APPROVED_FICTIONAL":
-                for row in snapshot["employee_rows"]:
-                    if row["payable"] is not False:
-                        raise ValidationError(
-                            "Employee payroll evidence requires review."
-                        )
+        if preparation_exists:
+            try:
+                review = payroll_approval_review(actor, project)
 
-                    employees.append({
-                        **row,
-                        "project_id": str(project.pk),
-                        "project_code": project.code,
-                        "approval_id": item["approval_id"],
-                        "development_only": True,
-                    })
-
-                for row in snapshot["contractor_rows"]:
-                    if row["payable"] is not False:
-                        raise ValidationError(
-                            "Contractor payroll evidence requires review."
-                        )
-
-                    contractors.append({
-                        **row,
-                        "project_id": str(project.pk),
-                        "project_code": project.code,
-                        "approval_id": item["approval_id"],
-                        "development_only": True,
-                    })
-
-            else:
+            except ValidationError:
                 review_required.append({
                     "project_id": str(project.pk),
                     "project_code": project.code,
-                    "reason": (
-                        "Independent payroll approval required."
-                        if retained is None
-                        else "Current financial sources differ from retained approval."
-                    ),
+                    "reason": "Retained payroll evidence requires review.",
                 })
+
+            else:
+                retained = review["retained_approval"]
+                snapshot = review["snapshot"]
+
+                if retained is None:
+                    state = "AWAITING_INDEPENDENT_REVIEW"
+
+                elif not review["current_sources_match_retained"]:
+                    state = "REQUIRES_REVIEW"
+
+                else:
+                    state = "APPROVED_FICTIONAL"
+
+                item = {
+                    "project_id": str(project.pk),
+                    "project_code": project.code,
+                    "msr_id": str(project.current_approved_id),
+                    "arrangement_version": snapshot["arrangement_version"],
+                    "preparation_id": review["preparation_id"],
+                    "approval_id": (
+                        retained["evidence_id"]
+                        if retained is not None else None
+                    ),
+                    "approval_digest": (
+                        retained["evidence_digest"]
+                        if retained is not None else None
+                    ),
+                    "prepared_by_role": review["preparer_role"],
+                    "approved_by_role": (
+                        retained["reviewer_role"]
+                        if retained is not None else None
+                    ),
+                    "approved_at": (
+                        retained["approved_at"]
+                        if retained is not None else None
+                    ),
+                    "employee_total": snapshot["employee_total"],
+                    "contractor_total": snapshot["contractor_total"],
+                    "combined_total": snapshot["combined_total"],
+                    "state": state,
+                    "development_only": True,
+                    **FALSE_FLAGS,
+                }
+
+                projects.append(item)
+
+                if state == "APPROVED_FICTIONAL":
+                    for row in snapshot["employee_rows"]:
+                        if row["payable"] is not False:
+                            raise ValidationError(
+                                "Employee payroll evidence requires review."
+                            )
+
+                        employees.append({
+                            **row,
+                            "project_id": str(project.pk),
+                            "project_code": project.code,
+                            "approval_id": item["approval_id"],
+                            "development_only": True,
+                        })
+
+                    for row in snapshot["contractor_rows"]:
+                        if row["payable"] is not False:
+                            raise ValidationError(
+                                "Contractor payroll evidence requires review."
+                            )
+
+                        contractors.append({
+                            **row,
+                            "project_id": str(project.pk),
+                            "project_code": project.code,
+                            "approval_id": item["approval_id"],
+                            "development_only": True,
+                        })
+
+                else:
+                    review_required.append({
+                        "project_id": str(project.pk),
+                        "project_code": project.code,
+                        "reason": (
+                            "Independent payroll approval required."
+                            if retained is None
+                            else "Current financial sources differ from retained approval."
+                        ),
+                    })
 
     employee_total = sum(
         (Decimal(row["amount"]) for row in employees),
@@ -173,6 +235,9 @@ def management_project_payroll(actor):
 
     return {
         "report_scope": "DESIGNATED_FICTIONAL_PROJECT_ONLY",
+        "selected_project_count": len(selected),
+        "multi_project_scope": project_id is None,
+        "company_wide_payroll_complete": False,
         "development_only": True,
         "currency": "USD",
         "approved_project_count": len(approved_projects),

@@ -1,4 +1,6 @@
 import {useEffect,useState} from 'react';
+import {FictionalExpenseWorkspace6662} from './FictionalExpenseWorkspace6662';
+import {FictionalCompletionReview6594} from './FictionalCompletionReview6594';
 
 import {
   ProjectCompletionReview6144,
@@ -103,6 +105,13 @@ export function ManagementProjectFinance6214({
 
   const completion=workspace==='projectCompletionReview';
 
+  const completion106=Boolean(
+    completion &&
+    project &&
+    project.id==='1a7a89c6-213d-459c-b45a-7d1bc5a34586' &&
+    project.code==='106-SA-2026-11-29'
+  );
+
   return <section className="management-section-6113">
     <p>
       {completion
@@ -185,7 +194,23 @@ export function ManagementProjectFinance6214({
         </p>
       </div>
 
-      {supported
+      {completion106
+        ?<FictionalCompletionReview6594
+          key={project.id+':'+project.msr_id+':'+revision}
+          api={api}
+          projectId={project.id}
+          msrId={project.msr_id}
+        />
+        :!completion &&
+          project.id==='1a7a89c6-213d-459c-b45a-7d1bc5a34586' &&
+          project.code==='106-SA-2026-11-29'
+        ?<FictionalExpenseWorkspace6662
+          key={project.id+':'+project.msr_id+':'+revision}
+          api={api}
+          projectId={project.id}
+          msrId={project.msr_id}
+        />
+        :supported
         ?completion
           ?<ProjectCompletionReview6144
             key={project.id+':'+project.msr_id}

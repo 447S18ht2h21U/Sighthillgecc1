@@ -14,8 +14,12 @@ from .project_compensation_arrangements_6168 import (
 )
 
 from .approved_project_compensation_6182 import (
-    approved_project_calculation,
     FALSE_FLAGS,
+)
+
+from .project_compensation_source_6670 import (
+    approved_project_calculation,
+    require_supported_project,
 )
 
 
@@ -61,12 +65,7 @@ def validate_calculation(calculation, project):
 def retained_project_calculation(actor, project):
     require_management(actor)
 
-    if str(project.pk) != (
-        "be368760-9d10-4157-8e8c-2eb3a6ade90e"
-    ):
-        raise ValidationError(
-            "Only the designated fictional project is supported."
-        )
+    require_supported_project(actor, project)
 
     records = list(
         ProjectEvidence.objects.filter(

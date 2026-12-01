@@ -19,17 +19,6 @@ type Project = {
   state:string;
 };
 
-type Schedule = {
-  project:string;
-  installation_manager:string;
-  status:string;
-};
-
-type Page<T> = {
-  results:T[];
-  next:string|null;
-};
-
 type RetainedEquipment = {
   quantity:number;
   model_number:string;
@@ -126,31 +115,6 @@ type Props = {
   fixedProject?:boolean;
 };
 
-async function readPages<T>(
-  api:Api,
-  path:string
-):Promise<T[]> {
-  const rows:T[]=[];
-
-  for(let page=1;page<=100;page++){
-    const response=await api<Page<T>|T[]>(
-      `${path}?page=${page}`
-    );
-
-    if(Array.isArray(response)){
-      return response;
-    }
-
-    rows.push(...response.results);
-
-    if(!response.next)return rows;
-  }
-
-  throw new Error(
-    'Too many records to display. Contact your manager.'
-  );
-}
-
 function money(value:string){
   const number=Number(value);
 
@@ -174,7 +138,7 @@ function statusLabel(status:string){
   return labels[status]||'Review required';
 }
 
-function InvoiceReview({
+export function InvoiceReview({
   invoice,
   workspace,
   api,
@@ -182,8 +146,8 @@ function InvoiceReview({
   onChanged,
   onBusy,
 }:{
-  invoice:Invoice;
-  workspace:Workspace;
+  invoice:Pick<Invoice,'allocation_id'>;
+  workspace:Pick<Workspace,'project_id'|'msr_id'>;
   api:Api;
   disabled:boolean;
   onChanged:(value:Workspace)=>void;
@@ -340,37 +304,41 @@ export function DistributorInvoiceWorkspace6007({
 
     void (async()=>{
       try{
-        const rows=await readPages<Project>(
-          api,'operational-projects/'
+        const rows=await api<Project[]>(
+          'distributor-invoice-projects/'
         );
 
-        let allowed=rows.filter(
-          project=>project.state!=='CANCELLED'
-        );
-
-        if(actorRole==='INSTALLATION_MANAGER'){
-          const schedules=await readPages<Schedule>(
-            api,'installation-schedules/'
+        if(!Array.isArray(rows)){
+          throw new Error(
+            'Authorized purchasing projects are unavailable.'
           );
+        }
 
-          const assigned=new Set(
-            schedules.filter(
-              schedule=>
-                schedule.installation_manager===actorId&&
-                ['SCHEDULED','COMPLETED'].includes(
-                  schedule.status
-                )
-            ).map(schedule=>schedule.project)
-          );
+        const ids=new Set<string>();
 
-          allowed=allowed.filter(
-            project=>assigned.has(project.id)
-          );
+        for(const project of rows){
+          if(
+            !project.id ||
+            !project.code ||
+            project.state==='CANCELLED' ||
+            ids.has(project.id)
+          ){
+            throw new Error(
+              'Purchasing project identification requires review.'
+            );
+          }
+
+          ids.add(project.id);
         }
 
         if(cancelled)return;
 
-        setProjects(allowed);
+        setProjects(rows);
+
+        setProjectId(previous=>
+          rows.some(project=>project.id===previous)
+            ?previous:''
+        );
       }catch(e){
         if(!cancelled)setError((e as Error).message);
       }finally{

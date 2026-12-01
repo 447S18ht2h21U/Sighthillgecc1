@@ -26,6 +26,10 @@ from .models import (
 )
 
 from .vendor_obligations_6220 import require_actor
+
+from .project_compensation_source_6670 import (
+    ACCEPTANCE_PROJECTS,
+)
 from .vendor_obligation_api_6221 import protected_response
 
 from .payroll_obligation_sources_6254 import (
@@ -95,7 +99,20 @@ def require_role(actor,role):
     return current
 
 
-def designated_project(*,lock=False):
+def designated_project(*,lock=False,project_id=None):
+
+    selected_id = (
+        PROJECT_ID
+        if project_id is None else str(project_id)
+    )
+
+    registered = ACCEPTANCE_PROJECTS.get(selected_id)
+
+    if registered is None:
+
+        reject(
+            "Project payroll obligation source requires review."
+        )
 
     query=Project.objects
 
@@ -104,11 +121,15 @@ def designated_project(*,lock=False):
         query=query.select_for_update()
 
     project=query.filter(
-        pk=PROJECT_ID,
-        code=PROJECT_CODE,
+        pk=selected_id,
+        code=registered[0],
     ).first()
 
-    if project is None or project.current_approved_id is None:
+    if (
+        project is None
+        or project.current_approved_id is None
+        or project.state == "CANCELLED"
+    ):
 
         reject(
             "Designated approved project requires review."
@@ -119,7 +140,10 @@ def designated_project(*,lock=False):
 
 def current_source(actor,project):
 
-    report=payroll_obligation_review(actor)
+    report=payroll_obligation_review(
+        actor,
+        project_id=project.pk,
+    )
 
     if (
         report["development_only"] is not True
@@ -129,7 +153,8 @@ def current_source(actor,project):
         or report["actual_contractor_liability_created"] is not False
         or report["actual_payment_authorized"] is not False
         or report["approved_project_count"]!=1
-        or report["source_count"]!=3
+        or report["source_count"]<=0
+        or report["source_count"]!=len(report["source_rows"])
         or report["review_required"]
     ):
 
@@ -304,13 +329,13 @@ def current_source(actor,project):
 
 def retained_record(project,kind):
 
-    # The designated fictional workflow permits exactly
-    # one preparation batch and one independent approval.
-    # Do not silently ignore records attached to an older MSR.
+    # Preserve one preparation and independent approval
+    # per project, including protection against older MSRs.
 
     records=list(
         ProjectEvidence.objects.filter(
-            kind=kind
+            kind=kind,
+            msr__project_id=project.pk,
         ).select_related("created_by")
     )
 
@@ -441,11 +466,11 @@ def validate_approval(record,preparation,prepared_record):
 
 
 @transaction.atomic
-def obligation_review(actor):
+def obligation_review(actor, *, project_id=None):
 
     current=require_actor(actor)
 
-    project=designated_project()
+    project=designated_project(project_id=project_id)
 
     binding=current_source(current,project)
 
@@ -527,6 +552,7 @@ def prepare_obligations(
     expected_source_digest,
     reviewed,
     fictional_confirmed,
+    project_id=None,
 ):
 
     current=require_role(
@@ -537,9 +563,15 @@ def prepare_obligations(
         reviewed,fictional_confirmed
     )
 
-    project=designated_project(lock=True)
+    project=designated_project(
+        lock=True,
+        project_id=project_id,
+    )
 
-    review=obligation_review(current)
+    review=obligation_review(
+        current,
+        project_id=project.pk,
+    )
 
     if not review["gross_preparation_available"]:
 
@@ -583,7 +615,10 @@ def prepare_obligations(
         },
     )
 
-    return obligation_review(current)
+    return obligation_review(
+        current,
+        project_id=project.pk,
+    )
 
 
 @transaction.atomic
@@ -593,6 +628,7 @@ def approve_obligations(
     expected_preparation_digest,
     reviewed,
     fictional_confirmed,
+    project_id=None,
 ):
 
     current=require_role(actor,"CEO")
@@ -601,9 +637,15 @@ def approve_obligations(
         reviewed,fictional_confirmed
     )
 
-    project=designated_project(lock=True)
+    project=designated_project(
+        lock=True,
+        project_id=project_id,
+    )
 
-    review=obligation_review(current)
+    review=obligation_review(
+        current,
+        project_id=project.pk,
+    )
 
     if not review["independent_approval_available"]:
 
@@ -660,7 +702,10 @@ def approve_obligations(
         },
     )
 
-    return obligation_review(current)
+    return obligation_review(
+        current,
+        project_id=project.pk,
+    )
 
 
 @never_cache
@@ -673,7 +718,12 @@ def payroll_obligations(request):
     if request.method=="GET":
 
         return protected_response(
-            obligation_review(current)
+            obligation_review(
+                current,
+                project_id=request.query_params.get(
+                    "project_id"
+                ),
+            )
         )
 
     data=request.data
@@ -686,11 +736,17 @@ def payroll_obligations(request):
 
     operation=data.get("operation")
 
+    selected_id=data.get("project_id")
+
     common={
         "operation",
         "reviewed",
         "fictional_confirmed",
     }
+
+    if "project_id" in data:
+
+        common.add("project_id")
 
     if operation=="prepare":
 
@@ -709,6 +765,7 @@ def payroll_obligations(request):
             expected_source_digest=data["expected_source_digest"],
             reviewed=data["reviewed"],
             fictional_confirmed=data["fictional_confirmed"],
+            project_id=selected_id,
         )
 
     elif operation=="approve":
@@ -728,6 +785,7 @@ def payroll_obligations(request):
             expected_preparation_digest=data["expected_preparation_digest"],
             reviewed=data["reviewed"],
             fictional_confirmed=data["fictional_confirmed"],
+            project_id=selected_id,
         )
 
     else:

@@ -63,6 +63,94 @@ def text_value(value,label,limit):
     return value
 
 
+# STEP 1907P-6633: Separate employee-interface metadata
+# from immutable financial source evidence.
+
+ALLOCATION_PRESENTATION_FIELDS_6633 = frozenset({
+    "verification_available",
+    "verification_message",
+    "verification_status",
+})
+
+
+def financial_allocation_projection_6633(rows):
+    return [
+        {
+            key: value
+            for key, value in row.items()
+            if key not in ALLOCATION_PRESENTATION_FIELDS_6633
+        }
+        for row in rows
+    ]
+
+
+def retained_financial_source_matches_6633(retained, current):
+    if type(retained) is not dict or type(current) is not dict:
+        return False
+
+    if retained == current:
+        return True
+
+    if set(retained) != set(current):
+        return False
+
+    retained_rows = retained.get("allocations")
+    current_rows = current.get("allocations")
+
+    if (
+        type(retained_rows) is not list
+        or type(current_rows) is not list
+        or len(retained_rows) != len(current_rows)
+    ):
+        return False
+
+    # Recognize only the exact presentation metadata introduced
+    # in Step 6609 for independently verified allocations.
+    expected_presentation = {
+        "verification_available": False,
+        "verification_message": "Independent verification completed.",
+        "verification_status": "VERIFIED",
+    }
+
+    for row in retained_rows:
+        if type(row) is not dict:
+            return False
+
+        present = (
+            set(row) & ALLOCATION_PRESENTATION_FIELDS_6633
+        )
+
+        if present:
+            if present != ALLOCATION_PRESENTATION_FIELDS_6633:
+                return False
+
+            if row.get("original_verification_independent") is not True:
+                return False
+
+            if row.get("allocation_verified") is not True:
+                return False
+
+            if row.get("verification_available") is not False:
+                return False
+
+            if any(
+                row.get(key) != value
+                for key, value in expected_presentation.items()
+            ):
+                return False
+
+    normalized = dict(retained)
+
+    normalized["allocations"] = (
+        financial_allocation_projection_6633(retained_rows)
+    )
+
+    # Every financial amount, source identity, document hash,
+    # project version and historical verification field must
+    # still match exactly.
+    return normalized == current
+
+
 def financial_source(invoice):
 
     row = invoice_row(invoice)
@@ -93,7 +181,9 @@ def financial_source(invoice):
         "currency":row["currency"],
         "invoice_sha256":row["invoice_sha256"],
         "allocated_total":row["allocated_total"],
-        "allocations":row["allocations"],
+        "allocations":financial_allocation_projection_6633(
+            row["allocations"]
+        ),
     }
 
 
@@ -144,8 +234,10 @@ def validate_retained(obligation):
             != obligation.source_digest
         or obligation.amount
             != obligation.invoice.invoice_total
-        or obligation.source_snapshot
-            != financial_source(obligation.invoice)
+        or not retained_financial_source_matches_6633(
+            obligation.source_snapshot,
+            financial_source(obligation.invoice),
+        )
     ):
         raise ValidationError(
             "Retained vendor obligation evidence requires review."
