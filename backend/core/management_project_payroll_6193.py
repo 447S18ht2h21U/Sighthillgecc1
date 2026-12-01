@@ -97,19 +97,7 @@ def management_project_payroll(actor, *, project_id=None):
             })
             continue
 
-        # Discovery is not compensation or payroll authorization.
-        # Until the shared evidence sources are generalized,
-        # additional projects remain explicitly awaiting review.
-        if registered is None:
-            review_required.append({
-                "project_id": str(project.pk),
-                "project_code": project.code,
-                "reason": (
-                    "Project compensation and payroll "
-                    "evidence requires review."
-                ),
-            })
-            continue
+        # Evaluate actual retained payroll evidence for every eligible project.
 
         preparation_exists = ProjectEvidence.objects.filter(
             msr=project.current_approved,

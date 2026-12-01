@@ -828,3 +828,35 @@ urlpatterns += [
         fictional_expense_workspace_6662.workspace,
     ),
 ]
+
+
+# STEP 1907P-6745B: Shared fictional certificate browser API.
+from core import shared_certificate_api_6745
+
+urlpatterns += [
+    path(
+        "api/shared-certificate/<uuid:project_id>/signing/",
+        shared_certificate_api_6745.signing,
+        name="shared-certificate-signing-6745",
+    ),
+    path(
+        "api/shared-certificate/<uuid:project_id>/transaction/",
+        shared_certificate_api_6745.transaction_status,
+        name="shared-certificate-transaction-6745",
+    ),
+    path(
+        "api/shared-certificate/<uuid:project_id>/reservation/",
+        shared_certificate_api_6745.reservation,
+        name="shared-certificate-reservation-6745",
+    ),
+    path(
+        "api/shared-certificate/<uuid:project_id>/send/",
+        shared_certificate_api_6745.send,
+        name="shared-certificate-send-6745",
+    ),
+    path(
+        "api/shared-certificate/<uuid:project_id>/read/",
+        shared_certificate_api_6745.read,
+        name="shared-certificate-read-6745",
+    ),
+]

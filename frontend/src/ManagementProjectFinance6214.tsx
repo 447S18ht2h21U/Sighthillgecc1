@@ -105,12 +105,17 @@ export function ManagementProjectFinance6214({
 
   const completion=workspace==='projectCompletionReview';
 
-  const completion106=Boolean(
-    completion &&
+  // Preserve the original Project 101 evidence pathway.
+  // All other valid selections use the shared services.
+  // The backend determines actual workflow eligibility.
+  const sharedProject=Boolean(
     project &&
-    project.id==='1a7a89c6-213d-459c-b45a-7d1bc5a34586' &&
-    project.code==='106-SA-2026-11-29'
+    project.id!==acceptanceProjectId &&
+    project.code!==acceptanceProjectCode &&
+    project.msr_id
   );
+
+  const sharedCompletion=completion && sharedProject;
 
   return <section className="management-section-6113">
     <p>
@@ -194,16 +199,14 @@ export function ManagementProjectFinance6214({
         </p>
       </div>
 
-      {completion106
+      {sharedCompletion
         ?<FictionalCompletionReview6594
           key={project.id+':'+project.msr_id+':'+revision}
           api={api}
           projectId={project.id}
           msrId={project.msr_id}
         />
-        :!completion &&
-          project.id==='1a7a89c6-213d-459c-b45a-7d1bc5a34586' &&
-          project.code==='106-SA-2026-11-29'
+        :!completion && sharedProject
         ?<FictionalExpenseWorkspace6662
           key={project.id+':'+project.msr_id+':'+revision}
           api={api}

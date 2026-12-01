@@ -99,40 +99,82 @@ def require_role(actor,role):
     return current
 
 
+
 def designated_project(*,lock=False,project_id=None):
 
-    selected_id = (
-        PROJECT_ID
-        if project_id is None else str(project_id)
+    from uuid import UUID
+
+    from django.core.exceptions import (
+        ValidationError as DjangoValidationError,
     )
+
+    from .shared_project_eligibility_6703 import (
+        resolve_approved_project,
+    )
+
+    supplied = PROJECT_ID if project_id is None else project_id
+
+    try:
+
+        selected_id = str(UUID(str(supplied)))
+
+    except (ValueError, TypeError, AttributeError):
+
+        reject("Select a valid payroll project.")
+
+    if selected_id != str(supplied):
+
+        reject("Select a canonical payroll project identity.")
 
     registered = ACCEPTANCE_PROJECTS.get(selected_id)
 
-    if registered is None:
+    if registered is not None:
 
-        reject(
-            "Project payroll obligation source requires review."
+        # Preserve historical identity and original
+        # eligibility behavior for retained evidence.
+
+        query = Project.objects
+
+        if lock:
+
+            query = query.select_for_update()
+
+        project = query.filter(
+            pk=selected_id,
+            code=registered[0],
+        ).first()
+
+        if (
+            project is None
+            or project.current_approved_id is None
+            or project.state == "CANCELLED"
+        ):
+
+            reject(
+                "Designated approved project requires review."
+            )
+
+        return project
+
+    try:
+
+        project = resolve_approved_project(
+            selected_id,
+            lock=lock,
         )
 
-    query=Project.objects
+    except DjangoValidationError:
 
-    if lock:
-
-        query=query.select_for_update()
-
-    project=query.filter(
-        pk=selected_id,
-        code=registered[0],
-    ).first()
+        reject("Select a valid payroll project.")
 
     if (
-        project is None
+        str(project.pk) != selected_id
         or project.current_approved_id is None
-        or project.state == "CANCELLED"
+        or project.pending_id is not None
     ):
 
         reject(
-            "Designated approved project requires review."
+            "Current approved payroll project requires review."
         )
 
     return project

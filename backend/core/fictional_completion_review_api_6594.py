@@ -251,25 +251,9 @@ def signed_document(request, project_id, document_id):
         )
     )
 
-    source_actor, source_project, source_msr, context, expected = (
-        evidence.certificate_source(manager, project.pk)
+    record = evidence.signed_record(
+        project, msr, manager
     )
-
-    if (
-        source_project.pk != project.pk
-        or source_msr.pk != msr.pk
-        or source_actor.pk != manager.pk
-    ):
-        raise ValidationError(
-            "Signed document binding requires review."
-        )
-
-    record = evidence.retained_certificate(msr, context)
-
-    if record is None:
-        raise ValidationError(
-            "Retained signed documents unavailable."
-        )
 
     matches = [
         entry

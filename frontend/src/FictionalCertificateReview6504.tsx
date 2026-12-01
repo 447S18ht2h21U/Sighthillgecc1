@@ -1,3 +1,4 @@
+import { SharedCertificateSigning6745 } from './SharedCertificateSigning6745';
 import { FictionalCertificateSigning6516 } from './FictionalCertificateSigning6516';
 import { useEffect, useRef, useState } from 'react';
 import type { TechnicianApi6475 } from './TechnicianJobs6475';
@@ -148,6 +149,14 @@ export function FictionalCertificateReview6504({
 
   const locked = useRef(false);
   const formRef = useRef<HTMLDivElement>(null);
+
+  const historical =
+    projectId === 'be368760-9d10-4157-8e8c-2eb3a6ade90e' ||
+    projectId === '1a7a89c6-213d-459c-b45a-7d1bc5a34586';
+
+  const SigningComponent = historical
+    ? FictionalCertificateSigning6516
+    : SharedCertificateSigning6745;
 
   const endpoint = 'fictional-certificate-review/' +
     encodeURIComponent(projectId) + '/';
@@ -377,7 +386,8 @@ export function FictionalCertificateReview6504({
 
         {state.retained_certificate_id &&
           state.retained_certificate_digest &&
-          <FictionalCertificateSigning6516
+          <SigningComponent
+            key={projectId + ':' + state.retained_certificate_id}
             api={api}
             projectId={projectId}
             certificateId={state.retained_certificate_id}

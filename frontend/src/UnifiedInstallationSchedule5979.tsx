@@ -123,6 +123,11 @@ export function UnifiedInstallationSchedule5979({
     Record<string, string>
   >({});
   const [projectId, setProjectId] = useState(initialProjectId);
+  const [fictionalSelection, setFictionalSelection] = useState('');
+  const fictionalMode = Boolean(projectId) && (
+    projectId === FICTIONAL_PROJECT_6467 ||
+    fictionalSelection === projectId
+  );
   const [date, setDate] = useState('');
   const [technicianIds, setTechnicianIds] = useState<string[]>([]);
   const [managerEligible, setManagerEligible] = useState(false);
@@ -273,7 +278,7 @@ export function UnifiedInstallationSchedule5979({
 
   async function save() {
 
-    if (projectId === FICTIONAL_PROJECT_6467) {
+    if (fictionalMode) {
       setError(
         'Use the fictional installation appointment controls above. ' +
         'Actual installation scheduling remains unavailable.'
@@ -500,7 +505,26 @@ export function UnifiedInstallationSchedule5979({
         Your installation scheduling authority could not be established.
       </p>}
 
-    {projectId === FICTIONAL_PROJECT_6467 &&
+    {selectedProject && managerEligible &&
+      !loading && !loadError &&
+      projectId !== FICTIONAL_PROJECT_6467 &&
+      <label style={{ display: 'block', margin: '12px 0' }}>
+        <input type="checkbox"
+          checked={fictionalMode}
+          disabled={busy || uncertain}
+          onChange={event => {
+            setFictionalSelection(
+              event.target.checked ? projectId : ''
+            );
+            setDate('');
+            setTechnicianIds([]);
+            clearAssessment();
+          }}
+        />
+        {' '}Use fictional development acceptance appointment
+      </label>}
+
+    {fictionalMode &&
       selectedProject && managerEligible &&
       !loading && !loadError &&
       <FictionalInstallationAppointment6467
@@ -527,6 +551,9 @@ export function UnifiedInstallationSchedule5979({
           <select required value={projectId}
             onChange={event => {
               setProjectId(event.target.value);
+              setFictionalSelection('');
+              setDate('');
+              setTechnicianIds([]);
               clearAssessment();
             }}>
             <option value="">Choose project</option>
@@ -553,6 +580,7 @@ export function UnifiedInstallationSchedule5979({
         {!loading && selectableProjects.length === 0 &&
           <p>No unscheduled projects are currently available.</p>}
 
+        {!fictionalMode && <>
         <label>2. Installation date
           <input type="date" required value={date}
             onChange={event => {
@@ -606,6 +634,7 @@ export function UnifiedInstallationSchedule5979({
             ? 'Checking requirements and saving...'
             : 'Save schedule and assignments'}
         </button>
+        </>}
 
       </fieldset>
     </form>

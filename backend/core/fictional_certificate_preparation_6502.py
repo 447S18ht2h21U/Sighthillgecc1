@@ -66,8 +66,12 @@ def certificate_context(*, actor, project_id):
     msr = project.current_approved
 
     if (
-        str(msr.pk) != str(MSR_ID)
+        msr is None
+        or msr.project_id != project.pk
+        or msr.pk != project.current_approved_id
+        or msr.pk != assignment.msr_id
         or msr.status != "APPROVED"
+        or project.pending_id is not None
     ):
         raise ValidationError(
             "Current approved MSR required."
@@ -376,13 +380,13 @@ def prepare_certificate(*, actor, project_id, payload):
 
     actor = require_manager(actor)
 
-    if str(project_id) != str(PROJECT_ID):
-        raise PermissionDenied(
-            "Protected fictional project required."
-        )
+    actor, project, msr, binding = certificate_context(
+        actor=actor,
+        project_id=project_id,
+    )
 
     Project.objects.select_for_update().get(
-        pk=PROJECT_ID
+        pk=project.pk,
     )
 
     actor, project, msr, binding = certificate_context(

@@ -834,6 +834,29 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
     @action(
         detail=False,
         methods=["get"],
+        url_path="shared-project-approvals",
+    )
+    def shared_project_approvals_6746(self, request):
+
+        from .shared_project_approvals_6746 import (
+            approval_inventory,
+        )
+
+        result = approval_inventory(
+            request.user,
+            request.query_params.get("kind", ""),
+        )
+
+        response = Response(result)
+
+        response["Cache-Control"] = "private, no-store"
+
+        return response
+
+
+    @action(
+        detail=False,
+        methods=["get"],
         url_path="approved-project-compensation",
     )
     def approved_project_compensation_6182(self, request):
@@ -845,7 +868,7 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
             require_management,
         )
 
-        from .approved_project_compensation_6182 import (
+        from .project_compensation_source_6670 import (
             approved_project_calculation,
         )
 

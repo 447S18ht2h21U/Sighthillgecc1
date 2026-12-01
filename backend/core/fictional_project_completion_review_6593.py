@@ -77,25 +77,40 @@ def management_context(actor, project_id):
         (Role.COMPTROLLER, Role.CEO),
     )
 
-    if str(project_id) != str(PROJECT_ID):
-        raise PermissionDenied(
-            "This fictional completion review is unavailable."
-        )
+    from .shared_certificate_transaction_6732 import (
+        canonical_project_id,
+    )
+
+    requested = canonical_project_id(project_id)
 
     project = Project.objects.select_related(
         "current_approved",
         "customer",
-    ).get(pk=PROJECT_ID)
+    ).filter(pk=requested).first()
+
+    require(
+        project is not None,
+        "Select an existing approved project.",
+    )
 
     msr = project.current_approved
 
     require(
-        project.code == PROJECT_CODE
-        and project.state != "CANCELLED"
+        project.state != "CANCELLED"
         and msr is not None
-        and str(msr.pk) == MSR_ID
         and msr.status == "APPROVED"
-        and msr.project_id == project.pk,
+        and msr.project_id == project.pk
+        and (
+            (
+                str(project.pk) == str(PROJECT_ID)
+                and project.code == PROJECT_CODE
+                and str(msr.pk) == MSR_ID
+            )
+            or (
+                str(project.pk) != str(PROJECT_ID)
+                and project.pending_id is None
+            )
+        ),
         "Current approved fictional project required.",
     )
 
@@ -378,7 +393,7 @@ def verified_inspection(project, msr, manager):
     }
 
 
-def verified_signature(project, msr, manager):
+def historical_verified_signature(project, msr, manager):
 
     source_actor, source_project, source_msr, context, expected = (
         certificate_source(manager, project.pk)
@@ -422,6 +437,108 @@ def verified_signature(project, msr, manager):
         "completed_at": (
             record.data["provider_metadata"]["completed_at"]
         ),
+        "management_document_review_required": True,
+        "operational_signature_verified": False,
+    }
+
+
+def shared_signed_record(project, msr, manager):
+
+    from .shared_certificate_completed_read_6738 import (
+        source as shared_source,
+        retained as shared_retained,
+    )
+
+    actor, selected, approved, context, expected = (
+        shared_source(manager, project.pk)
+    )
+
+    require(
+        actor.pk == manager.pk
+        and selected.pk == project.pk
+        and approved.pk == msr.pk,
+        "Signed certificate project binding differs.",
+    )
+
+    record = shared_retained(msr, context)
+
+    require(
+        record is not None
+        and record.msr_id == msr.pk
+        and record.created_by_id == manager.pk,
+        "Retained completed certificate required.",
+    )
+
+    return record
+
+
+def signed_record(project, msr, manager):
+
+    if str(project.pk) == str(PROJECT_ID):
+
+        # Keep the original historical identity restrictions.
+        signature = historical_verified_signature(
+            project, msr, manager
+        )
+
+        source_actor, selected, approved, context, expected = (
+            certificate_source(manager, project.pk)
+        )
+
+        require(
+            source_actor.pk == manager.pk
+            and selected.pk == project.pk
+            and approved.pk == msr.pk,
+            "Historical signed certificate binding differs.",
+        )
+
+        record = retained_certificate(msr, context)
+
+        require(
+            record is not None
+            and str(record.pk) == signature["record_id"]
+            and record.digest == signature["record_digest"],
+            "Historical signed certificate identity differs.",
+        )
+
+        return record
+
+    return shared_signed_record(project, msr, manager)
+
+
+def verified_signature(project, msr, manager):
+
+    if str(project.pk) == str(PROJECT_ID):
+
+        return historical_verified_signature(
+            project, msr, manager
+        )
+
+    record = shared_signed_record(
+        project, msr, manager
+    )
+
+    data = record.data
+
+    metadata = data["provider_metadata"]
+
+    return {
+        "record_id": str(record.pk),
+        "record_digest": record.digest,
+        "envelope_id": data["binding"]["envelope_id"],
+        "provider_status": data["provider_status"],
+        "provider_authenticated": data["provider_authenticated"],
+        "signed_documents_retained": True,
+        "documents": [
+            {
+                key: value
+                for key, value in item.items()
+                if key != "pdf_base64"
+            }
+            for item in data["documents"]
+        ],
+        "signed_at": metadata["signed_at"],
+        "completed_at": metadata["completed_at"],
         "management_document_review_required": True,
         "operational_signature_verified": False,
     }

@@ -127,9 +127,48 @@ def payroll_obligation_review(actor, *, project_id=None):
         project_id=project_id,
     )
 
+    from .project_compensation_source_6670 import (
+        ACCEPTANCE_PROJECTS,
+    )
+
+    if project_id is None:
+
+        reject(
+            "Select one project for payroll obligation review."
+        )
+
+    selected_id = str(project_id)
+
+    expected_scope = (
+        "DESIGNATED_FICTIONAL_PROJECT_ONLY"
+        if selected_id in ACCEPTANCE_PROJECTS
+        else "DISCOVERED_PROJECT_PAYROLL_REVIEW"
+    )
+
+    project_rows = report["projects"]
+    review_rows = report["review_required"]
+
     if (
-        report["report_scope"]
-            !="DESIGNATED_FICTIONAL_PROJECT_ONLY"
+        report["selected_project_count"] != 1
+        or report["multi_project_scope"] is not False
+        or not isinstance(project_rows, list)
+        or not isinstance(review_rows, list)
+        or len(project_rows) > 1
+        or not project_rows and not review_rows
+        or any(
+            not isinstance(item, dict)
+            or item.get("project_id") != selected_id
+            for item in project_rows + review_rows
+        )
+    ):
+
+        reject(
+            "Selected payroll obligation project differs."
+        )
+
+    if (
+
+        report["report_scope"] != expected_scope
         or report["development_only"] is not True
         or report["payroll_authorized"] is not False
         or report["employee_liability_created"] is not False

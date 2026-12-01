@@ -101,17 +101,27 @@ def require_context(actor, project_id):
 
     actor = require_manager(actor)
 
-    if str(project_id) != str(PROJECT_ID):
-        raise PermissionDenied(
-            "This fictional inspection pathway is unavailable."
-        )
+    state = appointment_state(
+        actor=actor,
+        project_id=project_id,
+    )
+
+    readiness = state["readiness"]
+
+    project = Project.objects.select_related(
+        "customer",
+        "current_approved",
+    ).get(pk=readiness["project_id"])
 
     assignment = InstallationManagerAssignment.objects.filter(
-        project_id=PROJECT_ID,
-        msr_id=MSR_ID,
+        pk=readiness["installation_manager_assignment_id"],
+        project=project,
+        msr_id=project.current_approved_id,
         sandbox_only=True,
         installation_manager=actor,
         ended_at__isnull=True,
+        ended_by__isnull=True,
+        end_reason="",
     ).first()
 
     if assignment is None:
@@ -119,11 +129,6 @@ def require_context(actor, project_id):
             "Only the assigned Installation Manager "
             "may inspect this fictional project."
         )
-
-    state = appointment_state(
-        actor=actor,
-        project_id=PROJECT_ID,
-    )
 
     if (
         state["appointment"] is None
@@ -134,14 +139,6 @@ def require_context(actor, project_id):
         raise ValidationError(
             "Current fictional appointment requirements are incomplete."
         )
-
-    project = Project.objects.select_related(
-        "customer",
-        "current_approved",
-    ).get(
-        pk=PROJECT_ID,
-        current_approved_id=MSR_ID,
-    )
 
     appointment = existing_appointment(project)
 
@@ -189,7 +186,7 @@ def inspection_decisions(project, assignment, appointment):
     decisions = {}
 
     rows = ProjectEvidence.objects.filter(
-        msr_id=MSR_ID,
+        msr_id=project.current_approved_id,
         kind=KIND,
     ).order_by("created_at", "pk")
 
@@ -211,7 +208,7 @@ def inspection_decisions(project, assignment, appointment):
             and canonical_hash(data) == record.digest
             and data.get("classification") == CLASSIFICATION
             and data.get("project_id") == str(project.pk)
-            and data.get("msr_id") == str(MSR_ID)
+            and data.get("msr_id") == str(project.current_approved_id)
             and data.get("msr_digest")
                 == canonical_hash(project.current_approved.snapshot)
             and data.get("appointment_id") == str(appointment.pk)
@@ -420,14 +417,11 @@ def inspection_state(*, actor, project_id):
 @transaction.atomic
 def record_inspection(*, actor, project_id, payload):
 
-    actor = require_manager(actor)
+    actor, project, assignment, appointment = require_context(
+        actor, project_id
+    )
 
-    if str(project_id) != str(PROJECT_ID):
-        raise PermissionDenied(
-            "This fictional inspection pathway is unavailable."
-        )
-
-    Project.objects.select_for_update().get(pk=PROJECT_ID)
+    Project.objects.select_for_update().get(pk=project.pk)
 
     actor, project, assignment, appointment = require_context(
         actor, project_id
@@ -554,7 +548,7 @@ def record_inspection(*, actor, project_id, payload):
     data = {
         "classification": CLASSIFICATION,
         "project_id": str(project.pk),
-        "msr_id": str(MSR_ID),
+        "msr_id": str(project.current_approved_id),
         "msr_digest": canonical_hash(
             project.current_approved.snapshot
         ),

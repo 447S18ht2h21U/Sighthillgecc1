@@ -1,4 +1,4 @@
-"""Protected William Smith fictional installation acceptance.
+"""Protected shared fictional installation acceptance.
 
 Never creates operational signature or cancellation evidence.
 Never authorizes installation, provider sending or financial release.
@@ -56,6 +56,8 @@ from core.maryland_cancellation_calendar_5983 import (
     calculate_cancellation_calendar,
 )
 
+# Historical compatibility identifiers only.
+# Shared readiness uses persisted project relationships.
 PROJECT_ID = UUID(
     "1a7a89c6-213d-459c-b45a-7d1bc5a34586"
 )
@@ -171,69 +173,95 @@ def assess(*, actor, project_id):
 
     actor = current_actor(actor)
 
-    if str(project_id) != str(PROJECT_ID):
-        raise PermissionDenied(
-            "This acceptance pathway is restricted "
-            "to the designated fictional project."
-        )
+    try:
+        requested_id = UUID(str(project_id))
+    except (ValueError, TypeError, AttributeError):
+        raise ValidationError(
+            "Select a valid project."
+        ) from None
+
+    if not requested_id.int:
+        raise ValidationError("Select a valid project.")
 
     project = Project.objects.select_related(
         "current_approved",
         "customer",
-    ).get(pk=PROJECT_ID)
+    ).filter(pk=requested_id).first()
+
+    if project is None:
+        raise PermissionDenied(
+            "This fictional project is unavailable."
+        )
+
+    if actor.role == Role.INSTALLATION_MANAGER:
+        if not permanent_installation_manager_scope(
+            actor
+        ).filter(pk=project.pk).exists():
+            raise PermissionDenied(
+                "Only the assigned Installation Manager "
+                "may access this fictional project."
+            )
+
+    msr = project.current_approved
 
     require_fact(
-        project.code == "106-SA-2026-11-29"
-        and project.customer.legal_name == "William Smith"
-        and project.current_approved_id == MSR_ID
+        msr is not None
         and project.pending_id is None
-        and project.current_approved.status == "APPROVED"
-        and project.current_approved.project_id == project.pk
+        and msr.status == "APPROVED"
+        and msr.project_id == project.pk
         and project.state not in {
             "CANCELLED", "COMPLETED", "LOST", "INACTIVE",
         }
         and project.sales_status not in {
             "CANCELLED", "LOST", "INACTIVE",
         },
-        "Current designated fictional agreement is required.",
+        "Current approved fictional agreement is required.",
     )
 
-    assignment = InstallationManagerAssignment.objects.filter(
-        project=project,
-        msr_id=MSR_ID,
-        release_package_id=PACKAGE_ID,
-        sandbox_only=True,
-        ended_at__isnull=True,
-        ended_by__isnull=True,
-        end_reason="",
-        installation_manager__is_active=True,
-        installation_manager__role=Role.INSTALLATION_MANAGER,
-    ).select_related(
-        "installation_manager",
-        "review_event",
-    ).first()
+    assignments = list(
+        InstallationManagerAssignment.objects.filter(
+            project=project,
+            ended_at__isnull=True,
+        ).select_related(
+            "installation_manager",
+            "review_event",
+        )[:2]
+    )
 
     require_fact(
-        assignment is not None,
+        len(assignments) == 1,
+        "Exactly one current Installation Manager assignment is required.",
+    )
+
+    assignment = assignments[0]
+
+    require_fact(
+        assignment.msr_id == msr.pk
+        and assignment.sandbox_only is True
+        and assignment.ended_by_id is None
+        and assignment.end_reason == ""
+        and assignment.installation_manager.is_active
+        and assignment.installation_manager.role
+            == Role.INSTALLATION_MANAGER,
         "Current permanent Installation Manager assignment is required.",
     )
 
     if actor.role == Role.INSTALLATION_MANAGER:
-
-        if (
-            assignment.installation_manager_id != actor.pk
-            or not permanent_installation_manager_scope(
-                actor
-            ).filter(pk=project.pk).exists()
-        ):
+        if assignment.installation_manager_id != actor.pk:
             raise PermissionDenied(
                 "Only the assigned Installation Manager "
                 "may access this fictional project."
             )
 
-    package = ReleasePackage.objects.get(
-        pk=PACKAGE_ID,
-        plan__msr_id=MSR_ID,
+    package = ReleasePackage.objects.filter(
+        pk=assignment.release_package_id,
+        plan__msr_id=msr.pk,
+        plan__msr__project_id=project.pk,
+    ).first()
+
+    require_fact(
+        package is not None,
+        "Current approved commercial release package is required.",
     )
 
     attempt, observation, documents, binding = checked_bundle(
@@ -241,10 +269,18 @@ def assess(*, actor, project_id):
     )
 
     require_fact(
-        attempt.pk == ATTEMPT_ID
-        and observation.pk == OBSERVATION_ID
-        and len(documents) == 3,
-        "Exact retained William Smith commercial evidence is required.",
+        len(documents) == 3
+        and attempt.package_id == package.pk
+        and observation.attempt_id == attempt.pk
+        and binding.get("project_id") == str(project.pk)
+        and binding.get("msr_id") == str(msr.pk)
+        and binding.get("package_id") == str(package.pk)
+        and binding.get("attempt_id") == str(attempt.pk)
+        and binding.get("observation_id") == str(observation.pk)
+        and binding.get("sandbox_only") is True
+        and binding.get("operational_signature_verified") is False
+        and binding.get("installation_authorized") is False,
+        "Exact retained fictional commercial evidence is required.",
     )
 
     review = matching_review(package, binding)

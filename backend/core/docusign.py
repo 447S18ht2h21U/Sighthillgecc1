@@ -71,6 +71,19 @@ def digest(value):
 def begin(actor, session_key, context=None):
     if (
         isinstance(context, dict)
+        and context.get('operation') == 'SANDBOX_SHARED_CERTIFICATE_READ_6738'
+    ):
+        from .shared_certificate_completed_read_6738 import authorize_context
+        authorize_context(actor, context)
+    elif (
+        isinstance(context, dict)
+        and context.get('operation')
+            == 'SANDBOX_SHARED_CERTIFICATE_SEND_6734'
+    ):
+        from .shared_certificate_send_6736 import authorize_context
+        authorize_context(actor, context)
+    elif (
+        isinstance(context, dict)
         and context.get('operation')
             == 'SANDBOX_CERTIFICATE_106_SEND_6534'
     ):
@@ -139,6 +152,19 @@ def consume(actor, session_key, state):
             or challenge.configuration_digest != configuration_digest(config) or config['blockers']):
         raise ValidationError('Invalid or expired authorization state. Start verification again.')
     if (
+        isinstance(challenge.context, dict)
+        and challenge.context.get('operation') == 'SANDBOX_SHARED_CERTIFICATE_READ_6738'
+    ):
+        from .shared_certificate_completed_read_6738 import authorize_context
+        authorize_context(actor, challenge.context)
+    elif (
+        isinstance(challenge.context, dict)
+        and challenge.context.get('operation')
+            == 'SANDBOX_SHARED_CERTIFICATE_SEND_6734'
+    ):
+        from .shared_certificate_send_6736 import authorize_context
+        authorize_context(actor, challenge.context)
+    elif (
         isinstance(challenge.context, dict)
         and challenge.context.get('operation')
             == 'SANDBOX_CERTIFICATE_106_SEND_6534'
@@ -284,6 +310,12 @@ def finish(actor, session_key, state, code, error=None):
     with transaction.atomic():
         proof = DocusignVerification.objects.create(actor=actor, challenge=challenge, identity=identity, digest=canonical_hash(identity))
         audit(actor, 'docusign.account_verified', actor.id, {'verification_id': str(proof.id), 'identity': identity, 'digest': proof.digest})
+    if challenge.context.get('operation') == 'SANDBOX_SHARED_CERTIFICATE_READ_6738':
+        from .shared_certificate_completed_read_6738 import finish as finish_shared_read
+        return finish_shared_read(actor, challenge, config, token)
+    if challenge.context.get('operation') == 'SANDBOX_SHARED_CERTIFICATE_SEND_6734':
+        from .shared_certificate_send_6736 import finish as finish_shared_certificate
+        return finish_shared_certificate(actor, challenge, config, token)
     if challenge.context.get('operation') == 'SANDBOX_CERTIFICATE_106_SEND_6534':
         from .fictional_certificate_send_6534 import finish as finish_certificate_106_send
         return finish_certificate_106_send(actor, challenge, config, token)

@@ -186,18 +186,45 @@ def payroll_payment_review(actor, *, project_id=None):
     return {'report_scope': 'FICTIONAL_CONTROLLED_PAYROLL_PAYMENT_LIFECYCLE', 'actor_role': current.role, 'source': binding, 'source_digest': canonical_hash(binding) if binding is not None else None, 'net_approval_required': binding is None, 'completed_stages': completed, 'next_stage': next_stage, 'next_action_available': binding is not None and bool(binding['rows']) and (next_stage is not None) and (current.role == ROLES[next_stage]) and (prior is None or str(current.pk) != prior['actor_id']), 'expected_previous_digest': prior['evidence_digest'] if prior is not None else canonical_hash(binding) if binding is not None else None, 'prepared_fictional_total': stage_total('PREPARE'), 'authorized_fictional_total': stage_total('AUTHORIZE'), 'recorded_fictional_total': stage_total('RECORD'), 'confirmed_fictional_settlement_total': stage_total('CONFIRM'), 'fictional_recipient_balance': display(amount(binding['net_total']) - settled) if binding is not None else None, 'fictional_unremitted_deductions': display(deductions) if deductions is not None else None, 'fictional_remaining_gross_obligation': display(gross - settled) if gross is not None else None, 'lifecycle_complete': next_stage is None, 'actual_recipient_balance': None, 'actual_deduction_liability': None, **FLAGS}
 
 
+
 def lock_payment_project_inventory():
 
-    # Serialize shared acceptance payment reference checks.
-    # Acquire project locks in one consistent order.
+    from django.db import connection
 
-    projects = list(
-        Project.objects.select_for_update().filter(
-            pk__in=ACCEPTANCE_PROJECTS,
-        ).order_by("pk").values_list("pk", flat=True)
+    from .project_compensation_approval_6169 import (
+        lock_financial_administration,
     )
 
-    if len(projects) != len(ACCEPTANCE_PROJECTS):
+    if not connection.in_atomic_block:
+
+        reject(
+            "Payroll payment protection requires a transaction."
+        )
+
+    # All payroll payment writers acquire this shared lock
+    # before the selected project row lock.
+    #
+    # This protects cross-project reference checks without
+    # requiring newly created projects to be registered.
+
+    lock_financial_administration()
+
+    # Preserve the historical inventory completeness check,
+    # but do not use it as the boundary of payment protection.
+
+    historical = {
+        str(project_id): code
+        for project_id, code in Project.objects.filter(
+            pk__in=ACCEPTANCE_PROJECTS,
+        ).values_list("pk", "code")
+    }
+
+    expected = {
+        project_id: registered[0]
+        for project_id, registered in ACCEPTANCE_PROJECTS.items()
+    }
+
+    if historical != expected:
 
         reject(
             "Registered payroll project inventory requires review."
@@ -321,5 +348,5 @@ def payroll_payments(request):
     data = request.data
     if not isinstance(data, dict) or set(data) - {'project_id'} != {'stage', 'expected_previous_digest', 'entries', 'reviewed', 'fictional_confirmed'}:
         reject('Unexpected payroll payment operation fields.')
-    result = advance_payment_stage(actor=current, **data, project_id=data.get('project_id'))
+    result = advance_payment_stage(actor=current, **data)
     return protected_response(result, status=201)

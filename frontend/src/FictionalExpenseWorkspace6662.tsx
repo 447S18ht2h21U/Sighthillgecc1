@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {ApprovedProjectCompensation6182} from './ApprovedProjectCompensation6182';
 
 type API=<T>(
   path:string,method?:string,data?:unknown
@@ -376,8 +377,16 @@ export function FictionalExpenseWorkspace6662({
       </button>
     </>}
 
-    {state.expense_statement_approved&&
-      <p>Approved compensation calculation is the next step.</p>
+    {state.expense_statement_approved===true&&
+      state.approval!==null&&
+      statement!==null&&
+      <ApprovedProjectCompensation6182
+        key={projectId+':'+msrId+':'+statement.evidence_id}
+        api={api}
+        projectId={projectId}
+        msrId={msrId}
+        statementId={statement.evidence_id}
+      />
     }
 
     {busy&&<p role="status">Processing project expenses...</p>}

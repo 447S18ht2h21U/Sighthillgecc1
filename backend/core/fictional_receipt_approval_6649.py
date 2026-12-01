@@ -270,6 +270,179 @@ def approve(
     return record
 
 
+def validate_visible_receipt(project, msr, review, visible):
+
+    from decimal import Decimal
+
+    from .fictional_receipt_layout_6148 import (
+        customer_document_data,
+    )
+
+    # Preserve the exact historical Project 106 validation.
+    # Its existing evidence and approved output must not change.
+
+    if str(project.pk) == "1a7a89c6-213d-459c-b45a-7d1bc5a34586":
+
+        for required in (
+            "William Smith",
+            project.code,
+            "$15,000.00",
+            "$7,500.00",
+            "$0.00",
+        ):
+
+            require(
+                required in visible,
+                "Required Receipt information missing: " + required,
+            )
+
+        for prohibited in (
+            "Fictional HVAC Supply",
+            "TEST106-001",
+            "$4,500.00",
+            "$3,000.00",
+            "$1,500.00",
+            "$500.00",
+            "$5,000.00",
+        ):
+
+            require(
+                prohibited not in visible,
+                "Internal distributor information appeared in Receipt.",
+            )
+
+        return
+
+    # Shared projects use current approved customer information
+    # and confirmed customer-side financial records exclusively.
+    # Distributor purchase prices are not selling prices.
+
+    common = customer_document_data(msr.snapshot)
+
+    customer = " ".join(
+        str(common["customer"]).split()
+    )
+
+    total = Decimal(review["approved_total"])
+
+    paid = Decimal(review["payment_total"])
+
+    balance = Decimal(review["remaining_balance"])
+
+    require(
+        bool(customer)
+        and total > 0
+        and paid == total
+        and balance == Decimal("0.00"),
+        "Fully reconciled customer Receipt evidence required.",
+    )
+
+    payments = review["payment_rows"]
+
+    require(
+        isinstance(payments, list)
+        and bool(payments)
+        and all(
+            Decimal(row["amount"]) > 0
+            for row in payments
+        )
+        and sum(
+            (
+                Decimal(row["amount"])
+                for row in payments
+            ),
+            Decimal("0.00"),
+        ) == paid,
+        "Actual received payment amounts must reconcile.",
+    )
+
+    required_values = [
+        customer,
+        project.code,
+        f"${total:,.2f}",
+        f"${balance:,.2f}",
+        *[
+            f"${Decimal(row['amount']):,.2f}"
+            for row in payments
+        ],
+    ]
+
+    for required in required_values:
+
+        require(
+            required in visible,
+            "Required Receipt information missing: " + required,
+        )
+
+    # The customer renderer consumes only the approved MSR,
+    # installed equipment and confirmed customer payments.
+    #
+    # Do not reject a legitimate customer payment merely
+    # because its amount happens to equal a distributor cost.
+    # Internal supplier identity and invoice references must
+    # not be copied into the customer-facing document.
+
+    from .models import DistributorInvoiceAllocation
+
+    allocations = list(
+        DistributorInvoiceAllocation.objects.filter(
+            project=project,
+            msr=msr,
+        ).select_related("invoice")
+    )
+
+    reviewed = {
+        item["allocation_id"]
+        for item in review["distributor_reviews"]
+    }
+
+    require(
+        bool(allocations)
+        and reviewed == {
+            str(item.pk)
+            for item in allocations
+        },
+        "Verified distributor source inventory differs.",
+    )
+
+    customer_text = visible.casefold()
+
+    approved_text = " ".join(
+        [
+            customer,
+            project.code,
+            *[
+                str(item.get(key, ""))
+                for item in review["equipment_rows"]
+                for key in (
+                    "brand",
+                    "description",
+                    "model_number",
+                    "serial_number",
+                )
+            ],
+        ]
+    ).casefold()
+
+    for allocation in allocations:
+
+        reference = str(
+            allocation.invoice.invoice_number
+        ).strip()
+
+        if (
+            reference
+            and reference.casefold()
+                not in approved_text
+        ):
+
+            require(
+                reference.casefold()
+                    not in customer_text,
+                "Internal distributor invoice reference appeared in Receipt.",
+            )
+
+
 @transaction.atomic
 def preview(actor, project_id):
 
@@ -323,33 +496,12 @@ def preview(actor, project_id):
             "Receipt equipment identity missing.",
         )
 
-    for required in (
-        "William Smith",
-        project.code,
-        "$15,000.00",
-        "$7,500.00",
-        "$0.00",
-    ):
-
-        require(
-            required in visible,
-            "Required Receipt information missing: " + required,
-        )
-
-    for prohibited in (
-        "Fictional HVAC Supply",
-        "TEST106-001",
-        "$4,500.00",
-        "$3,000.00",
-        "$1,500.00",
-        "$500.00",
-        "$5,000.00",
-    ):
-
-        require(
-            prohibited not in visible,
-            "Internal distributor information appeared in Receipt.",
-        )
+    validate_visible_receipt(
+        project,
+        msr,
+        review,
+        visible,
+    )
 
     return {
         **generated,

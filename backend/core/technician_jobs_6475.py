@@ -21,6 +21,7 @@ from .models import (
     InstallationManagerAssignment,
     InstallationSchedule,
     Project,
+    ProjectEvidence,
     ProjectTechnicalAssignment,
     Role,
     User,
@@ -39,6 +40,7 @@ from .fictional_installation_readiness_6465 import (
 from .fictional_installation_appointment_6466 import (
     existing_appointment,
     appointment_state,
+    EVIDENCE_KIND,
 )
 
 from .equipment_physical_units import (
@@ -189,22 +191,51 @@ def job_identity(project):
     }
 
 
-def fictional_job(actor):
+def fictional_job(actor, project_id=PROJECT_ID):
 
     try:
         require_environment()
     except PermissionDenied:
         return None
 
+    actor = require_technician(actor)
+
+    from uuid import UUID
+
+    try:
+        requested_id = UUID(str(project_id))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
     project = Project.objects.select_related(
         "current_approved",
         "customer",
     ).filter(
-        pk=PROJECT_ID,
-        current_approved_id=MSR_ID,
+        pk=requested_id,
+        current_approved__isnull=False,
+        pending_id__isnull=True,
+        current_approved__status="APPROVED",
     ).first()
 
     if project is None:
+        return None
+
+    if project.current_approved.project_id != project.pk:
+        return None
+
+    candidates = ProjectEvidence.objects.filter(
+        msr_id=project.current_approved_id,
+        kind=EVIDENCE_KIND,
+    )
+
+    # Candidate membership grants no authority. The complete
+    # appointment, assignment and readiness validators follow.
+    if not any(
+        isinstance(row.data, dict)
+        and isinstance(row.data.get("technician_ids"), list)
+        and str(actor.pk) in row.data["technician_ids"]
+        for row in candidates
+    ):
         return None
 
     record = existing_appointment(project)
@@ -219,7 +250,7 @@ def fictional_job(actor):
 
     assignment = InstallationManagerAssignment.objects.filter(
         project=project,
-        msr_id=MSR_ID,
+        msr_id=project.current_approved_id,
         sandbox_only=True,
         ended_at__isnull=True,
         installation_manager__is_active=True,
@@ -268,6 +299,41 @@ def fictional_job(actor):
         "installation_authorized": False,
         "work_submission_available": False,
     }
+
+
+def fictional_jobs(actor):
+    actor = require_technician(actor)
+
+    try:
+        require_environment()
+    except PermissionDenied:
+        return []
+
+    candidates = set()
+
+    records = ProjectEvidence.objects.filter(
+        kind=EVIDENCE_KIND,
+    ).select_related("msr")
+
+    for record in records:
+        data = record.data
+
+        if (
+            isinstance(data, dict)
+            and isinstance(data.get("technician_ids"), list)
+            and str(actor.pk) in data["technician_ids"]
+        ):
+            candidates.add(record.msr.project_id)
+
+    jobs = []
+
+    for project_id in sorted(candidates, key=str):
+        job = fictional_job(actor, project_id)
+
+        if job is not None:
+            jobs.append(job)
+
+    return jobs
 
 
 def operational_jobs(actor):
@@ -342,16 +408,14 @@ def assigned_jobs(actor):
 
     jobs = operational_jobs(actor)
 
-    fictional = fictional_job(actor)
-
-    if fictional is not None:
+    for fictional in fictional_jobs(actor):
         from .fictional_technician_work_6476 import (
             work_state,
         )
 
         state = work_state(
             actor=actor,
-            project_id=PROJECT_ID,
+            project_id=fictional["project_id"],
         )
 
         status = state["status"]

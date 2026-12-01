@@ -73,7 +73,7 @@ def existing_appointment(project):
 
     rows = list(
         ProjectEvidence.objects.filter(
-            msr_id=MSR_ID,
+            msr_id=project.current_approved_id,
             kind=EVIDENCE_KIND,
         ).order_by("pk")[:2]
     )
@@ -95,7 +95,7 @@ def existing_appointment(project):
         or canonical_hash(data) != record.digest
         or data.get("classification") != CLASSIFICATION
         or data.get("project_id") != str(project.pk)
-        or data.get("msr_id") != str(MSR_ID)
+        or data.get("msr_id") != str(project.current_approved_id)
         or data.get("scheduled_by_id")
             != str(record.created_by_id)
         or data.get("status") != "FICTIONAL_SCHEDULED"
@@ -134,7 +134,7 @@ def appointment_state(*, actor, project_id):
         project_id=project_id,
     )
 
-    project = Project.objects.get(pk=PROJECT_ID)
+    project = Project.objects.get(pk=readiness['project_id'])
 
     record = existing_appointment(project)
 
@@ -203,10 +203,7 @@ def record_appointment(*, actor, project_id, data):
 
     actor = current_actor(actor)
 
-    if (
-        actor.role != Role.INSTALLATION_MANAGER
-        or str(project_id) != str(PROJECT_ID)
-    ):
+    if actor.role != Role.INSTALLATION_MANAGER:
         raise PermissionDenied(
             "Only the assigned Installation Manager "
             "may record this fictional appointment."
@@ -228,9 +225,13 @@ def record_appointment(*, actor, project_id, data):
             "Confirm that this is a fictional appointment only."
         )
 
+    readiness = assess(
+        actor=actor,
+        project_id=project_id,
+    )
+
     project = Project.objects.select_for_update().get(
-        pk=PROJECT_ID,
-        current_approved_id=MSR_ID,
+        pk=readiness["project_id"],
     )
 
     readiness = assess(
@@ -340,7 +341,7 @@ def record_appointment(*, actor, project_id, data):
     payload = {
         "classification": CLASSIFICATION,
         "project_id": str(project.pk),
-        "msr_id": str(MSR_ID),
+        "msr_id": str(project.current_approved_id),
         "commercial_attempt_id": readiness[
             "commercial_attempt_id"
         ],

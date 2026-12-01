@@ -195,7 +195,7 @@ export async function estimateSource(api:API,actorRole:string):Promise<Source>{
   };
 }
 
-export async function projectSource(
+async function historicalProjectSource(
   api:API,
   kind:'expense'|'payroll',
 ):Promise<Source>{
@@ -238,6 +238,175 @@ export async function projectSource(
     name,
     rows,
     unavailable:false,
+  };
+}
+
+export async function projectSource(
+  api:API,
+  kind:'expense'|'payroll',
+):Promise<Source>{
+
+  const name=kind==='expense'
+    ?'Project expense statements'
+    :'Project payroll preparation';
+
+  const rows:ApprovalRow[]=[];
+  const notes:string[]=[];
+  let unavailable=false;
+
+  const [historical,shared]=await Promise.allSettled([
+    historicalProjectSource(api,kind),
+    api<unknown>(
+      base+'shared-project-approvals/?kind='+kind
+    ),
+  ]);
+
+  if(historical.status==='fulfilled'){
+
+    rows.push(...historical.value.rows);
+
+    if(historical.value.unavailable){
+      unavailable=true;
+    }
+
+    if(historical.value.note){
+      notes.push(historical.value.note);
+    }
+
+  }else{
+
+    unavailable=true;
+    notes.push('Historical approval coverage requires review.');
+  }
+
+  if(shared.status==='rejected'){
+
+    unavailable=true;
+    notes.push('Shared project approval coverage is unavailable.');
+
+  }else{
+
+    try{
+
+      const data=record(shared.value);
+
+      verifyDevelopment(data);
+
+      if(
+        data.approval_kind!==kind||
+        !['CEO','COMPTROLLER'].includes(String(data.actor_role))||
+        data.payroll_authorized!==false||
+        data.financial_posting_authorized!==false||
+        data.payment_release_authorized!==false||
+        typeof data.approval_inventory_complete!=='boolean'
+      ){
+        throw new Error('Shared approval safeguards differ.');
+      }
+
+      const pending=records(data.pending_approvals);
+      const waiting=records(data.awaiting_other_reviewer);
+      const unresolved=records(data.review_required);
+
+      const completed=data.completed_count;
+
+      if(
+        typeof completed!=='number'||
+        !Number.isSafeInteger(completed)||
+        completed<0||
+        data.candidate_count!==
+          pending.length+waiting.length+
+          unresolved.length+completed||
+        data.approval_inventory_complete!==
+          (unresolved.length===0)
+      ){
+        throw new Error('Shared approval coverage differs.');
+      }
+
+      const ids=new Set<string>();
+
+      for(const item of [...pending,...waiting,...unresolved]){
+
+        const id=requiredString(item.project_id);
+
+        requiredString(item.project_code);
+
+        if(id===designatedProject||ids.has(id)){
+          throw new Error('Duplicate or historical shared approval identity.');
+        }
+
+        ids.add(id);
+      }
+
+      const discovered:ApprovalRow[]=[];
+
+      for(const item of pending){
+
+        verifyDevelopment(item);
+
+        if(
+          approvalAvailable(item.approval_available)!==true||
+          item.preparer_role===data.actor_role||
+          !['CEO','COMPTROLLER'].includes(String(item.preparer_role))
+        ){
+          throw new Error('Independent shared approval eligibility differs.');
+        }
+
+        requiredString(item.msr_id);
+
+        const projectId=requiredString(item.project_id);
+
+        discovered.push({
+          id:projectId+':'+kind,
+          label:requiredString(item.project_code),
+          detail:kind==='expense'
+            ?'Project expense statement requires independent approval.'
+            :'Prepared project payroll requires independent approval.',
+          destination:'projectProfitability',
+          projectId,
+        });
+      }
+
+      for(const item of waiting){
+
+        verifyDevelopment(item);
+
+        if(approvalAvailable(item.approval_available)!==false){
+          throw new Error('Awaiting reviewer status differs.');
+        }
+      }
+
+      rows.push(...discovered);
+
+      if(waiting.length){
+        notes.push(
+          waiting.length+
+          ' shared project approval(s) awaiting another reviewer.'
+        );
+      }
+
+      if(unresolved.length){
+
+        unavailable=true;
+
+        notes.push(
+          unresolved.length+
+          ' shared project approval source(s) require review.'
+        );
+      }
+
+    }catch{
+
+      unavailable=true;
+
+      notes.push('Shared project approval coverage requires review.');
+    }
+  }
+
+  return {
+    name,
+    rows,
+    unavailable,
+    note:notes.length?notes.join(' '):undefined,
   };
 }
 

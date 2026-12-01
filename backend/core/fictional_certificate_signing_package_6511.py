@@ -176,11 +176,19 @@ def package_context(*, actor, project_id):
 
     if (
         recipient.get("authorized") is not False
-        or recipient.get("name") != "William Smith"
+        or recipient.get("name")
+            != certificate.data["identity"]["customer_name"]
+        or recipient.get("name") != msr.snapshot.get(
+            "customer", ""
+        ).strip()
         or recipient.get("email") != DESIGNATED_RECIPIENT
+        or recipient.get("source") != "CURRENT_APPROVED_MSR"
+        or recipient.get("status")
+            != "RECIPIENT_AUTHORIZATION_REQUIRED"
     ):
         raise ValidationError(
-            "The designated fictional customer requires review."
+            "Approved fictional customer and designated "
+            "sandbox recipient require review."
         )
 
     email = require_designated_sandbox_recipient(
@@ -329,12 +337,16 @@ def prepare_signing_package(*, actor, project_id, payload):
 
     actor = require_manager(actor)
 
-    if str(project_id) != str(PROJECT_ID):
-        raise PermissionDenied(
-            "Protected fictional project required."
+    actor, project, msr, certificate, content, data = (
+        package_context(
+            actor=actor,
+            project_id=project_id,
         )
+    )
 
-    Project.objects.select_for_update().get(pk=PROJECT_ID)
+    Project.objects.select_for_update().get(
+        pk=project.pk,
+    )
 
     actor, project, msr, certificate, content, data = (
         package_context(

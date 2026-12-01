@@ -257,16 +257,42 @@ def _render_validated_receipt(project, review, approval):
     ]
 
     individual_equipment = (
-        project.code == "106-SA-2026-11-29"
-        and str(project.pk)
-            == "1a7a89c6-213d-459c-b45a-7d1bc5a34586"
-        and review.get("classification")
+        review.get("classification")
             == "FICTIONAL_ACCEPTANCE_ONLY"
         and review.get("purchased_equipment_matches_installed")
             is True
         and review.get("distributor_review_available")
             is True
         and approval.kind == "FICTIONAL_RECEIPT_REVIEW_6649"
+        and (
+            (
+                str(project.pk)
+                    == "1a7a89c6-213d-459c-b45a-7d1bc5a34586"
+                and project.code == "106-SA-2026-11-29"
+            )
+            or (
+                str(project.pk)
+                    != "1a7a89c6-213d-459c-b45a-7d1bc5a34586"
+                and review.get("project_id") == str(project.pk)
+                and review.get("msr_id") == str(msr.pk)
+                and approval.msr_id == msr.pk
+                and approval.data.get("project_id")
+                    == str(project.pk)
+                and approval.data.get("msr_id")
+                    == str(msr.pk)
+                and approval.data.get("independent_review_confirmed")
+                    is True
+                and review.get("development_only") is True
+                and review.get("remaining_balance") == "0.00"
+                and not review.get("blockers")
+                and bool(review.get("distributor_reviews"))
+                and all(
+                    item.get("original_verification_independent")
+                        is True
+                    for item in review["distributor_reviews"]
+                )
+            )
+        )
     )
 
     if not individual_equipment and len(packages) != 1:

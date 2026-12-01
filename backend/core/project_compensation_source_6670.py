@@ -1,8 +1,8 @@
-"""Transitional source selection for proven acceptance workflows.
+"""Shared compensation source selection.
 
-Both existing sources use the shared compensation calculation engine.
-This adapter preserves designated acceptance boundaries until the
-general project eligibility service is established.
+Historical acceptance calculations retain their original evidence
+contracts. Other eligible projects require verified retained Contract
+evidence and independently approved project expenses.
 
 No operational payroll or payment authority.
 """
@@ -49,8 +49,10 @@ def require_supported_project(actor, project):
     source = ACCEPTANCE_PROJECTS.get(str(project.pk))
 
     if (
-        source is None
-        or project.code != source[0]
+        (
+            source is not None
+            and project.code != source[0]
+        )
         or project.current_approved_id is None
         or project.state == "CANCELLED"
     ):
@@ -60,7 +62,10 @@ def require_supported_project(actor, project):
         )
 
     # Preserve the original designated historical calculation.
-    if source[1] is historical_calculation:
+    if (
+        source is not None
+        and source[1] is historical_calculation
+    ):
         return historical_calculation
 
     from .models import ProjectEvidence
@@ -69,6 +74,11 @@ def require_supported_project(actor, project):
     )
 
     current = require_financial_project(actor, project)
+
+    if source is None and current.pending_id is not None:
+        raise ValidationError(
+            "Pending project revisions require reconciliation."
+        )
 
     if current.sales_associate_id != project.sales_associate_id:
         raise ValidationError(
@@ -133,6 +143,11 @@ def require_supported_project(actor, project):
         if not present:
             # Existing legacy retained calculations retain their
             # original source and must not be silently converted.
+            if source is None:
+                raise ValidationError(
+                    "New project compensation requires retained "
+                    "Contract-bound evidence."
+                )
             return source[1]
 
         if (
