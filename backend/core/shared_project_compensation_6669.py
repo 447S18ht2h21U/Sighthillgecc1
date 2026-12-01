@@ -33,12 +33,127 @@ from .project_compensation_policy_6167 import (
 from .project_profitability_6159 import ProfitabilityError
 
 
-def calculate_approved_compensation(*, actor, project, expense_review, reference_date, false_flags):
+
+def applicable_compensation_rows(rows, associate):
+    """Select the assigned associate from approved alternatives.
+
+    Gross-profit and fixed-expense terms remain unchanged.
+    Additional cashflow rows are accepted only as distinct,
+    explicitly identified Sales Associate alternatives.
+
+    No rate, recipient identity or approval is substituted.
+    """
+
+    cashflow = [
+        row for row in rows
+        if row["basis"] == "REMAINING_CASHFLOW"
+    ]
+
+    if len(cashflow) <= 1:
+        # Preserve the original historical calculation behavior.
+        return rows
+
+    seen = set()
+    applicable = []
+
+    for row in cashflow:
+        if row["identity_type"] != "EMPLOYEE":
+            raise ValidationError(
+                "Additional cashflow terms must identify "
+                "individual Sales Associates."
+            )
+
+        employee_id = row["identity_id"]
+
+        if employee_id in seen:
+            raise ValidationError(
+                "Duplicate Sales Associate compensation terms."
+            )
+
+        seen.add(employee_id)
+
+        employee = Employee.objects.filter(
+            pk=employee_id,
+        ).select_related("user").first()
+
+        if (
+            employee is None
+            or employee.user is None
+            or employee.user.role != associate.user.role
+            or not employee.employee_number.startswith("FICTIONAL-")
+        ):
+            raise ValidationError(
+                "Additional cashflow recipient is not an "
+                "established fictional Sales Associate alternative."
+            )
+
+        identity = recipient_identity(
+            row["identity_type"],
+            employee_id,
+        )
+
+        if any(
+            row.get(key) != value
+            for key, value in identity.items()
+        ):
+            raise ValidationError(
+                "Approved Sales Associate identity differs."
+            )
+
+        if employee_id == str(associate.pk):
+            applicable.append(row)
+
+    if len(applicable) != 1:
+        raise ValidationError(
+            "The assigned Sales Associate requires their own "
+            "approved compensation terms."
+        )
+
+    # Retain original row ordering for stable calculation evidence.
+    return [
+        row for row in rows
+        if row["basis"] != "REMAINING_CASHFLOW"
+        or row["identity_id"] == str(associate.pk)
+    ]
+
+
+def calculate_approved_compensation(
+    *,
+    actor,
+    project,
+    expense_review,
+    reference_date,
+    false_flags,
+    project_aware=False,
+):
     require_management(actor)
     approval = expense_review['retained_approval']
     if approval is None:
         raise ValidationError('Independent expense approval required.')
-    selected = select_arrangement(actor, effective_on=reference_date, known_at=timezone.now())
+    selection_arguments = {
+        "effective_on": reference_date,
+        "known_at": timezone.now(),
+    }
+
+    if project_aware:
+        from .shared_project_eligibility_6703 import (
+            require_financial_project,
+        )
+
+        current = require_financial_project(actor, project)
+
+        if current.sales_associate_id != project.sales_associate_id:
+            raise ValidationError(
+                "Project Sales Associate assignment changed."
+            )
+
+        project = current
+        selection_arguments["project_id"] = project.pk
+
+    selected = select_arrangement(
+        actor,
+        **selection_arguments,
+    )
     if selected is None:
         raise ValidationError('No approved compensation arrangement applies to the fictional reference date.')
     if selected['status'] != 'APPROVED_FICTIONAL' or selected['approval'] is None or selected['development_only'] is not True or (selected.get('disposition') is not None):
@@ -52,7 +167,11 @@ def calculate_approved_compensation(*, actor, project, expense_review, reference
     cashflow_rows = []
     identities = {}
     used_people = set()
-    for row in selected['terms']['rows']:
+    applicable_rows = applicable_compensation_rows(
+        selected['terms']['rows'],
+        associate,
+    )
+    for row in applicable_rows:
         basis = row['basis']
         if basis == 'FIXED_PROJECT_AMOUNT':
             raise ValidationError('Fixed project compensation requires expense reconciliation before calculation.')
@@ -106,3 +225,153 @@ def calculate_approved_compensation(*, actor, project, expense_review, reference
     payload = {'project_id': str(project.pk), 'project_code': project.code, 'msr_id': str(project.current_approved_id), 'policy_version': POLICY_VERSION, 'reference_date': reference_date.isoformat(), 'reference_date_is_fictional': True, 'arrangement_id': selected['arrangement_id'], 'arrangement_version': selected['version'], 'arrangement_effective_date': selected['effective_date'], 'arrangement_digest': selected['terms_digest'], 'arrangement_approval_id': selected['approval']['approval_id'], 'arrangement_approval_digest': selected['approval']['evidence_digest'], 'expense_statement_id': expense_review['statement_id'], 'expense_statement_digest': expense_review['statement_digest'], 'expense_approval_id': approval['evidence_id'], 'expense_approval_digest': approval['evidence_digest'], 'retail_price': format(calculated['retail_price'], '.2f'), 'total_expenses': format(calculated['total_expenses'], '.2f'), 'gross_profit': format(calculated['gross_profit'], '.2f'), 'remaining_cashflow': format(calculated['cashflow'], '.2f'), 'compensation_total': format(allocated, '.2f'), 'company_profit': format(calculated['company_profit'], '.2f'), 'allocations': rows, 'development_only': True, 'approved_arrangement_selected': True, 'fictional_expenses_independently_approved': True, 'recipient_identities_resolved': True, 'calculation_retained': False, **false_flags}
     payload['calculation_digest'] = canonical_hash(payload)
     return payload
+
+def retained_sandbox_compensation_date(actor, project):
+    # Reuse existing retained Contract evidence verification.
+    # This is a development-only source, not operational
+    # customer signature authentication.
+
+    from datetime import date
+
+    from .shared_project_eligibility_6703 import (
+        require_financial_project,
+    )
+
+    from .integrated_project_forecast_6205 import (
+        retained_forecast_contract,
+    )
+
+    current = require_financial_project(
+        actor, project
+    )
+
+    if current.sales_associate_id != project.sales_associate_id:
+        raise ValidationError(
+            "Project Sales Associate assignment changed."
+        )
+
+    contract = retained_forecast_contract(
+        actor, current
+    )
+
+    if (
+        not isinstance(contract, dict)
+        or contract.get(
+            "retained_sandbox_evidence_verified"
+        ) is not True
+        or contract.get("development_only") is not True
+        or contract.get(
+            "operational_contract_execution_verified"
+        ) is not False
+        or not contract.get("observation_id")
+        or not contract.get("evidence_digest")
+    ):
+        raise ValidationError(
+            "Retained sandbox Contract evidence requires review."
+        )
+
+    try:
+        value = contract["fictional_execution_date"]
+        execution_date = date.fromisoformat(value)
+
+        if execution_date.isoformat() != value:
+            raise ValueError
+
+    except (KeyError, TypeError, ValueError):
+        raise ValidationError(
+            "Verified sandbox Contract date is unavailable."
+        ) from None
+
+    return {
+        "project_id": str(current.pk),
+        "msr_id": str(current.current_approved_id),
+        "reference_date": execution_date.isoformat(),
+        "reference_date_is_fictional": True,
+        "contract_observation_id": str(
+            contract["observation_id"]
+        ),
+        "contract_evidence_digest": contract["evidence_digest"],
+        "retained_sandbox_evidence_verified": True,
+        "contract_execution_date_verified": False,
+        "development_only": True,
+        "payroll_authorized": False,
+        "financial_posting_authorized": False,
+        "payment_release_authorized": False,
+        "project_completion_authorized": False,
+    }
+
+
+def calculate_from_retained_sandbox_contract(
+    *,
+    actor,
+    project,
+):
+    # Obtain both the Contract date and independently approved
+    # expense evidence through existing verified services.
+    # Never accept caller-supplied dates or expense amounts.
+
+    from datetime import date
+
+    from .documents import canonical_hash
+
+    from .approved_project_compensation_6667 import (
+        expense_approval_review,
+        FALSE_FLAGS,
+    )
+
+    reference = retained_sandbox_compensation_date(
+        actor, project
+    )
+
+    calculation = calculate_approved_compensation(
+        actor=actor,
+        project=project,
+        expense_review=expense_approval_review(
+            actor, project
+        ),
+        reference_date=date.fromisoformat(
+            reference["reference_date"]
+        ),
+        false_flags=FALSE_FLAGS,
+        project_aware=True,
+    )
+
+    if (
+        calculation.get("project_id")
+            != reference["project_id"]
+        or calculation.get("msr_id")
+            != reference["msr_id"]
+        or calculation.get("reference_date")
+            != reference["reference_date"]
+        or calculation.get("reference_date_is_fictional")
+            is not True
+    ):
+        raise ValidationError(
+            "Contract compensation source binding differs."
+        )
+
+    for flag in (
+        "contract_execution_date_verified",
+        "payroll_authorized",
+        "financial_posting_authorized",
+        "payment_release_authorized",
+        "project_completion_authorized",
+    ):
+        if calculation.get(flag) is not False:
+            raise ValidationError(
+                "Unexpected operational financial authority."
+            )
+
+    result = {
+        **calculation,
+        "contract_observation_id":
+            reference["contract_observation_id"],
+        "contract_evidence_digest":
+            reference["contract_evidence_digest"],
+        "retained_sandbox_evidence_verified": True,
+    }
+
+    result.pop("calculation_digest", None)
+    result["calculation_digest"] = canonical_hash(result)
+
+    return result

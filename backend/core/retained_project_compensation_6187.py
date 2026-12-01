@@ -184,6 +184,14 @@ def retain_project_calculation(
             "Explicit fictional retention confirmation required."
         )
 
+    from .project_compensation_approval_6169 import (
+        lock_financial_administration,
+    )
+
+    lock_financial_administration()
+
+    require_management(actor)
+
     project = Project.objects.select_for_update().get(
         pk=project_id
     )

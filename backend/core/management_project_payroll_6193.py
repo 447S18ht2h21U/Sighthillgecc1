@@ -28,40 +28,48 @@ from .fictional_payroll_approval_6191 import (
 )
 
 
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from .shared_project_eligibility_6703 import (
+    financial_project_directory,
+    require_approved_project_record,
+)
+
+
 def management_project_payroll(actor, *, project_id=None):
     require_management(actor)
 
-    # Transitional acceptance directory. Unregistered projects
-    # are not represented as having zero payroll obligations.
-
-    query = Project.objects.filter(
-        pk__in=ACCEPTANCE_PROJECTS,
-    ).select_related(
-        "current_approved",
-    ).order_by("code", "pk")
+    # Discover business records independently of payroll readiness.
+    query = financial_project_directory(actor)
 
     if project_id is not None:
+        try:
+            query = query.filter(pk=project_id)
+            selected = list(query)
+        except (ValueError, TypeError, DjangoValidationError):
+            raise ValidationError(
+                "Select a valid project."
+            ) from None
 
-        if str(project_id) not in ACCEPTANCE_PROJECTS:
-
+        if len(selected) != 1:
             raise ValidationError(
                 "Project payroll source requires review."
             )
+    else:
+        selected = list(query)
 
-        query = query.filter(pk=project_id)
+    # Existing acceptance records must not silently disappear.
+    if project_id is None:
+        discovered = {
+            str(project.pk): project.code
+            for project in selected
+        }
 
-    selected = list(query)
-
-    expected_count = (
-        len(ACCEPTANCE_PROJECTS)
-        if project_id is None else 1
-    )
-
-    if len(selected) != expected_count:
-
-        raise ValidationError(
-            "Registered acceptance project inventory differs."
-        )
+        for identity, registered in ACCEPTANCE_PROJECTS.items():
+            if discovered.get(identity) != registered[0]:
+                raise ValidationError(
+                    "Historical project inventory requires review."
+                )
 
     projects = []
     employees = []
@@ -70,27 +78,37 @@ def management_project_payroll(actor, *, project_id=None):
 
     for project in selected:
 
-        registered_code = ACCEPTANCE_PROJECTS[
+        registered = ACCEPTANCE_PROJECTS.get(
             str(project.pk)
-        ][0]
+        )
 
-        if project.code != registered_code:
-
+        if registered is not None and project.code != registered[0]:
             raise ValidationError(
                 "Registered project identity differs."
             )
 
-        if (
-            project.current_approved_id is None
-            or project.state == "CANCELLED"
-        ):
-
+        try:
+            require_approved_project_record(project)
+        except ValidationError as error:
             review_required.append({
                 "project_id": str(project.pk),
                 "project_code": project.code,
-                "reason": "Current approved project requires review.",
+                "reason": str(error.detail),
             })
+            continue
 
+        # Discovery is not compensation or payroll authorization.
+        # Until the shared evidence sources are generalized,
+        # additional projects remain explicitly awaiting review.
+        if registered is None:
+            review_required.append({
+                "project_id": str(project.pk),
+                "project_code": project.code,
+                "reason": (
+                    "Project compensation and payroll "
+                    "evidence requires review."
+                ),
+            })
             continue
 
         preparation_exists = ProjectEvidence.objects.filter(
@@ -234,7 +252,7 @@ def management_project_payroll(actor, *, project_id=None):
         )
 
     return {
-        "report_scope": "DESIGNATED_FICTIONAL_PROJECT_ONLY",
+        "report_scope": ("DESIGNATED_FICTIONAL_PROJECT_ONLY" if project_id is not None and str(project_id) in ACCEPTANCE_PROJECTS else "DISCOVERED_PROJECT_PAYROLL_REVIEW"),
         "selected_project_count": len(selected),
         "multi_project_scope": project_id is None,
         "company_wide_payroll_complete": False,

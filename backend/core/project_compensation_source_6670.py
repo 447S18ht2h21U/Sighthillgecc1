@@ -59,7 +59,106 @@ def require_supported_project(actor, project):
             "Project compensation source requires review."
         )
 
-    return source[1]
+    # Preserve the original designated historical calculation.
+    if source[1] is historical_calculation:
+        return historical_calculation
+
+    from .models import ProjectEvidence
+    from .shared_project_eligibility_6703 import (
+        require_financial_project,
+    )
+
+    current = require_financial_project(actor, project)
+
+    if current.sales_associate_id != project.sales_associate_id:
+        raise ValidationError(
+            "Project Sales Associate assignment changed."
+        )
+
+    records = list(
+        ProjectEvidence.objects.filter(
+            msr__project=current,
+            kind="PROJECT_COMPENSATION_6187",
+        ).select_related("msr").order_by("pk")
+    )
+
+    if len(records) > 1:
+        raise ValidationError(
+            "Multiple retained compensation calculations require review."
+        )
+
+    if records:
+        record = records[0]
+        payload = record.data
+
+        if record.msr_id != current.current_approved_id:
+            raise ValidationError(
+                "Earlier retained compensation requires reconciliation."
+            )
+
+        if (
+            not isinstance(payload, dict)
+            or canonical_hash(payload) != record.digest
+            or payload.get("status")
+                != "RETAINED_FICTIONAL_CALCULATION"
+            or payload.get("project_id") != str(current.pk)
+            or payload.get("msr_id") != str(record.msr_id)
+            or payload.get("retained_by")
+                != str(record.created_by_id)
+            or payload.get("development_only") is not True
+        ):
+            raise ValidationError(
+                "Retained compensation source requires review."
+            )
+
+        calculation = payload.get("calculation")
+
+        if not isinstance(calculation, dict):
+            raise ValidationError(
+                "Retained compensation calculation is missing."
+            )
+
+        _verify_reusable_calculation_6693(
+            calculation, current
+        )
+
+        contract_keys = {
+            "contract_observation_id",
+            "contract_evidence_digest",
+            "retained_sandbox_evidence_verified",
+        }
+
+        present = contract_keys.intersection(calculation)
+
+        if not present:
+            # Existing legacy retained calculations retain their
+            # original source and must not be silently converted.
+            return source[1]
+
+        if (
+            present != contract_keys
+            or calculation.get(
+                "retained_sandbox_evidence_verified"
+            ) is not True
+            or not calculation.get("contract_observation_id")
+            or not calculation.get("contract_evidence_digest")
+        ):
+            raise ValidationError(
+                "Retained Contract compensation binding differs."
+            )
+
+    return contract_bound_calculation
+
+
+def contract_bound_calculation(actor, project):
+    from .shared_project_compensation_6669 import (
+        calculate_from_retained_sandbox_contract,
+    )
+
+    return calculate_from_retained_sandbox_contract(
+        actor=actor,
+        project=project,
+    )
 
 
 

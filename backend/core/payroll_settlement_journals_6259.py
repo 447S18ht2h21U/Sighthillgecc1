@@ -157,6 +157,17 @@ def validate_payroll_journal_shape(journal):
 
     # Source verification does not invoke journal validation,
     # avoiding a recursive dependency on the general ledger.
+    from .shared_journal_transactions_6685 import (
+        is_shared_stage,
+        validate_shared_stage_shape,
+    )
+
+    if is_shared_stage(journal):
+
+        validate_shared_stage_shape(journal)
+
+        return
+
     match_proposal(journal.prepared_by,journal)
 
 
@@ -257,6 +268,20 @@ def validate_payroll_before_approval(actor,journal):
         raise PermissionDenied(
             "Payroll settlement requires Comptroller preparation and CEO approval."
         )
+
+    from .shared_journal_transactions_6685 import (
+        is_shared_stage,
+        validate_shared_stage_before_approval,
+    )
+
+    if is_shared_stage(journal):
+
+        validate_shared_stage_before_approval(
+            current,
+            journal,
+        )
+
+        return
 
     proposal=match_proposal(current,journal)
 

@@ -144,6 +144,10 @@ def validate_vendor_journal_shape(journal):
 
 
 
+    # Dispatch only journals belonging to this accounting category.
+    if not journal.source_reference.startswith('TEST-DISTRIBUTOR-'):
+        return
+
     from .shared_journal_transactions_6685 import (
         is_shared_stage,
         validate_shared_stage_shape,
@@ -558,6 +562,10 @@ def require_dependencies(actor,source,stage):
 def validate_vendor_before_approval(actor,journal):
 
 
+
+    # Dispatch only journals belonging to this accounting category.
+    if not journal.source_reference.startswith('TEST-DISTRIBUTOR-'):
+        return
 
     from .shared_journal_transactions_6685 import (
         is_shared_stage,

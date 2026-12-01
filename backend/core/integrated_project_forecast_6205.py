@@ -68,10 +68,24 @@ def applicable_forecast_arrangement(
 
     require_management(actor)
 
+    from .shared_project_eligibility_6703 import (
+        require_financial_project,
+    )
+
+    current = require_financial_project(actor, project)
+
+    require_fact(
+        current.sales_associate_id == project.sales_associate_id,
+        "Project Sales Associate assignment changed.",
+    )
+
+    project = current
+
     selected = select_arrangement(
         actor,
         effective_on=execution_date,
         known_at=timezone.now(),
+        project_id=project.pk,
     )
 
     require_fact(
@@ -113,7 +127,16 @@ def applicable_forecast_arrangement(
     normalized = []
     cashflow_count = 0
 
-    for row in selected["terms"]["rows"]:
+    from .shared_project_compensation_6669 import (
+        applicable_compensation_rows,
+    )
+
+    applicable_rows = applicable_compensation_rows(
+        selected["terms"]["rows"],
+        associate,
+    )
+
+    for row in applicable_rows:
 
         identity = recipient_identity(
             row["identity_type"],

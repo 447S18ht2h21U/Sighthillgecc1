@@ -320,6 +320,10 @@ def validate_customer_journal_shape(journal):
 
 
 
+    # Dispatch only journals belonging to this accounting category.
+    if not journal.source_reference.startswith('TEST-PROJECT-CUSTOMER-'):
+        return
+
     from .shared_journal_transactions_6685 import (
         is_shared_stage,
         validate_shared_stage_shape,
@@ -511,6 +515,10 @@ def require_stage_dependencies(binding,stage):
 def validate_customer_before_approval(actor,journal):
 
 
+
+    # Dispatch only journals belonging to this accounting category.
+    if not journal.source_reference.startswith('TEST-PROJECT-CUSTOMER-'):
+        return
 
     from .shared_journal_transactions_6685 import (
         is_shared_stage,

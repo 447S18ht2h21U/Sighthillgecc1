@@ -372,6 +372,7 @@ SHARED_COMMERCIAL_STAGES = (
     "REMAINING_EXPENSES",
     "CONTRACTOR_COMPENSATION",
     "EMPLOYEE_COMPENSATION",
+    "PAYROLL_SETTLEMENT",
 )
 
 
@@ -399,7 +400,208 @@ def registered_new_projects(actor):
     return projects
 
 
-def new_stage_identity(actor, reference):
+
+def shared_settlement_proposals(actor, project):
+
+    from .models import CustomerPayment
+
+    from .payroll_payments_6257 import (
+        payroll_payment_review,
+    )
+
+    from .payroll_accounting_6258 import (
+        settlement_plan,
+    )
+
+    current = require_actor(actor)
+
+    require_supported_project(current, project)
+
+    if str(project.pk) == HISTORICAL_PROJECT_ID:
+
+        reject("Historical settlement uses its original service.")
+
+    payment = payroll_payment_review(
+        current,
+        project_id=project.pk,
+    )
+
+    if payment["lifecycle_complete"] is not True:
+
+        return []
+
+    plan = settlement_plan(payment)
+
+    proposals = plan["proposals"]
+
+    if len(proposals) != 1:
+
+        reject(
+            "Multiple settlement dates require further reconciliation."
+        )
+
+    proposal = proposals[0]
+
+    binding = proposal["source_binding"]
+
+    if (
+        binding["project_id"] != str(project.pk)
+        or binding["msr_id"] != str(project.current_approved_id)
+        or proposal["additional_compensation_expense"] != "0.00"
+    ):
+
+        reject("Payroll settlement source identity differs.")
+
+    banks = [
+        row["bank_reference"].strip().casefold()
+        for row in binding["recipient_sources"]
+    ]
+
+    if len(banks) != len(set(banks)):
+
+        reject("Duplicate payroll bank settlement reference.")
+
+    for receipt in CustomerPayment.objects.select_related(
+        "bank_confirmation"
+    ).all():
+
+        confirmation = getattr(
+            receipt,
+            "bank_confirmation",
+            None,
+        )
+
+        if (
+            confirmation is not None
+            and confirmation.bank_reference.strip().casefold()
+                in banks
+        ):
+
+            reject(
+                "Payroll bank reference overlaps customer receipt evidence."
+            )
+
+    from .payroll_payments_6257 import (
+        verify_cross_project_references,
+        verify_references,
+    )
+
+    from .models import VendorPaymentSettlement
+
+    verify_cross_project_references(
+        project,
+        "CONFIRM",
+        {"rows": binding["recipient_sources"]},
+    )
+
+    verify_references(
+        binding["recipient_sources"],
+        "bank_reference",
+        VendorPaymentSettlement,
+        "bank_reference",
+    )
+
+    return [{
+        **proposal,
+        "stage": "PAYROLL_SETTLEMENT",
+        "evidence_reference":
+            "PAYROLL-SETTLEMENT-SHA256:"
+            + proposal["source_digest"],
+    }]
+
+
+def verify_settlement_dependencies(project, source, rows):
+
+    selected = [
+        row for row in rows
+        if row["project_id"] == str(project.pk)
+        and row["stage"] != "PAYROLL_SETTLEMENT"
+    ]
+
+    if (
+        len(selected) != 10
+        or {row["stage"] for row in selected}
+            != set(SHARED_COMMERCIAL_STAGES[:-1])
+    ):
+
+        reject("Complete all ten preceding accounting stages.")
+
+    balances = {}
+
+    for row in selected:
+
+        if (
+            row["status"] != "APPROVED_FICTIONAL"
+            or row["included_in_approved_ledger"] is not True
+            or row["accounting_date"] > source["accounting_date"]
+        ):
+
+            reject(
+                "Preceding approved accounting evidence requires review."
+            )
+
+        for line in row["lines"]:
+
+            code = line["account_code"]
+
+            balances[code] = (
+                balances.get(code, 0)
+                + money(line["debit"])
+                - money(line["credit"])
+            )
+
+    debits = {}
+    credits = {}
+
+    for line in source["lines"]:
+
+        code = line["account_code"]
+
+        debits[code] = (
+            debits.get(code, 0)
+            + money(line["debit"])
+        )
+
+        credits[code] = (
+            credits.get(code, 0)
+            + money(line["credit"])
+        )
+
+    if set(debits) - {"2210", "2220", "1010", "2490"}:
+
+        reject("Unexpected settlement accounting classification.")
+
+    if any(
+        value != 0
+        for code, value in debits.items()
+        if code not in ("2210", "2220")
+    ):
+
+        reject("Settlement must reduce existing liabilities only.")
+
+    if any(
+        value != 0
+        for code, value in credits.items()
+        if code not in ("1010", "2490")
+    ):
+
+        reject("Unexpected payroll settlement credit.")
+
+    if (
+        balances.get("2210", 0)
+            != -debits.get("2210", 0)
+        or balances.get("2220", 0)
+            != -debits.get("2220", 0)
+        or balances.get("1010", 0)
+            < credits.get("1010", 0)
+    ):
+
+        reject(
+            "Existing compensation liabilities or cash do not reconcile."
+        )
+
+
+def new_stage_identity(actor, reference, accounting_date=None):
 
     from .models import DistributorInvoiceAllocation
 
@@ -408,6 +610,30 @@ def new_stage_identity(actor, reference):
         return None
 
     if reference != reference.upper():
+
+        return None
+
+    if reference.startswith("TEST-PAYROLL-SETTLEMENT-"):
+
+        from .documents import canonical_hash
+
+        if type(accounting_date) is not date:
+
+            return None
+
+        for project in registered_new_projects(actor):
+
+            expected = (
+                "TEST-PAYROLL-SETTLEMENT-"
+                + canonical_hash({
+                    "project_id": str(project.pk),
+                    "accounting_date": accounting_date.isoformat(),
+                }).upper()
+            )
+
+            if reference == expected:
+
+                return project, "PAYROLL_SETTLEMENT"
 
         return None
 
@@ -495,6 +721,7 @@ def is_shared_stage(journal):
         "TEST-PROJECT-CUSTOMER-",
         "TEST-DISTRIBUTOR-",
         "TEST-PROJECT-COST-",
+        "TEST-PAYROLL-SETTLEMENT-",
     )):
 
         return False
@@ -502,6 +729,7 @@ def is_shared_stage(journal):
     return new_stage_identity(
         journal.prepared_by,
         reference,
+        journal.accounting_date,
     ) is not None
 
 
@@ -536,6 +764,21 @@ def verified_new_stage_source(actor, project, stage):
         reject(
             "Shared accounting transaction identity differs."
         )
+
+    if stage == "PAYROLL_SETTLEMENT":
+
+        proposals = shared_settlement_proposals(
+            current,
+            project,
+        )
+
+        if len(proposals) != 1:
+
+            reject(
+                "Complete independently verified payroll settlement first."
+            )
+
+        return proposals[0]
 
     if stage in (
         "CUSTOMER_ADVANCE",
@@ -642,6 +885,7 @@ def validate_shared_stage_shape(journal):
     identity = new_stage_identity(
         journal.prepared_by,
         journal.source_reference,
+        journal.accounting_date,
     )
 
     if identity is None:
@@ -701,6 +945,17 @@ def validate_shared_stage_before_approval(actor, journal):
     project, stage, source = (
         validate_shared_stage_shape(journal)
     )
+
+    if stage == "PAYROLL_SETTLEMENT":
+
+        if (
+            current.role != "CEO"
+            or journal.preparer_role != "COMPTROLLER"
+        ):
+
+            raise PermissionDenied(
+                "Payroll settlement requires Comptroller preparation and CEO approval."
+            )
 
     period = require_open_period(
         journal.accounting_date
@@ -792,6 +1047,14 @@ def validate_shared_stage_before_approval(actor, journal):
         if row["project_id"] == str(project.pk)
     ]
 
+    if stage == "PAYROLL_SETTLEMENT":
+
+        verify_settlement_dependencies(
+            project,
+            source,
+            selected,
+        )
+
     index = SHARED_COMMERCIAL_STAGES.index(stage)
 
     for prior in SHARED_COMMERCIAL_STAGES[:index]:
@@ -845,6 +1108,15 @@ def prepare_shared_accounting_stage(
 
         reject(
             "Unsupported shared accounting transaction stage."
+        )
+
+    if (
+        stage == "PAYROLL_SETTLEMENT"
+        and current.role != "COMPTROLLER"
+    ):
+
+        raise PermissionDenied(
+            "Comptroller settlement preparation is required."
         )
 
     if stage == "CUSTOMER_ADVANCE":
@@ -922,6 +1194,18 @@ def prepare_shared_accounting_stage(
             "Accounting transaction dependencies require review."
         )
 
+    if stage == "PAYROLL_SETTLEMENT":
+
+        verify_settlement_dependencies(
+            project,
+            assessment,
+            [
+                row
+                for item in report["projects"]
+                for row in item["rows"]
+            ],
+        )
+
     raw = [
         {
             key: row[key]
@@ -960,6 +1244,9 @@ def prepare_shared_accounting_stage(
             "INVOICE",
             "PROJECT_CONSUMPTION",
             "VENDOR_SETTLEMENT",
+        ),
+        _payroll_settlement_source=(
+            stage == "PAYROLL_SETTLEMENT"
         ),
         _project_cost_source=stage in (
             "REMAINING_EXPENSES",

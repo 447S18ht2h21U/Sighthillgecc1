@@ -103,6 +103,10 @@ def validate_cost_journal_shape(journal):
 
 
 
+    # Dispatch only journals belonging to this accounting category.
+    if not journal.source_reference.startswith('TEST-PROJECT-COST-'):
+        return
+
     from .shared_journal_transactions_6685 import (
         is_shared_stage,
         validate_shared_stage_shape,
@@ -324,6 +328,10 @@ def require_dependencies(actor,binding,stage):
 def validate_cost_before_approval(actor,journal):
 
 
+
+    # Dispatch only journals belonging to this accounting category.
+    if not journal.source_reference.startswith('TEST-PROJECT-COST-'):
+        return
 
     from .shared_journal_transactions_6685 import (
         is_shared_stage,

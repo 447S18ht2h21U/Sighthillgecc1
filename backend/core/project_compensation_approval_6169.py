@@ -161,6 +161,302 @@ def serialize_arrangement(arrangement):
     }
 
 
+
+def normalize_scoped_arrangement_terms(
+    actor,
+    rows,
+    *,
+    scope=None,
+    project_id=None,
+):
+    from .compensation_arrangement_scope_6707 import (
+        STANDARD,
+        PROJECT_SPECIFIC,
+        bind_scope,
+        normalize_scope,
+    )
+
+    require_management(actor)
+
+    if scope is None:
+        if project_id is not None:
+            raise ValidationError(
+                "Select an explicit project-specific arrangement."
+            )
+
+        # Preserve historical terms and fingerprints.
+        return normalize_terms(actor, rows)
+
+    normalized_scope = normalize_scope(
+        scope,
+        project_id,
+    )
+
+    project = None
+
+    if scope == PROJECT_SPECIFIC:
+        from .shared_project_eligibility_6703 import (
+            resolve_approved_project,
+        )
+
+        project = resolve_approved_project(
+            normalized_scope["project_id"],
+        )
+
+    terms = normalize_terms(
+        actor,
+        rows,
+        alternative_associates=True,
+    )
+
+    cashflow = [
+        row for row in terms["rows"]
+        if row["basis"] == "REMAINING_CASHFLOW"
+    ]
+
+    if project is not None:
+        if len(cashflow) != 1:
+            raise ValidationError(
+                "Project-specific terms require exactly one "
+                "assigned Sales Associate cashflow arrangement."
+            )
+
+        if cashflow[0].get("user_id") != str(
+            project.sales_associate_id
+        ):
+            raise ValidationError(
+                "Project-specific compensation must identify "
+                "the assigned Sales Associate."
+            )
+
+    return bind_scope(
+        terms,
+        scope=normalized_scope["scope"],
+        project_id=normalized_scope["project_id"],
+    )
+
+
+def approved_scope_conflict(effective_date, terms):
+    from .compensation_arrangement_scope_6707 import (
+        scope_key,
+    )
+
+    requested = scope_key(terms)
+
+    existing = ProjectCompensationArrangement.objects.filter(
+        effective_date=effective_date,
+        independent_approval__isnull=False,
+    )
+
+    for arrangement in existing:
+        # Verify the existing approval before trusting its scope.
+        verified = serialize_arrangement(arrangement)
+
+        if (
+            verified.get("status") != "APPROVED_FICTIONAL"
+            or verified.get("approval") is None
+            or verified.get("disposition") is not None
+        ):
+            raise ValidationError(
+                "Existing approved arrangement requires review."
+            )
+
+        if scope_key(verified["terms"]) == requested:
+            return True
+
+    return False
+
+
+
+def protect_retained_compensation(effective_date, terms):
+    # Protect all retained MSR versions, including historical versions.
+    # The existing financial administration lock must be held.
+
+    from .models import ProjectEvidence
+    from .compensation_arrangement_scope_6707 import (
+        STANDARD,
+        PROJECT_SPECIFIC,
+        scope_key,
+        parsed_date,
+    )
+
+    requested_scope, requested_project = scope_key(terms)
+
+    records = (
+        ProjectEvidence.objects
+        .filter(kind="PROJECT_COMPENSATION_6187")
+        .select_related("msr")
+        .order_by("msr_id", "pk")
+    )
+
+    seen = set()
+    arrangements = {}
+
+    for record in records:
+        project_id = str(record.msr.project_id)
+
+        if (
+            requested_scope == PROJECT_SPECIFIC
+            and requested_project != project_id
+        ):
+            continue
+
+        data = record.data
+
+        if (
+            not isinstance(data, dict)
+            or canonical_hash(data) != record.digest
+            or data.get("status")
+                != "RETAINED_FICTIONAL_CALCULATION"
+            or data.get("project_id") != project_id
+            or data.get("msr_id") != str(record.msr_id)
+            or data.get("retained_by")
+                != str(record.created_by_id)
+            or data.get("retained_by_role")
+                not in ("CEO", "COMPTROLLER")
+            or data.get("development_only") is not True
+        ):
+            raise ValidationError(
+                "Retained compensation evidence requires review."
+            )
+
+        if record.msr_id in seen:
+            raise ValidationError(
+                "Conflicting retained compensation calculations."
+            )
+
+        seen.add(record.msr_id)
+
+        calculation = data.get("calculation")
+
+        if not isinstance(calculation, dict):
+            raise ValidationError(
+                "Retained calculation evidence is missing."
+            )
+
+        content = {
+            key: value
+            for key, value in calculation.items()
+            if key != "calculation_digest"
+        }
+
+        if (
+            canonical_hash(content)
+                != calculation.get("calculation_digest")
+            or calculation.get("project_id") != project_id
+            or calculation.get("msr_id") != str(record.msr_id)
+            or calculation.get("development_only") is not True
+            or calculation.get("approved_arrangement_selected")
+                is not True
+        ):
+            raise ValidationError(
+                "Retained compensation calculation requires review."
+            )
+
+        for payload in (data, calculation):
+            for flag in (
+                "payroll_authorized",
+                "financial_posting_authorized",
+                "payment_release_authorized",
+                "project_completion_authorized",
+            ):
+                if payload.get(flag) is not False:
+                    raise ValidationError(
+                        "Unexpected retained financial authority."
+                    )
+
+        reference_date = parsed_date(
+            calculation.get("reference_date")
+        )
+
+        arrangement_id = calculation.get("arrangement_id")
+
+        if not arrangement_id:
+            raise ValidationError(
+                "Retained arrangement identity is missing."
+            )
+
+        if arrangement_id not in arrangements:
+            arrangement = (
+                ProjectCompensationArrangement.objects
+                .filter(pk=arrangement_id)
+                .first()
+            )
+
+            if arrangement is None:
+                raise ValidationError(
+                    "Retained compensation arrangement is missing."
+                )
+
+            arrangements[arrangement_id] = (
+                serialize_arrangement(arrangement)
+            )
+
+        retained = arrangements[arrangement_id]
+        approval = retained.get("approval")
+
+        if (
+            retained.get("status") != "APPROVED_FICTIONAL"
+            or retained.get("disposition") is not None
+            or approval is None
+            or retained.get("terms_digest")
+                != calculation.get("arrangement_digest")
+            or retained.get("version")
+                != calculation.get("arrangement_version")
+            or retained.get("effective_date")
+                != calculation.get("arrangement_effective_date")
+            or approval.get("approval_id")
+                != calculation.get("arrangement_approval_id")
+            or approval.get("evidence_digest")
+                != calculation.get("arrangement_approval_digest")
+        ):
+            raise ValidationError(
+                "Retained arrangement approval evidence differs."
+            )
+
+        retained_scope, retained_project = scope_key(
+            retained["terms"]
+        )
+
+        retained_date = parsed_date(
+            retained["effective_date"]
+        )
+
+        if retained_date > reference_date:
+            raise ValidationError(
+                "Retained compensation effective date differs."
+            )
+
+        if (
+            retained_scope == PROJECT_SPECIFIC
+            and retained_project != project_id
+        ):
+            raise ValidationError(
+                "Retained project compensation identity differs."
+            )
+
+        if effective_date > reference_date:
+            continue
+
+        if (
+            retained_scope == PROJECT_SPECIFIC
+            and requested_scope == STANDARD
+        ):
+            continue
+
+        if (
+            requested_scope == retained_scope
+            and effective_date < retained_date
+        ):
+            continue
+
+        raise ValidationError(
+            "This arrangement would affect a retained project "
+            "compensation calculation. Use the separately "
+            "reviewed historical correction process."
+        )
+
+
 @transaction.atomic
 def submit_arrangement(
     *,
@@ -169,6 +465,8 @@ def submit_arrangement(
     rows,
     explanation,
     fictional_confirmed,
+    scope=None,
+    project_id=None,
 ):
     require_management(actor)
 
@@ -196,12 +494,22 @@ def submit_arrangement(
 
     require_management(actor)
 
-    terms = normalize_terms(actor, rows)
+    terms = normalize_scoped_arrangement_terms(
+        actor,
+        rows,
+        scope=scope,
+        project_id=project_id,
+    )
 
-    if ProjectCompensationArrangement.objects.filter(
-        effective_date=effective_date,
-        independent_approval__isnull=False,
-    ).exists():
+    protect_retained_compensation(
+        effective_date,
+        terms,
+    )
+
+    if approved_scope_conflict(
+        effective_date,
+        terms,
+    ):
         raise ValidationError(
             "An approved arrangement already exists for this date. "
             "Historical correction requires separate review."
@@ -316,10 +624,10 @@ def approve_arrangement(
             "This arrangement has already been approved."
         )
 
-    if ProjectCompensationArrangement.objects.filter(
-        effective_date=arrangement.effective_date,
-        independent_approval__isnull=False,
-    ).exists():
+    if approved_scope_conflict(
+        arrangement.effective_date,
+        arrangement.terms,
+    ):
         raise ValidationError(
             "Another arrangement is approved for this date."
         )
@@ -338,15 +646,35 @@ def approve_arrangement(
         for row in arrangement.terms["rows"]
     ]
 
-    current_terms = normalize_terms(
-        actor, submitted_rows
+    from .compensation_arrangement_scope_6707 import (
+        SCOPE_KEY,
+        scope_from_terms,
     )
+
+    if SCOPE_KEY in arrangement.terms:
+        scope = scope_from_terms(arrangement.terms)
+
+        current_terms = normalize_scoped_arrangement_terms(
+            actor,
+            submitted_rows,
+            scope=scope["scope"],
+            project_id=scope["project_id"],
+        )
+    else:
+        current_terms = normalize_terms(
+            actor, submitted_rows
+        )
 
     if current_terms != arrangement.terms:
         raise ValidationError(
             "Recipient identity or compensation terms changed. "
             "Prepare a new arrangement."
         )
+
+    protect_retained_compensation(
+        arrangement.effective_date,
+        arrangement.terms,
+    )
 
     approval = ProjectCompensationArrangementApproval(
         arrangement=arrangement,
@@ -395,9 +723,16 @@ def select_arrangement(
     *,
     effective_on,
     known_at,
+    project_id=None,
 ):
-    require_management(actor)
+    """Resolve independently approved compensation terms.
 
+    Existing callers retain standard arrangement selection.
+    Project-aware callers may select an applicable approved
+    exception without affecting unrelated projects.
+    """
+
+    require_management(actor)
     validate_effective_date(effective_on)
 
     if (
@@ -409,6 +744,26 @@ def select_arrangement(
             "Timezone-aware approval cutoff required."
         )
 
+    from .compensation_arrangement_scope_6707 import (
+        PROJECT_SPECIFIC,
+        project_identity,
+        scope_from_terms,
+        select_applicable_arrangement,
+    )
+
+    selected_project = (
+        project_identity(project_id)
+        if project_id is not None
+        else None
+    )
+
+    if selected_project is not None:
+        from .shared_project_eligibility_6703 import (
+            resolve_approved_project,
+        )
+
+        resolve_approved_project(selected_project)
+
     candidates = list(
         ProjectCompensationArrangement.objects.filter(
             effective_date__lte=effective_on,
@@ -416,20 +771,49 @@ def select_arrangement(
         ).order_by("-effective_date", "-version")
     )
 
-    if not candidates:
-        return None
+    applicable = []
 
-    latest = candidates[0]
+    for arrangement in candidates:
+        scope = scope_from_terms(arrangement.terms)
 
-    matching = [
-        arrangement
-        for arrangement in candidates
-        if arrangement.effective_date == latest.effective_date
+        if (
+            scope["scope"] == PROJECT_SPECIFIC
+            and scope["project_id"] != selected_project
+        ):
+            continue
+
+        applicable.append(arrangement)
+
+    if selected_project is None:
+        # Preserve the original standard selection contract.
+        if not applicable:
+            return None
+
+        latest = applicable[0]
+
+        matching = [
+            arrangement
+            for arrangement in applicable
+            if arrangement.effective_date == latest.effective_date
+        ]
+
+        if len(matching) != 1:
+            raise ValidationError(
+                "Ambiguous effective compensation arrangements."
+            )
+
+        return serialize_arrangement(latest)
+
+    # Verify retained arrangement and approval evidence using
+    # the existing serializer before applying precedence.
+    verified = [
+        serialize_arrangement(arrangement)
+        for arrangement in applicable
     ]
 
-    if len(matching) != 1:
-        raise ValidationError(
-            "Ambiguous effective compensation arrangements."
-        )
-
-    return serialize_arrangement(latest)
+    return select_applicable_arrangement(
+        verified,
+        project_id=selected_project,
+        effective_on=effective_on,
+        known_at=known_at,
+    )

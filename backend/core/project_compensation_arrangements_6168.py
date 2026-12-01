@@ -151,7 +151,7 @@ def available_recipients(actor):
     return result
 
 
-def normalize_terms(actor, rows):
+def normalize_terms(actor, rows, *, alternative_associates=False):
     require_management(actor)
 
     if (
@@ -167,6 +167,8 @@ def normalize_terms(actor, rows):
     seen = set()
     gross_rate = Decimal("0")
     cashflow_rate = Decimal("0")
+    individual_cashflow_rates = {}
+    cashflow_recipient_types = {}
 
     expected_keys = {
         "identity_type",
@@ -215,6 +217,49 @@ def normalize_terms(actor, rows):
                 else:
                     cashflow_rate += normalized
 
+                    if alternative_associates:
+                        if identity["identity_type"] != "EMPLOYEE":
+                            raise ValidationError(
+                                "Alternative Sales Associate terms "
+                                "must identify individual employees."
+                            )
+
+                        employee = Employee.objects.filter(
+                            pk=identity["identity_id"],
+                            status="ACTIVE",
+                        ).select_related("user").first()
+
+                        if (
+                            employee is None
+                            or employee.user is None
+                            or not employee.employee_number.startswith(
+                                "FICTIONAL-"
+                            )
+                        ):
+                            raise ValidationError(
+                                "Active fictional Sales Associate "
+                                "identity required."
+                            )
+
+                        if employee.user.role not in ("SA", "SALES_ASSOCIATE"):
+                            raise ValidationError(
+                                "Alternative cashflow terms require "
+                                "a Sales Associate."
+                            )
+
+                        identifier = identity["identity_id"]
+
+                        if identifier in individual_cashflow_rates:
+                            raise ValidationError(
+                                "Duplicate Sales Associate terms."
+                            )
+
+                        individual_cashflow_rates[identifier] = normalized
+
+                        cashflow_recipient_types[identifier] = (
+                            identity["identity_type"]
+                        )
+
             elif basis == "FIXED_PROJECT_AMOUNT":
                 if category not in FIXED_CATEGORIES:
                     raise ValidationError(
@@ -259,7 +304,22 @@ def normalize_terms(actor, rows):
             "Gross profit percentages exceed 100%."
         )
 
-    if cashflow_rate > Decimal("100"):
+    if alternative_associates:
+        if any(
+            rate > Decimal("100")
+            for rate in individual_cashflow_rates.values()
+        ):
+            raise ValidationError(
+                "An individual Sales Associate percentage exceeds 100%."
+            )
+
+        # Alternative employee rates do not accumulate on one project.
+        cashflow_rate = max(
+            individual_cashflow_rates.values(),
+            default=Decimal("0"),
+        )
+
+    elif cashflow_rate > Decimal("100"):
         raise ValidationError(
             "Cashflow percentages exceed 100%."
         )
