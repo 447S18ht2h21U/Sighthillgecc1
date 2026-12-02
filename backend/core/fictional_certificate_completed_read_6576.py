@@ -78,10 +78,12 @@ def require(condition, message):
         raise ValidationError(message)
 
 
-def source(actor, project_id):
+def source(actor, project_id, *, retained_only=False):
 
     actor, project, msr, binding, expected = (
-        direct.current_source(actor, project_id)
+        direct.current_source(
+            actor, project_id, retained_only=retained_only
+        )
     )
 
     direct.retirement_record(msr, binding)

@@ -103,6 +103,9 @@ def current_source(actor, project_id, phase="draft"):
         require_controls()
     elif phase == "send":
         require_send_controls()
+    elif phase == "retained":
+        # Local reconstruction of previously retained evidence.
+        pass
     else:
         raise PermissionDenied(
             "Unsupported certificate document phase."

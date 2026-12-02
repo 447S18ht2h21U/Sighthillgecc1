@@ -365,7 +365,17 @@ class MSRViewSet(viewsets.ReadOnlyModelViewSet):
         reason = request.data.get('reason', '')
         if not isinstance(reason, str) or len(reason) > 2000:
             raise ValidationError('Invalid reason.')
-        result = transition(request.user, item.id, request.data.get('action'), request.data.get('expected_sequence'), snapshot=request.data.get('snapshot'), reason=reason)
+        result = transition(
+            request.user,
+            item.id,
+            request.data.get('action'),
+            request.data.get('expected_sequence'),
+            snapshot=request.data.get('snapshot'),
+            reason=reason,
+            customer_confirmations=request.data.get(
+                'customer_confirmations'
+            ),
+        )
         return Response(MSRSerializer(result).data)
 
 class AuditViewSet(viewsets.ReadOnlyModelViewSet):

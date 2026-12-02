@@ -192,9 +192,11 @@ def approved_payload(context, definition):
     return payload
 
 
-def current_source(actor, project_id):
+def current_source(actor, project_id, *, retained_only=False):
     actor, project, msr, context, definition = (
-        historical_send.current_source(actor, project_id)
+        historical_send.current_source(
+            actor, project_id, retained_only=retained_only
+        )
     )
 
     require(

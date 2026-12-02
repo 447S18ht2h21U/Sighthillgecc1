@@ -2,30 +2,36 @@ import { useEffect, useState } from 'react';
 import { VerificationEvidence, ReleaseReview } from './ReleaseReview';
 import { SandboxPackage } from './SandboxPackage';
 const LICENSE_STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(' ');
-type AdultEvidence = {recorded:boolean;synthetic?:boolean;synthetic_available?:boolean;evidence_id?:string;employee_id?:string;state_of_issue?:string;approved_msr_id?:string;timestamp?:string};
+type AdultEvidence = {recorded:boolean;source?:string;employee_name?:string;age_category?:string;synthetic?:boolean;synthetic_available?:boolean;evidence_id?:string;employee_id?:string;state_of_issue?:string;approved_msr_id?:string;timestamp?:string};
 type Signer ={id:string;name:string;email:string;role:string};
 type Plan = {id:string;group:string;review:{msr_version:number;customer:{name:string;email:string};gecc:{name:string;email:string;role:string};substitute_reason:string;envelope_preview:{recipients:{signers:{routingOrder:string;name:string;email:string}[]}}};release:{status:string;release_blockers:string[]}};
 type API = <T>(path:string, method?:string, data?:unknown)=>Promise<T>;
-export function SigningReview({projectId,msrId,actorRole,finance,workflowIntent,active,approver,comptroller,actorId,busy,api,run}:{projectId:string;msrId?:string;actorRole:string;finance?:string;workflowIntent?:'none'|'completion';active:boolean;approver:boolean;comptroller:boolean;actorId:string;busy:boolean;api:API;run:(job:()=>Promise<void>)=>Promise<void>}){
+export function SigningReview({projectId,msrId,actorRole,finance,workflowIntent,active,approver,comptroller,actorId,approvedCustomerName,approvedCustomerEmail,busy,api,run}:{projectId:string;msrId?:string;actorRole:string;finance?:string;workflowIntent?:'none'|'completion';active:boolean;approver:boolean;comptroller:boolean;actorId:string;approvedCustomerName?:string;approvedCustomerEmail?:string;busy:boolean;api:API;run:(job:()=>Promise<void>)=>Promise<void>}){
  const [adultEvidence,setAdultEvidence]=useState<AdultEvidence>({recorded:false});
  const [adultState,setAdultState]=useState('');
  const [adultConfirmed,setAdultConfirmed]=useState(false);
  const [adultError,setAdultError]=useState('');
  const [saveError,setSaveError]=useState('');
  const [authorityConfirmed,setAuthorityConfirmed]=useState(false);
- const [customerName,setCustomerName]=useState('');
- const [customerEmail,setCustomerEmail]=useState('');
+ const [customerName,setCustomerName]=useState(approvedCustomerName||'');
+ const [customerEmail,setCustomerEmail]=useState(approvedCustomerEmail||'');
  const [geccSigner,setGeccSigner]=useState('');
  useEffect(()=>{
-  setCustomerName('');
-  setCustomerEmail('');
+  setCustomerName(approvedCustomerName||'');
+  setCustomerEmail(approvedCustomerEmail||'');
   setGeccSigner('');
   setAuthorityConfirmed(false);
   setSaveError('');
- },[projectId,msrId]);
+ },[projectId,msrId,approvedCustomerName,approvedCustomerEmail]);
  const [plans,setPlans]=useState<Plan[]>([]),[signers,setSigners]=useState<Signer[]>([]),[group,setGroup]=useState(workflowIntent==='completion' && finance ? `COMPLETION_${finance}` : 'COMMERCIAL'),[loadError,setLoadError]=useState('');
  useEffect(()=>{let cancelled=false;setPlans([]);setLoadError('');api<Plan[]>(`projects/${projectId}/signing-reviews/`).then(p=>{if(!cancelled)setPlans(p);}).catch(e=>{if(!cancelled)setLoadError(e.message);});return()=>{cancelled=true;};},[projectId,msrId,active,api]);
- useEffect(()=>{let cancelled=false;setSigners([]);if(approver)api<Signer[]>(`projects/${projectId}/signing-candidates/?group=${group}`).then(p=>{if(!cancelled)setSigners(p);}).catch(e=>{if(!cancelled)setLoadError(e.message);});return()=>{cancelled=true;};},[projectId,group,approver,api]);
+ useEffect(()=>{let cancelled=false;setSigners([]);if(approver)api<Signer[]>(`projects/${projectId}/signing-candidates/?group=${group}`).then(p=>{if(!cancelled){
+       setSigners(p);
+       if(group==='COMMERCIAL' && actorRole==='SALES_MANAGER'){
+         const eligible=p.find(s=>s.id===actorId && s.role==='SALES_MANAGER' && s.name.trim() && s.email.trim());
+         if(eligible)setGeccSigner(current=>current||eligible.id);
+       }
+     }}).catch(e=>{if(!cancelled)setLoadError(e.message);});return()=>{cancelled=true;};},[projectId,group,approver,actorRole,actorId,api]);
  useEffect(()=>{
   let cancelled=false;
   setAdultEvidence({recorded:false});
@@ -45,7 +51,14 @@ export function SigningReview({projectId,msrId,actorRole,finance,workflowIntent,
  <strong>Adult Customer Verification - In-person sale</strong>
  {adultError&&<p role="alert">{adultError}</p>}
  {adultEvidence.recorded
-  ? <p role="status">{adultEvidence.synthetic ? 'SYNTHETIC TEST EVIDENCE ? no actual ID inspection. ' : 'Recorded for this approved MSR. '}State of issue: {adultEvidence.state_of_issue}. Employee: {adultEvidence.employee_id}. Recorded: {adultEvidence.timestamp ? new Date(adultEvidence.timestamp).toLocaleString() : 'Timestamp unavailable'}. No license number stored.</p>
+  ? adultEvidence.source==='APPROVED_MSR'
+   ? <p role="status" style={{color:'#087F75',fontWeight:600}}>
+      Customer age verification completed in the approved MSR.
+      {' '}{adultEvidence.age_category==='AGE_65_OR_OLDER'?'65 years or older.':'18-64 years old.'}
+      {' '}Verified by {adultEvidence.employee_name||'the assigned Sales Associate'}.
+      {' '}{adultEvidence.timestamp?new Date(adultEvidence.timestamp).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET.':''}
+     </p>
+   : <p role="status">{adultEvidence.synthetic ? 'SYNTHETIC TEST EVIDENCE ? no actual ID inspection. ' : 'Recorded for this approved MSR. '}State of issue: {adultEvidence.state_of_issue}. Employee: {adultEvidence.employee_id}. Recorded: {adultEvidence.timestamp ? new Date(adultEvidence.timestamp).toLocaleString() : 'Timestamp unavailable'}. No license number stored.</p>
   : actorRole==='SALES_ASSOCIATE'
    ? adultEvidence.synthetic_available
     ? <div>
@@ -62,8 +75,10 @@ export function SigningReview({projectId,msrId,actorRole,finance,workflowIntent,
  <p className="muted">This verifies an adult-ID review only. Customer signing authority and DocuSign evidence remain separate requirements.</p>
  </section>}
  {msrId&&active&&approver&&<form key={`${projectId}-${msrId}-${group}`} onSubmit={e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.currentTarget));
-if(group==='COMMERCIAL' && (!adultEvidence.recorded || !adultEvidence.evidence_id || !authorityConfirmed)) return;
-data.authority_note=adultEvidence.recorded
+if(group==='COMMERCIAL' && (!adultEvidence.recorded || (!adultEvidence.evidence_id && adultEvidence.source!=='APPROVED_MSR') || !authorityConfirmed)) return;
+data.authority_note=adultEvidence.source==='APPROVED_MSR'
+ ? 'Assigned Sales Associate age attestation retained in the approved MSR. Customer signing authority is confirmed separately.'
+ : adultEvidence.recorded
  ? (adultEvidence.synthetic ? 'SYNTHETIC TEST EVIDENCE reference: ' : 'Assigned Sales Associate adult-ID attestation reference: ') + adultEvidence.evidence_id +
    '. Customer signing authority is recorded separately from adult verification.'
  : 'Customer signing authority requires separate independent approval; no in-person adult attestation asserted.';
@@ -88,7 +103,7 @@ setSaveError('');
   }
  });}}><div className="grid">
  <label>Signing workflow<select aria-label="Signing workflow" value={group} onChange={e=>{setGroup(e.target.value);setLoadError('');setSaveError('');setGeccSigner('');setAuthorityConfirmed(false);}}><option value="COMMERCIAL">Contract and invoice — customer first</option>{finance&&<option value={`COMPLETION_${finance}`}>Completion certificate — GECC first</option>}</select></label>
- <label>Customer signer full name<input name="customer_name" maxLength={250} value={customerName} onChange={e=>setCustomerName(e.target.value)} required/></label><label>Customer signer email<input name="customer_email" type="email" maxLength={254} value={customerEmail} onChange={e=>setCustomerEmail(e.target.value)} required/></label>
+ <label>Customer signer full name<input name="customer_name" maxLength={250} value={customerName} onChange={e=>{setCustomerName(e.target.value);setAuthorityConfirmed(false);}} required/></label><label>Customer signer email<input name="customer_email" type="email" maxLength={254} value={customerEmail} onChange={e=>{setCustomerEmail(e.target.value);setAuthorityConfirmed(false);}} required/></label>
  <label>GECC signer<select name="gecc_signer" aria-label="GECC signer" required value={geccSigner} onChange={e=>setGeccSigner(e.target.value)}><option value="">Choose signer</option>{signers.filter(s=>s.name).map(s=><option key={s.id} value={s.id}>{s.name} · {s.role.replaceAll('_',' ')}</option>)}</select></label>
 
  {group!=='COMMERCIAL'&&<label>Installation Manager unavailable — substitute reason<textarea name="substitute_reason" maxLength={2000} placeholder="Required when the Comptroller signs in place of the Installation Manager."/></label>}

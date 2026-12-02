@@ -118,6 +118,10 @@ def provider_context(*, actor, project_id, phase="draft"):
         require_draft_controls()
     elif phase == "send":
         require_send_controls()
+    elif phase == "retained":
+        # Reconstruct previously retained evidence only.
+        # No claim, transmission or provider authorization.
+        pass
     else:
         raise PermissionDenied(
             "Unsupported protected provider phase."

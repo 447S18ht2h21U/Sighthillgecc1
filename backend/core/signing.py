@@ -181,7 +181,10 @@ def record_customer_representation(actor, record, customer, adult_evidence):
 
 def validate_plan_customer_representation(plan):
     from .models import AuditEvent
-    from .adult_customer_verification_5401 import ACTION, SYNTHETIC_ACTION
+    from .adult_customer_verification_5401 import (
+        ACTION, SYNTHETIC_ACTION, MSR_REFERENCE_ACTION,
+        validate_msr_age_reference,
+    )
 
     review = plan.review
     project = plan.msr.project
@@ -222,6 +225,17 @@ def validate_plan_customer_representation(plan):
         action=SYNTHETIC_ACTION if synthetic else ACTION,
         payload__approved_msr_id=str(plan.msr_id),
     ).first()
+
+    if adult is None and not synthetic:
+        adult = AuditEvent.objects.filter(
+            pk=adult_id,
+            entity_id=project.pk,
+            action=MSR_REFERENCE_ACTION,
+            payload__approved_msr_id=str(plan.msr_id),
+        ).first()
+
+        if adult is not None:
+            validate_msr_age_reference(adult, project, plan.msr)
 
     if adult is None:
         raise ValidationError("Customer adult verification is missing.")
@@ -291,13 +305,31 @@ def prepare(actor, msr_id, data):
     customer_representation = None
     adult_evidence = None
     if group == 'COMMERCIAL':
-        from .adult_customer_verification_5401 import verified_row
-        adult_evidence = verified_row(project)
+        from .adult_customer_verification_5401 import signing_age_reference
+        adult_evidence = signing_age_reference(actor, project, record)
         if adult_evidence is None:
             raise ValidationError(
                 'Commercial signing review requires the assigned Sales '
                 'Associate adult-ID verification for this approved MSR.'
             )
+    if group == 'COMMERCIAL':
+        from .adult_customer_verification_5401 import MSR_REFERENCE_ACTION
+        if adult_evidence.action == MSR_REFERENCE_ACTION:
+            expected_name = str(
+                record.snapshot.get("contact") or record.snapshot.get("customer") or ""
+            ).strip()
+            expected_email = str(
+                record.snapshot.get("customer_email") or ""
+            ).strip()
+            if (
+                customer["name"].casefold() != expected_name.casefold()
+                or customer["email"].casefold() != expected_email.casefold()
+            ):
+                raise ValidationError(
+                    "The reviewed signer must match the approved customer contact. "
+                    "A different signer requires separately verified evidence."
+                )
+
     if group == 'COMMERCIAL' and data.get('customer_authority_confirmed') is True:
         customer_representation = record_customer_representation(
             actor, record, customer, adult_evidence

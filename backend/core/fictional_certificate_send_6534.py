@@ -84,15 +84,18 @@ SENT_STATUSES = {
 }
 
 
-def original_source_6554(actor, project_id):
+def original_source_6554(
+    actor, project_id, *, retained_only=False
+):
 
-    require_send_controls()
+    if not retained_only:
+        require_send_controls()
 
     actor, project, msr, original, definition = (
         document.current_source(
             actor,
             project_id,
-            phase="send",
+            phase="retained" if retained_only else "send",
         )
     )
 
@@ -160,10 +163,12 @@ def original_source_6554(actor, project_id):
 
 
 
-def current_source(actor, project_id):
+def current_source(actor, project_id, *, retained_only=False):
     """Resolve the controlling review without modifying historical evidence."""
     actor, project, msr, context, definition = (
-        original_source_6554(actor, project_id)
+        original_source_6554(
+            actor, project_id, retained_only=retained_only
+        )
     )
 
     pending = retained_reconciliation_legacy_6554(

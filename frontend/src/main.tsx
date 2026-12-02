@@ -387,7 +387,85 @@ function App(){
     if (!user || !['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)) return;
     await run(() => openProjectDetail(id));
   }
- async function change(action:string){if(!selected?.pending)return;setMsrFeedback('');await api(`msrs/${selected.pending.id}/transition/`,'POST',{action,expected_sequence:selected.pending.edit_sequence,snapshot,reason});await refresh(selected.id);if(action==='edit')setMsrFeedback('Draft saved successfully.');}
+ const confirmationItems6793 = [
+   ['customer_contact_confirmed',
+    'I have spoken directly with the customer and confirmed their contact information.'],
+   ['scope_of_work_confirmed',
+    'The customer agrees to the proposed Scope of Work.'],
+   ['price_and_payment_terms_confirmed',
+    'The customer agrees to the selling price and payment terms.'],
+   ['customer_signing_authority_confirmed',
+    'The customer confirms that they have authority to enter into the Contract.'],
+   ['msr_contents_approved',
+    'I have reviewed the MSR and approve its contents.'],
+ ] as const;
+
+ const [customerConfirmations6793,setCustomerConfirmations6793] =
+   useState<Record<string,boolean>>({});
+
+ const [confirmationErrors6793,setConfirmationErrors6793] =
+   useState(false);
+
+ useEffect(()=>{
+   setCustomerConfirmations6793({});
+   setConfirmationErrors6793(false);
+ },[
+   selected?.id,
+   selected?.pending?.id,
+   selected?.pending?.edit_sequence,
+   user?.id,
+ ]);
+
+ async function change(action:string){
+   if(!selected?.pending)return;
+
+   const routineApproval =
+     action==='approve' && user?.role==='SALES_MANAGER';
+
+   if(routineApproval){
+     const missing=confirmationItems6793.filter(
+       ([key])=>customerConfirmations6793[key]!==true
+     );
+
+     if(missing.length){
+       setConfirmationErrors6793(true);
+       const first=document.getElementById(
+         'approval-6793-'+missing[0][0]
+       );
+       first?.scrollIntoView({block:'center'});
+       first?.focus();
+       return;
+     }
+   }
+
+   setMsrFeedback('');
+
+   await api(
+     `msrs/${selected.pending.id}/transition/`,
+     'POST',
+     {
+       action,
+       expected_sequence:selected.pending.edit_sequence,
+       snapshot,
+       reason,
+       ...(routineApproval
+         ?{customer_confirmations:customerConfirmations6793}
+         :{}),
+     }
+   );
+
+   await refresh(selected.id);
+
+   if(action==='edit'){
+     setMsrFeedback('Draft saved successfully.');
+   }
+
+   if(routineApproval){
+     setMsrFeedback(
+       'MSR approved. Invoice and Contract prepared and submitted for Comptroller review. No documents have been sent to the customer.'
+     );
+   }
+ }
 
  function returnHome5726(){
    if(busy) return;
@@ -2019,20 +2097,8 @@ function App(){
   <p style={{whiteSpace:'pre-wrap'}}>
     {snapshot.scope||'Not entered'}
   </p>
-  <p><strong>Equipment lines:</strong> {snapshot.equipment.length}</p>
-  <p><strong>Material lines:</strong> {snapshot.materials.length}</p>
-  <p><strong>Base price:</strong> ${snapshot.base_price}</p>
-  <p><strong>Total price:</strong> ${snapshot.total_price}</p>
-   {!(Number(snapshot.total_price)>0)&&
-     <p role="alert" style={{fontWeight:700,color:"#8A3B16"}}>
-       Enter a total project price greater than $0 before
-       submitting for approval.
-     </p>}
-  <p><strong>Financing:</strong> {snapshot.financing_type==='FINANCED'?'Financed':snapshot.financing_type==='NON_FINANCED'?'Non-financed':'Not selected'}</p>
-  <p><strong>Payment arrangement:</strong>
-    {' '+(snapshot.payment_option==='100_PERCENT_COMPLETION'?'100% upon completion':snapshot.payment_option==='50_PERCENT_DEPOSIT'?'50% deposit before installation; balance after installation':snapshot.payment_option==='OTHER_APPROVAL_REQUIRED'?'Other terms - additional approval required':'Not selected')}
-  </p>
-  <p className="muted">
+  <CommercialReview6795 data={snapshot}/>
+   <p className="muted">
     Saving a draft does not submit or approve this record.
   </p>
  </section>}
@@ -2053,6 +2119,90 @@ function App(){
         Save manager correction
       </button>}
     {selected.state!=='CANCELLED'&&selected.pending.status==='SUBMITTED'&&approver&&<>
+      {user.role==='SALES_MANAGER'&&
+       selected.pending.prepared_by!==user.id&&
+       selected.pending.created_by!==user.id&&
+       <section style={{
+         width:'100%',
+         border:'2px solid #C39A58',
+         borderRadius:8,
+         padding:18,
+         margin:'12px 0',
+         background:'#F7F8F5'
+       }}>
+         <h3>Customer confirmation and MSR approval</h3>
+         <p>Speak directly with the customer before approving this MSR.</p>
+         <CommercialReview6795 data={selected.pending.snapshot}/>
+         <p><strong>Customer:</strong>{' '}
+           {selected.pending.snapshot.contact||
+            selected.pending.snapshot.customer}</p>
+         <p><strong>Email:</strong>{' '}
+           {selected.pending.snapshot.customer_email}</p>
+         <p><strong>Total selling price:</strong>{' '}
+           {Number(selected.pending.snapshot.total_price)
+             .toLocaleString('en-US',{
+               style:'currency',currency:'USD'
+             })}</p>
+         {confirmationErrors6793&&
+          confirmationItems6793.some(
+            ([key])=>customerConfirmations6793[key]!==true
+          )&&
+          <p role="alert" className="error">
+            Complete the required confirmations before approving.
+          </p>}
+         {confirmationItems6793.map(([key,label])=>{
+           const missing=confirmationErrors6793&&
+             customerConfirmations6793[key]!==true;
+           return <div key={key} style={{
+             border:missing?'1px solid #B42318':'1px solid transparent',
+             borderRadius:5,
+             padding:8,
+             marginBottom:5
+           }}>
+             <label style={{
+               display:'flex',
+               alignItems:'flex-start',
+               gap:10
+             }}>
+               <input
+                 id={'approval-6793-'+key}
+                 type="checkbox"
+                 checked={customerConfirmations6793[key]===true}
+                 aria-required="true"
+                 aria-invalid={missing||undefined}
+                 disabled={busy}
+                 style={{
+                   width:'auto',
+                   flex:'0 0 auto',
+                   margin:'3px 0 0'
+                 }}
+                 onChange={event=>
+                   setCustomerConfirmations6793(current=>({
+                     ...current,
+                     [key]:event.target.checked
+                   }))
+                 }
+               />
+               <span>{label}{' '}
+                 <span aria-hidden="true" style={{color:'#B42318'}}>*</span>
+               </span>
+             </label>
+             {missing&&
+              <small style={{color:'#B42318'}}>
+                Confirmation required.
+              </small>}
+           </div>;
+         })}
+         <p className="muted">
+           Customer signing authority is recorded as the customer's
+           representation, not independent verification of legal ownership.
+         </p>
+         <p>
+           VERIDIAN will prepare the Invoice and Contract and
+           submit the documents for Comptroller review.
+           No documents are sent to the customer at this stage.
+         </p>
+       </section>}
       <button
         disabled={busy||
           selected.pending.prepared_by===user.id||
@@ -2064,7 +2214,9 @@ function App(){
             : undefined
         }
         onClick={()=>void run(()=>change('approve'))}>
-        Approve version
+        {user.role==='SALES_MANAGER'
+          ?'Approve MSR'
+          :'Approve version'}
       </button><button disabled={busy||!reason.trim()||selected.pending.prepared_by===user.id||selected.pending.created_by===user.id} className="quiet" onClick={()=>void run(()=>change('reject'))}>Reject with reason</button></>}</div></>:<p className="muted">The approved record is locked. Create a revision to change any commercial field.</p>}{msrFeedback&&<p role="status" aria-live="polite" style={{color:"#087F75",fontWeight:700}}>{msrFeedback}</p>}{error&&<p role="alert" className="error">{error}</p>}
  {(user.role!=='SALES_ASSOCIATE'||msrStep5696D==='review'||(!selected.pending&&selected.current_approved))&&<label>Review note / revision reason<textarea aria-label="Review note / revision reason" value={reason} onChange={e=>setReason(e.target.value)}/></label>}{selected.state!=='CANCELLED'&&selected.current_approved&&!selected.pending&&<button disabled={busy||!reason.trim()} onClick={()=>void run(async()=>{await api(`projects/${selected.id}/revision/`,'POST',{reason,expected_approved_id:selected.current_approved!.id});await refresh(selected.id);})}>Create revision</button>}
  {(user.role!=='SALES_ASSOCIATE'||
@@ -2218,11 +2370,169 @@ function App(){
     run={run}
   />}
 {selected.id==='f8a385b5-8e46-4c0c-886a-f8b6d2fc8d05' && selected.current_approved?.id==='f555e52f-ae97-4342-982f-dbd42fb0fa62' && selected.state!=='CANCELLED' && ['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role) && <FictionalPaymentException5928 key={user.id} api={api} actorRole={user.role}/>}
-<div id="journey-signing-5519"><SigningReview key={`${selected.id}-${selected.current_approved?.id}`} projectId={selected.id} msrId={selected.current_approved?.id} actorRole={user.role} workflowIntent={workflowIntent} finance={selected.current_approved?.snapshot.financing_type} active={selected.state!=='CANCELLED'} approver={approver} comptroller={user.role==='COMPTROLLER'} actorId={user.id} busy={busy} api={api} run={run}/></div>
+<div id="journey-signing-5519"><SigningReview key={`${selected.id}-${selected.current_approved?.id}`} projectId={selected.id} msrId={selected.current_approved?.id} actorRole={user.role} workflowIntent={workflowIntent} finance={selected.current_approved?.snapshot.financing_type} active={selected.state!=='CANCELLED'} approver={approver} comptroller={user.role==='COMPTROLLER'} actorId={user.id} approvedCustomerName={selected.current_approved?.snapshot.contact||selected.current_approved?.snapshot.customer} approvedCustomerEmail={selected.current_approved?.snapshot.customer_email} busy={busy} api={api} run={run}/></div>
   </>}
  {approver&&<button className="quiet" disabled={busy||!reason.trim()} onClick={()=>void run(async()=>{await api(`projects/${selected.id}/state/`,'POST',{action:selected.state==='CANCELLED'?'reopen':'cancel',reason,expected_state:selected.state});await refresh(selected.id);})}>{selected.state==='CANCELLED'?'Reopen project':'Cancel project'}</button>}
  </section></>}</article></div>}<BrandedFooter versionLabel={APP_VERSION_LABEL} /></main></>;
 }
 function Lines({title,items,onChange}:{title:string;items:Line[];onChange:(items:Line[])=>void}){return <div><h3>{title}</h3>{items.map((item,i)=><div className="line" key={i}><label>Description<input value={item.description} onChange={e=>onChange(items.map((x,n)=>n===i?{...x,description:e.target.value}:x))}/></label><label>Quantity<input value={item.quantity} onChange={e=>onChange(items.map((x,n)=>n===i?{...x,quantity:e.target.value}:x))}/></label><button type="button" className="quiet" onClick={()=>onChange(items.filter((_,n)=>n!==i))}>Remove</button></div>)}<button type="button" className="quiet" onClick={()=>onChange([...items,{description:'',quantity:'1'}])}>Add {title.toLowerCase()} item</button></div>;}
+
+function CommercialReview6795({data}:{data:Snapshot}){
+  const money=(value:unknown)=>{
+    const amount=Number(value);
+    return value!==null&&value!==undefined&&String(value).trim()&&Number.isFinite(amount)
+      ?amount.toLocaleString('en-US',{
+        style:'currency',currency:'USD'
+      })
+      :'Not entered';
+  };
+
+  const display=(row:Record<string,unknown>,...keys:string[])=>{
+    for(const key of keys){
+      const value=row[key];
+      if(typeof value==='string'&&value.trim())return value;
+      if(typeof value==='number')return String(value);
+    }
+    return '';
+  };
+
+  const total=Number(data.total_price);
+
+  const validTotal=Boolean(
+    String(data.total_price??'').trim()
+  )&&Number.isFinite(total)&&total>=0;
+
+  const totalCents=validTotal?Math.round(total*100):0;
+
+  const standardDeposit=data.payment_option==='50_PERCENT_DEPOSIT';
+  const completionOnly=data.payment_option==='100_PERCENT_COMPLETION';
+
+  const depositCents=standardDeposit
+    ?Math.round(totalCents/2)
+    :0;
+
+  const headerStyle:React.CSSProperties={
+    background:'#142B3B',
+    color:'white',
+    textAlign:'left',
+    padding:10
+  };
+
+  const cellStyle:React.CSSProperties={
+    padding:10,
+    borderBottom:'1px solid #D7E3E7',
+    verticalAlign:'top'
+  };
+
+  return <section style={{width:'100%',margin:'14px 0'}}>
+    <h3>Equipment</h3>
+    {data.equipment.length===0
+      ?<p>No equipment selected.</p>
+      :<div style={{overflowX:'auto'}}>
+        <table style={{width:'100%',borderCollapse:'collapse'}}>
+          <thead><tr>
+            <th style={headerStyle}>Manufacturer / Model</th>
+            <th style={headerStyle}>Description</th>
+            <th style={{...headerStyle,textAlign:'right'}}>Quantity</th>
+          </tr></thead>
+          <tbody>
+            {data.equipment.map((item,index)=>{
+              const row=item as unknown as Record<string,unknown>;
+              const manufacturer=display(row,'manufacturer','brand');
+              const model=display(row,'model_number','model','model_family','product_model');
+              const description=display(row,'description','product_description','product_name','name','equipment_type','product_type','category');
+              const identity=[manufacturer,model].filter(Boolean).join(' ');
+              return <tr key={index}>
+                <td style={cellStyle}>
+                  {identity||description||'Equipment details require review'}
+                </td>
+                <td style={cellStyle}>
+                  {identity?description:''}
+                  {display(row,'category_of_work')&&
+                    <div className="muted">
+                      {display(row,'category_of_work')}
+                    </div>}
+                </td>
+                <td style={{...cellStyle,textAlign:'right'}}>
+                  {display(row,'quantity')||'Not entered'}
+                </td>
+              </tr>;
+            })}
+          </tbody>
+        </table>
+      </div>}
+
+    <h3 style={{marginTop:24}}>Materials Included</h3>
+    {data.materials.length===0
+      ?<p>No materials selected.</p>
+      :<table style={{width:'100%',borderCollapse:'collapse'}}>
+        <thead><tr>
+          <th style={headerStyle}>Material</th>
+          <th style={{...headerStyle,textAlign:'right'}}>Quantity</th>
+        </tr></thead>
+        <tbody>
+          {data.materials.map((item,index)=>{
+            const row=item as unknown as Record<string,unknown>;
+            return <tr key={index}>
+              <td style={cellStyle}>{item.description}</td>
+              <td style={{...cellStyle,textAlign:'right'}}>
+                {item.quantity}
+                {display(row,'unit','unit_of_measure')
+                  ?' '+display(row,'unit','unit_of_measure')
+                  :''}
+              </td>
+            </tr>;
+          })}
+        </tbody>
+      </table>}
+
+    <h3 style={{marginTop:24}}>Selling Price and Payment Information</h3>
+    <div style={{
+      border:'1px solid #D7E3E7',
+      borderRadius:8,
+      padding:16,
+      background:'#F7F8F5'
+    }}>
+      <p><strong>Base price:</strong> {money(data.base_price)}</p>
+      <p><strong>Discount:</strong> {money(data.discount)}</p>
+      <p><strong>Tax:</strong> {money(data.tax)}</p>
+      <p style={{fontSize:'1.2rem',color:'#087F75'}}>
+        <strong>Total Selling Price: {money(data.total_price)}</strong>
+      </p>
+      <hr/>
+      <p><strong>Financing:</strong>{' '}
+        {data.financing_type==='FINANCED'
+          ?'Financed'
+          :data.financing_type==='NON_FINANCED'
+            ?'Non-financed'
+            :'Not selected'}
+      </p>
+      <p><strong>Payment arrangement:</strong>{' '}
+        {standardDeposit
+          ?'50% deposit before installation; balance after installation'
+          :completionOnly
+            ?'100% upon completion'
+            :'Other terms - review required'}
+      </p>
+      <p><strong>Payment terms:</strong>{' '}
+        {data.payment_terms||'Not entered'}
+      </p>
+      {validTotal&&(standardDeposit||completionOnly)&&<>
+        <p><strong>Deposit:</strong>{' '}
+          {money(depositCents/100)}
+        </p>
+        <p><strong>Balance upon completion:</strong>{' '}
+          {money((totalCents-depositCents)/100)}
+        </p>
+      </>}
+      {data.commercial_notes&&
+        <p style={{whiteSpace:'pre-wrap'}}>
+          <strong>Special Customer Arrangements / Notes:</strong>{' '}
+          {data.commercial_notes}
+        </p>}
+    </div>
+  </section>;
+}
+
 function Summary({data}:{data:Snapshot}){return <dl>{Object.entries(data).map(([k,v])=><React.Fragment key={k}><dt>{k.replaceAll('_',' ')}</dt><dd>{Array.isArray(v)?v.map(x=>`${x.description}  -  ${x.quantity}`).join('; ')||'None':v}</dd></React.Fragment>)}</dl>;}
 createRoot(document.getElementById('root')!).render(<App/>);

@@ -199,7 +199,7 @@ def create_project(actor, customer, location, associate, reviewer, duplicate_rea
     return project
 
 @transaction.atomic
-def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason=''):
+def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='', *, customer_confirmations=None):
     # All writes lock the project first, then the version: consistent lock order.
     ref = MSR.objects.get(pk=msr_id)
     project = Project.objects.select_for_update().get(pk=ref.project_id)
@@ -209,6 +209,31 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
         raise ValidationError('This is not the active draft. Approved records require a revision.')
     if type(expected_sequence) is not int or expected_sequence != record.edit_sequence:
         raise ValidationError({'conflict': 'This record changed. Refresh before making another change.'})
+    routine_commercial_approval = (
+        action == 'approve'
+        and actor.role == Role.SALES_MANAGER
+    )
+
+    reviewed_snapshot_digest = None
+
+    if routine_commercial_approval:
+        from .automatic_commercial_preparation_6792 import (
+            require_assigned_manager,
+            validate_confirmations,
+        )
+        from .documents import canonical_hash
+
+        require_assigned_manager(actor, project)
+        customer_confirmations = validate_confirmations(
+            customer_confirmations
+        )
+        reviewed_snapshot_digest = canonical_hash(record.snapshot)
+
+    elif customer_confirmations is not None:
+        raise ValidationError(
+            'Customer confirmations belong to assigned Sales Manager approval.'
+        )
+
     if action == 'edit':
         manager_correction = record.status == 'SUBMITTED'
         if manager_correction:
@@ -378,6 +403,18 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
             **draft_audit_details_5697E,
         },
     )
+    if routine_commercial_approval:
+        from .automatic_commercial_preparation_6792 import (
+            prepare_after_approval,
+        )
+
+        prepare_after_approval(
+            actor,
+            record.pk,
+            customer_confirmations,
+            reviewed_snapshot_digest,
+        )
+
     return record
 
 @transaction.atomic

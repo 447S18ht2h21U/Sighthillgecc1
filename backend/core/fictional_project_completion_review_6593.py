@@ -396,7 +396,7 @@ def verified_inspection(project, msr, manager):
 def historical_verified_signature(project, msr, manager):
 
     source_actor, source_project, source_msr, context, expected = (
-        certificate_source(manager, project.pk)
+        certificate_source(manager, project.pk, retained_only=True)
     )
 
     require(
@@ -482,7 +482,7 @@ def signed_record(project, msr, manager):
         )
 
         source_actor, selected, approved, context, expected = (
-            certificate_source(manager, project.pk)
+            certificate_source(manager, project.pk, retained_only=True)
         )
 
         require(
