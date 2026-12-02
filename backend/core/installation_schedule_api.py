@@ -128,7 +128,7 @@ class InstallationScheduleViewSet(viewsets.GenericViewSet):
             verified_signature_time,
             cancellation_deadline,
         )
-        from .installation_payment_readiness import installation_payment_readiness
+        from .installation_scheduling_payment_6813 import assess_scheduling_payment
         from .installation_future_date_policy_4565 import assess_future_installation_date
         from .models import CustomerSignatureEvidence
 
@@ -157,17 +157,19 @@ class InstallationScheduleViewSet(viewsets.GenericViewSet):
         except ValueError as exc:
             raise ValidationError({"scheduled_date": str(exc)}) from exc
 
-        payment = installation_payment_readiness(project)
+        payment = assess_scheduling_payment(
+            project, values.validated_data["scheduled_date"]
+        )
         return Response({
             "project_id": str(project.pk),
             "scheduled_date": values.validated_data["scheduled_date"].isoformat(),
             "normal_date_eligible": result["normal_date_eligible"],
             "payment_ready": payment["payment_ready"],
             "scheduling_candidate": (
-                result["normal_date_eligible"] and payment["payment_ready"]
+                result["normal_date_eligible"] and payment["scheduling_payment_allowed"]
             ),
             "earliest_normal_installation_at": result["earliest_at"].isoformat(),
-            "payment_explanation": payment["explanation"],
+            "payment_explanation": payment["payment_explanation"],
             "installation_authorized": False,
             "installation_started": False,
             "expedited_authorized": False,

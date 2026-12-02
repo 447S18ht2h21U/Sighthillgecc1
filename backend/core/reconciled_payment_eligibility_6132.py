@@ -159,10 +159,71 @@ def assess_project_funds(
         )
 
         if not retained_confirmation_valid(payment):
+
+            # An independently verified payment awaiting
+            # ordinary bank confirmation is an unfinished
+            # business task, not necessarily an integrity
+            # failure. It must never count as available funds.
+
+            awaiting_bank = False
+
             if (
+                confirmation is None
+                and payment.status
+                    == CustomerPayment.Status.VERIFIED
+                and payment.msr_id == target.pk
+            ):
+
+                # Local import avoids a module-level circular
+                # dependency with the existing action inventory.
+                from .customer_payment_actions_6311 import (
+                    classify_payment,
+                )
+
+                adjusted_amount = sum(
+                    (
+                        row.amount
+                        for row in
+                        CustomerPaymentAdjustment.objects.filter(
+                            payment=payment,
+                            status=(
+                                CustomerPaymentAdjustment
+                                .Status.APPROVED
+                            ),
+                        )
+                    ),
+                    ZERO,
+                )
+
+                classification, _ = classify_payment(
+                    payment,
+                    payment.verified_by_id,
+                    references[reference],
+                    adjusted_amount,
+                    timezone.localdate(timezone=EASTERN),
+                )
+
+                awaiting_bank = (
+                    classification == "CONFIRM_BANK_AVAILABILITY"
+                    and adjusted_amount == ZERO
+                )
+
+            if awaiting_bank:
+
+                # Installation readiness depends upon the
+                # qualifying deposit and genuine blockers.
+                # Final Receipt readiness also requires
+                # all payment information warnings to clear.
+
+                warnings.add(
+                    "A verified payment is awaiting bank confirmation."
+                )
+
+            elif (
                 confirmation is not None
                 or payment.status == CustomerPayment.Status.VERIFIED
             ):
+
                 blockers.add(
                     "A recorded payment lacks reliable independent bank evidence."
                 )

@@ -220,6 +220,7 @@ function App(){
   const [customerPath,setCustomerPath]=useState<'new'|'existing'>('new');
   const [workflowIntent,setWorkflowIntent]=useState<'none'|'completion'>('none');
   const [installationFocusId,setInstallationFocusId]=useState<string | null>(null);
+  const [installationFictionalFocus6816, setInstallationFictionalFocus6816] = useState('');
   const [evidenceProjectId,setEvidenceProjectId]=useState('');
  async function run(job:()=>Promise<void>){setBusy(true);setError('');try{await job();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  async function load(){
@@ -1278,6 +1279,7 @@ function App(){
       actorId={user.id}
       actorName={employeeLabel(user)}
       initialProjectId={installationFocusId ?? ''}
+      initialFictionalProjectId={installationFictionalFocus6816}
       onReadiness={id=>{
         setInstallationTask5968('readiness');
         setInstallationFocusId(id);
@@ -1294,6 +1296,7 @@ function App(){
       api={api}
       initialProjectId={installationFocusId ?? ''}
       onSchedule={id=>{
+        setInstallationFictionalFocus6816('');
         setInstallationFocusId(id);
         setInstallationTask5968('scheduling');
       }}
@@ -1398,7 +1401,17 @@ function App(){
  {panel==='installationManagerHome'&&
     user.role==='INSTALLATION_MANAGER'&&
     <InstallationManagerHome5968 api={api}
+      onSchedule={id=>{
+        setInstallationFictionalFocus6816(id);
+        setInstallationTask5968('scheduling');
+        setAssignmentProject5971('');
+        setAssignmentDate5971('');
+        setScheduleTab5968('dates');
+        setInstallationFocusId(id);
+        setPanel('installation');
+      }}
       onChoose={activity=>{
+        setInstallationFictionalFocus6816('');
         if(activity==='payments'){
           setPanel('managerPayments');
         }else if(activity==='equipment'){

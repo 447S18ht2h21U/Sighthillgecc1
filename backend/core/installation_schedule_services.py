@@ -118,7 +118,7 @@ def create_future_installation_schedule(
         verified_signature_time,
         cancellation_deadline,
     )
-    from .installation_payment_readiness import installation_payment_readiness
+    from .installation_scheduling_payment_6813 import assess_scheduling_payment
     from .installation_future_date_policy_4565 import assess_future_installation_date
     from .models import CustomerSignatureEvidence, TemporaryDutyActivity
 
@@ -165,9 +165,9 @@ def create_future_installation_schedule(
             "waiting-period or cancellation deadline."
         )
 
-    payment = installation_payment_readiness(project)
-    if not payment["payment_ready"]:
-        raise ValidationError(payment["explanation"])
+    payment = assess_scheduling_payment(project, scheduled_date)
+    if not payment["scheduling_payment_allowed"]:
+        raise ValidationError(payment["payment_explanation"])
 
     schedule = InstallationSchedule.objects.create(
         project=project,
@@ -181,6 +181,8 @@ def create_future_installation_schedule(
         "scheduled_date": scheduled_date.isoformat(),
         "installation_manager_id": str(installation_manager.pk),
         "future_date_assessment": "NORMAL_WAIT_VERIFIED",
+        "payment_ready_at_scheduling": payment["payment_ready"],
+        "installation_authorized": False,
     }
     details.update(
         coverage_audit_payload(coverage, "SCHEDULING")

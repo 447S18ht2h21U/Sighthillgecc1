@@ -16,6 +16,10 @@ from rest_framework.exceptions import (
 )
 
 from .documents import canonical_hash
+
+from .verified_pdf_extraction_6300 import (
+    pdf_extraction_scope,
+)
 from .models import AuditEvent, Project, ProjectEvidence
 from .services import audit
 
@@ -33,6 +37,7 @@ from .fictional_certificate_preparation_6502 import (
 )
 
 from .completion_certificate_retention_6052 import (
+    approved_recipient,
     validate_retained_certificate,
 )
 
@@ -148,6 +153,7 @@ def validated_layout(kind, content):
     return layout
 
 
+@pdf_extraction_scope
 def package_context(*, actor, project_id):
 
     require_disabled_provider_controls()
@@ -181,18 +187,37 @@ def package_context(*, actor, project_id):
         or recipient.get("name") != msr.snapshot.get(
             "customer", ""
         ).strip()
-        or recipient.get("email") != DESIGNATED_RECIPIENT
+        or not isinstance(recipient.get("email"), str)
+        or not recipient["email"].strip()
+        or recipient.get("email")
+            != certificate.data["recipient"]["email"]
         or recipient.get("source") != "CURRENT_APPROVED_MSR"
-        or recipient.get("status")
-            != "RECIPIENT_AUTHORIZATION_REQUIRED"
+        or recipient.get("status") not in {
+            "RECIPIENT_AUTHORIZATION_REQUIRED",
+            "PLACEHOLDER_EMAIL_REVIEW_REQUIRED",
+        }
+        or recipient != certificate.data["recipient"]
+        or recipient != approved_recipient(msr.snapshot)
     ):
         raise ValidationError(
             "Approved fictional customer and designated "
             "sandbox recipient require review."
         )
 
+    # The approved customer contact belongs to the MSR.
+    # Sandbox delivery uses only the existing protected test address.
+    # Never substitute the delivery address into customer records.
+    # Preserve the historical package format and fingerprints.
+    if (
+        str(project.pk) == str(PROJECT_ID)
+        and recipient["email"] != DESIGNATED_RECIPIENT
+    ):
+        raise ValidationError(
+            "Historical sandbox recipient requires reconciliation."
+        )
+
     email = require_designated_sandbox_recipient(
-        recipient["email"]
+        DESIGNATED_RECIPIENT
     )
 
     if email != DESIGNATED_RECIPIENT:

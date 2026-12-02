@@ -26,6 +26,10 @@ from rest_framework.exceptions import ValidationError
 
 from .documents import canonical_hash
 
+from .verified_pdf_extraction_6300 import (
+    verified_strict_single_page,
+)
+
 from .models import ProjectEvidence
 
 from .services import audit
@@ -330,22 +334,10 @@ def validate_retained_certificate(
 
     try:
 
-        reader = PdfReader(
-            BytesIO(content),
-            strict=True,
+        extracted = verified_strict_single_page(
+            content,
+            payload["pdf_sha256"],
         )
-
-        if (
-            reader.is_encrypted
-            or len(reader.pages) != 1
-            or reader.get_fields()
-        ):
-
-            raise ValueError(
-                "Unexpected PDF structure."
-            )
-
-        extracted = reader.pages[0].extract_text() or ""
 
     except Exception:
 

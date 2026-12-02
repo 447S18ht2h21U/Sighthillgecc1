@@ -183,4 +183,15 @@ def confirm_customer_payment_bank_availability(
         },
     )
 
+    from .automatic_receipt_events_6837 import (
+        schedule_receipt_preparation,
+    )
+
+    schedule_receipt_preparation(
+        project_id=project.pk,
+        event_actor_id=actor.pk,
+        event_type="BANK_CONFIRMATION",
+        event_id=confirmation.pk,
+    )
+
     return confirmation

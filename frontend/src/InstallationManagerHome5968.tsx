@@ -16,9 +16,11 @@ type Activity =
 export function InstallationManagerHome5968({
   api,
   onChoose,
+  onSchedule,
 }: {
   api: TechnicianApi6475;
   onChoose: (activity: Activity) => void;
+  onSchedule: (projectId: string) => void;
 }) {
   const actions: {
     id: Activity;
@@ -62,7 +64,10 @@ export function InstallationManagerHome5968({
       className="sales-home-5960b installation-manager-home-5968"
       aria-label="Installation Manager Home">
 
-      <InstallationManagerWorkQueue6477 api={api} />
+      <InstallationManagerWorkQueue6477
+        api={api}
+        onSchedule={onSchedule}
+      />
 
       <h2>What would you like to do?</h2>
 

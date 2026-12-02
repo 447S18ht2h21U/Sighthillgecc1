@@ -168,6 +168,8 @@ def normalize_scoped_arrangement_terms(
     *,
     scope=None,
     project_id=None,
+    terms_format=None,
+    additional_categories=(),
 ):
     from .compensation_arrangement_scope_6707 import (
         STANDARD,
@@ -177,6 +179,53 @@ def normalize_scoped_arrangement_terms(
     )
 
     require_management(actor)
+
+    if terms_format is not None:
+
+        from .categorized_compensation_terms_6849 import (
+            FORMAT,
+            normalize_categorized_terms,
+        )
+
+        if terms_format != FORMAT:
+            raise ValidationError(
+                "Unsupported compensation terms format."
+            )
+
+        if scope != PROJECT_SPECIFIC:
+            raise ValidationError(
+                "Categorized terms require an explicit project-specific arrangement."
+            )
+
+        from .shared_project_eligibility_6703 import (
+            resolve_approved_project,
+        )
+
+        normalized_scope = normalize_scope(
+            scope, project_id
+        )
+
+        project = resolve_approved_project(
+            normalized_scope["project_id"]
+        )
+
+        terms = normalize_categorized_terms(
+            actor,
+            rows,
+            project=project,
+            additional_categories=additional_categories,
+        )
+
+        return bind_scope(
+            terms,
+            scope=normalized_scope["scope"],
+            project_id=normalized_scope["project_id"],
+        )
+
+    if additional_categories:
+        raise ValidationError(
+            "Additional categories require categorized compensation terms."
+        )
 
     if scope is None:
         if project_id is not None:
@@ -467,6 +516,8 @@ def submit_arrangement(
     fictional_confirmed,
     scope=None,
     project_id=None,
+    terms_format=None,
+    additional_categories=(),
 ):
     require_management(actor)
 
@@ -499,6 +550,8 @@ def submit_arrangement(
         rows,
         scope=scope,
         project_id=project_id,
+        terms_format=terms_format,
+        additional_categories=additional_categories,
     )
 
     protect_retained_compensation(
@@ -651,6 +704,18 @@ def approve_arrangement(
         scope_from_terms,
     )
 
+    from .categorized_compensation_terms_6849 import (
+        FORMAT_KEY,
+    )
+
+    if (
+        FORMAT_KEY in arrangement.terms
+        and SCOPE_KEY not in arrangement.terms
+    ):
+        raise ValidationError(
+            "Categorized compensation scope is missing."
+        )
+
     if SCOPE_KEY in arrangement.terms:
         scope = scope_from_terms(arrangement.terms)
 
@@ -659,6 +724,10 @@ def approve_arrangement(
             submitted_rows,
             scope=scope["scope"],
             project_id=scope["project_id"],
+            terms_format=arrangement.terms.get(FORMAT_KEY),
+            additional_categories=arrangement.terms.get(
+                "additional_expense_categories", ()
+            ),
         )
     else:
         current_terms = normalize_terms(

@@ -11,6 +11,10 @@ from rest_framework.exceptions import ValidationError
 
 from .documents import canonical_hash
 
+from .verified_pdf_extraction_6300 import (
+    pdf_extraction_scope,
+)
+
 from .models import Project
 
 from .fictional_project_completion_review_6593 import (
@@ -55,20 +59,59 @@ def require(condition, message):
         raise ValidationError(message)
 
 
+@pdf_extraction_scope
 def prepare_project_expenses(actor, project):
 
     actor, project, msr, manager, assignment = (
         management_context(actor, project.pk)
     )
 
-    receipt = retained_pdf(actor, project.pk)
+    from . import automatic_fictional_receipt_6835 as automatic
 
-    approval = retained_approval(actor, project.pk)
-
-    require(
-        receipt is not None and approval is not None,
-        "Retained Receipt and independent approval required.",
+    from .automatic_receipt_financial_source_6841 import (
+        financial_source,
     )
+
+    automatic_handoff = None
+    approval = None
+
+    historical = str(project.pk) in automatic.HISTORICAL
+
+    if historical:
+
+        receipt = retained_pdf(actor, project.pk)
+
+        approval = retained_approval(actor, project.pk)
+
+        require(
+            receipt is not None and approval is not None,
+            "Retained Receipt and independent approval required.",
+        )
+
+    else:
+
+        automatic_handoff = financial_source(
+            actor,
+            project.pk,
+        )
+
+        receipt = automatic.retained_pdf(
+            actor,
+            project.pk,
+        )
+
+        require(
+            receipt is not None
+            and automatic_handoff["receipt_evidence_id"]
+                == str(receipt.pk)
+            and automatic_handoff["receipt_evidence_digest"]
+                == receipt.digest
+            and automatic_handoff["receipt_employee_approval_required"]
+                is False
+            and automatic_handoff["receipt_employee_approval_performed"]
+                is False,
+            "Verified automatic Receipt source required.",
+        )
 
     review = management_review(actor, project.pk)
 
@@ -93,6 +136,24 @@ def prepare_project_expenses(actor, project):
         and Decimal(review["remaining_balance"]) == 0,
         "Customer payment evidence does not reconcile.",
     )
+
+    if automatic_handoff is not None:
+
+        require(
+            retail == Decimal(
+                automatic_handoff["approved_retail_price"]
+            )
+            and retail == Decimal(
+                automatic_handoff["confirmed_customer_funds"]
+            )
+            and automatic_handoff["remaining_balance"] == "0.00"
+            and automatic_handoff["msr_id"] == str(msr.pk)
+            and automatic_handoff["snapshot_sha256"]
+                == canonical_hash(msr.snapshot)
+            and automatic_handoff["receipt_pdf_sha256"]
+                == receipt.data["pdf_sha256"],
+            "Automatic Receipt and project expense source differ.",
+        )
 
     approved_sources = {
         row["allocation_id"]: row
@@ -172,8 +233,14 @@ def prepare_project_expenses(actor, project):
 
         require(
             verification.verified_by_id not in participants
-            and approval.created_by_id not in participants
-            and approval.created_by_id != verification.verified_by_id
+            and (
+                not historical
+                or (
+                    approval.created_by_id not in participants
+                    and approval.created_by_id
+                        != verification.verified_by_id
+                )
+            )
             and equipment_review.invoice_sha256.lower() == digest
             and verification.invoice_sha256.lower() == digest
             and equipment_review.snapshot_sha256 == snapshot_digest
@@ -298,8 +365,12 @@ def prepare_project_expenses(actor, project):
             retail - established_total
         ),
         "legacy_project_cost_record_count": legacy_count,
-        "independent_approval_id": str(approval.pk),
-        "independent_approval_digest": approval.digest,
+        "independent_approval_id": (
+            str(approval.pk) if approval else None
+        ),
+        "independent_approval_digest": (
+            approval.digest if approval else None
+        ),
         "receipt_evidence_id": str(receipt.pk),
         "receipt_evidence_digest": receipt.digest,
         "receipt_pdf_sha256": receipt.data["pdf_sha256"],
@@ -319,6 +390,26 @@ def prepare_project_expenses(actor, project):
         "receipt_issuance_authorized": False,
         "project_completion_authorized": False,
     }
+
+    # Preserve the exact historical source projection.
+    # Automatic projects have an explicitly different
+    # source contract, never a fabricated approval.
+
+    if automatic_handoff is not None:
+
+        result.update({
+            "receipt_source_type": "AUTOMATIC_RECEIPT",
+            "receipt_employee_approval_required": False,
+            "receipt_employee_approval_performed": False,
+            "receipt_validated_source_id":
+                automatic_handoff["validated_source_id"],
+            "receipt_validated_source_digest":
+                automatic_handoff["validated_source_digest"],
+            "receipt_transaction_id":
+                automatic_handoff["transaction_id"],
+            "receipt_financial_handoff_digest":
+                automatic_handoff["handoff_digest"],
+        })
 
     result["source_digest"] = canonical_hash(result)
 

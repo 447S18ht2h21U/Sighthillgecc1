@@ -83,6 +83,24 @@ class OperationalProjectViewSet(viewsets.ReadOnlyModelViewSet):
 
 
     @action(
+        detail=False,
+        methods=["get"],
+        url_path="manager-scheduling-queue",
+        permission_classes=[
+            __import__(
+                "rest_framework.permissions",
+                fromlist=["IsAuthenticated"],
+            ).IsAuthenticated
+        ],
+    )
+    def manager_scheduling_queue(self, request):
+        from .installation_manager_scheduling_queue_6815 import (
+            scheduling_queue,
+        )
+
+        return Response(scheduling_queue(request.user))
+
+    @action(
         detail=True,
         methods=["get"],
         url_path="installation-eligibility",

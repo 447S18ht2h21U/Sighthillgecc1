@@ -103,6 +103,7 @@ export function UnifiedInstallationSchedule5979({
   actorId,
   actorName,
   initialProjectId = '',
+  initialFictionalProjectId = '',
   onReadiness,
   onExistingAssignments,
 }: {
@@ -110,6 +111,7 @@ export function UnifiedInstallationSchedule5979({
   actorId: string;
   actorName: string;
   initialProjectId?: string;
+  initialFictionalProjectId?: string;
   onReadiness: (projectId: string) => void;
   onExistingAssignments: () => void;
 }) {
@@ -123,7 +125,8 @@ export function UnifiedInstallationSchedule5979({
     Record<string, string>
   >({});
   const [projectId, setProjectId] = useState(initialProjectId);
-  const [fictionalSelection, setFictionalSelection] = useState('');
+  const [fictionalSelection, setFictionalSelection] =
+    useState(initialFictionalProjectId);
   const fictionalMode = Boolean(projectId) && (
     projectId === FICTIONAL_PROJECT_6467 ||
     fictionalSelection === projectId
@@ -344,8 +347,7 @@ export function UnifiedInstallationSchedule5979({
 
       if (
         !result.scheduling_candidate ||
-        !result.normal_date_eligible ||
-        !result.payment_ready
+        !result.normal_date_eligible
       ) {
         throw new Error(
           !result.normal_date_eligible
@@ -388,7 +390,10 @@ export function UnifiedInstallationSchedule5979({
       setSuccess(
         'Schedule and ' + requestedTechnicians.length +
         ' technician assignment(s) saved. ' +
-        'The appointment does not authorize installation to start.'
+        (result.payment_ready
+          ? 'The appointment does not authorize installation to start.'
+          : 'Collect the required deposit the day before installation. ' +
+            'Independent bank verification is required before work begins.')
       );
 
       setProjectId('');

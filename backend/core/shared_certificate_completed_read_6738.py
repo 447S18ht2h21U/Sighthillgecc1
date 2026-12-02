@@ -807,6 +807,17 @@ def _retain(actor, challenge, config, context, metadata, entries):
         "Completed certificate evidence retention failed.",
     )
 
+    from .automatic_receipt_events_6837 import (
+        schedule_receipt_preparation,
+    )
+
+    schedule_receipt_preparation(
+        project_id=project.pk,
+        event_actor_id=actor.pk,
+        event_type="COMPLETED_CERTIFICATE",
+        event_id=row.pk,
+    )
+
     return row, True
 
 

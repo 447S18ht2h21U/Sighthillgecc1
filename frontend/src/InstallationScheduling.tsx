@@ -621,8 +621,7 @@ export function InstallationScheduling({
 
         if (
           !assessment.scheduling_candidate ||
-          !assessment.normal_date_eligible ||
-          !assessment.payment_ready
+          !assessment.normal_date_eligible
         ) {
           throw new Error(
             !assessment.normal_date_eligible

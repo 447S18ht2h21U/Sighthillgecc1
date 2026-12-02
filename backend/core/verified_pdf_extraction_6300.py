@@ -113,3 +113,71 @@ def verified_first_page(content, expected_digest):
         state["text_size"] += len(text)
 
     return result
+
+
+def verified_strict_single_page(
+    content,
+    expected_digest,
+):
+    """Reuse only strict, form-free PDF extraction results.
+
+    Keep strict parsing separate from the original
+    non-strict extraction mode. Verify the supplied
+    bytes on every call, including cache hits.
+    """
+
+    if (
+        type(content) is not bytes
+        or not content.startswith(b"%PDF-")
+        or type(expected_digest) is not str
+        or sha256(content).hexdigest()
+            != expected_digest
+    ):
+        raise ValidationError(
+            "Retained PDF fingerprint mismatch."
+        )
+
+    key = (
+        "STRICT_SINGLE_PAGE_WITHOUT_FORMS",
+        expected_digest,
+    )
+
+    state = _scope.get()
+
+    if state is not None:
+
+        existing = state["documents"].get(key)
+
+        if existing is not None:
+
+            return existing
+
+    reader = PdfReader(
+        BytesIO(content),
+        strict=True,
+    )
+
+    if (
+        reader.is_encrypted
+        or len(reader.pages) != 1
+        or reader.get_fields()
+    ):
+        raise ValueError(
+            "Unexpected PDF structure."
+        )
+
+    text = reader.pages[0].extract_text() or ""
+
+    if (
+        state is not None
+        and len(state["documents"]) < MAX_DOCUMENTS
+        and len(text) <= MAX_DOCUMENT_TEXT
+        and state["text_size"] + len(text)
+            <= MAX_TOTAL_TEXT
+    ):
+
+        state["documents"][key] = text
+
+        state["text_size"] += len(text)
+
+    return text

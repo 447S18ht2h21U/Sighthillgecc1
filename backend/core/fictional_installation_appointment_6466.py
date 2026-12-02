@@ -4,7 +4,7 @@ Reuses immutable ProjectEvidence storage.
 Never creates operational schedules or technician assignments.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from uuid import UUID
 
 from django.db import transaction
@@ -35,6 +35,11 @@ from core.fictional_installation_readiness_6465 import (
     current_actor,
     require_environment,
 )
+
+from core.installation_scheduling_payment_6813 import (
+    assess_scheduling_payment,
+)
+
 
 EVIDENCE_KIND = "FICTIONAL_INSTALL_SCHEDULE"
 CLASSIFICATION = "FICTIONAL_ACCEPTANCE_ONLY"
@@ -127,6 +132,146 @@ def existing_appointment(project):
     return record
 
 
+def future_appointment_payment(project, readiness):
+    """Separate future scheduling from actual payment readiness."""
+
+    earliest = date.fromisoformat(
+        readiness["earliest_fictional_installation_date"]
+    )
+
+    tomorrow = (
+        timezone.now().astimezone(EASTERN).date()
+        + timedelta(days=1)
+    )
+
+    proposed = max(earliest, tomorrow)
+
+    result = assess_scheduling_payment(project, proposed)
+
+    return {
+        "scheduling_available": (
+            result["scheduling_payment_allowed"] is True
+        ),
+        "payment_ready": result["payment_ready"],
+        "payment_explanation": result["payment_explanation"],
+        "installation_authorized": False,
+    }
+
+
+def verify_appointment_readiness(record, current):
+    """Validate immutable appointment evidence and current prerequisites.
+
+    A subsequent legitimate payment status change is not a change
+    to the approved agreement, commercial documents, cancellation
+    calendar, or permanent Installation Manager assignment.
+
+    This function never authorizes work or verifies payment.
+    """
+
+    if (
+        type(record.data) is not dict
+        or canonical_hash(record.data) != record.digest
+        or type(current) is not dict
+    ):
+        raise ValidationError(
+            "Fictional appointment integrity verification failed."
+        )
+
+    retained = record.data.get("readiness")
+
+    if type(retained) is not dict:
+        raise ValidationError(
+            "Retained appointment readiness evidence is missing."
+        )
+
+    def verified_payload(value):
+
+        payload = dict(value)
+
+        fingerprint = payload.pop("evidence_digest", None)
+
+        if (
+            type(fingerprint) is not str
+            or len(fingerprint) != 64
+            or canonical_hash(payload) != fingerprint
+        ):
+            raise ValidationError(
+                "Appointment readiness fingerprint verification failed."
+            )
+
+        if (
+            type(payload.get("payment_ready")) is not bool
+            or type(
+                payload.get("fictional_scheduling_candidate")
+            ) is not bool
+            or payload["payment_ready"]
+                != payload["fictional_scheduling_candidate"]
+        ):
+            raise ValidationError(
+                "Appointment payment classification is invalid."
+            )
+
+        if (
+            payload.get("fictional_acceptance_only") is not True
+            or payload.get("installation_authorized") is not False
+            or payload.get("installation_started") is not False
+            or payload.get(
+                "operational_contract_signature_verified"
+            ) is not False
+            or payload.get(
+                "operational_cancellation_verified"
+            ) is not False
+            or payload.get(
+                "operational_scheduling_authorized"
+            ) is not False
+        ):
+            raise ValidationError(
+                "Fictional appointment authority is invalid."
+            )
+
+        return payload
+
+    original_payload = verified_payload(retained)
+    current_payload = verified_payload(current)
+
+    if (
+        record.data.get("readiness_digest")
+            != retained["evidence_digest"]
+        or record.data.get("project_id")
+            != retained.get("project_id")
+        or record.data.get("msr_id")
+            != retained.get("msr_id")
+        or record.data.get("installation_manager_assignment_id")
+            != current.get("installation_manager_assignment_id")
+        or record.data.get("installation_manager_assignment_id")
+            != retained.get("installation_manager_assignment_id")
+    ):
+        raise ValidationError(
+            "Appointment identity or assignment requires reconciliation."
+        )
+
+    # Only these two related payment-state fields may change
+    # without invalidating the original appointment evidence.
+
+    mutable_payment_fields = {
+        "payment_ready",
+        "fictional_scheduling_candidate",
+    }
+
+    for key in mutable_payment_fields:
+        original_payload.pop(key)
+        current_payload.pop(key)
+
+    if original_payload != current_payload:
+        raise ValidationError(
+            "The fictional appointment requires reconciliation "
+            "because its commercial or assignment requirements "
+            "have changed."
+        )
+
+    return True
+
+
 def appointment_state(*, actor, project_id):
 
     readiness = assess(
@@ -137,6 +282,10 @@ def appointment_state(*, actor, project_id):
     project = Project.objects.get(pk=readiness['project_id'])
 
     record = existing_appointment(project)
+
+    scheduling_payment = future_appointment_payment(
+        project, readiness
+    )
 
     actor = current_actor(actor)
 
@@ -152,24 +301,13 @@ def appointment_state(*, actor, project_id):
 
     if record is not None:
 
-        if (
-            record.data.get("readiness_digest")
-                != readiness["evidence_digest"]
-            or record.data.get(
-                "installation_manager_assignment_id"
-            ) != readiness[
-                "installation_manager_assignment_id"
-            ]
-        ):
-            raise ValidationError(
-                "The fictional appointment requires reconciliation "
-                "because its source requirements have changed."
-            )
+        verify_appointment_readiness(record, readiness)
 
     return {
         "classification": CLASSIFICATION,
         "fictional_acceptance_only": True,
         "readiness": readiness,
+        "scheduling_payment": scheduling_payment,
         "appointment": (
             {
                 "id": str(record.pk),
@@ -184,8 +322,8 @@ def appointment_state(*, actor, project_id):
         ],
         "appointment_creation_available": (
             actor.role == Role.INSTALLATION_MANAGER
-            and readiness[
-                "fictional_scheduling_candidate"
+            and scheduling_payment[
+                "scheduling_available"
             ] is True
             and record is None
         ),
@@ -241,7 +379,6 @@ def record_appointment(*, actor, project_id, data):
 
     if (
         readiness["installation_manager_id"] != str(actor.pk)
-        or readiness["fictional_scheduling_candidate"] is not True
     ):
         raise ValidationError(
             "Fictional installation requirements are incomplete."
@@ -283,6 +420,15 @@ def record_appointment(*, actor, project_id, data):
             "permitted fictional installation date."
         )
 
+    scheduling_payment = assess_scheduling_payment(
+        project, scheduled
+    )
+
+    if not scheduling_payment["scheduling_payment_allowed"]:
+        raise ValidationError(
+            scheduling_payment["payment_explanation"]
+        )
+
     values = data["technician_ids"]
 
     if type(values) is not list or not 1 <= len(values) <= 25:
@@ -320,14 +466,14 @@ def record_appointment(*, actor, project_id, data):
 
     if existing is not None:
 
+        verify_appointment_readiness(existing, readiness)
+
         old = existing.data
 
         if (
             old.get("scheduled_date") == scheduled.isoformat()
             and old.get("technician_ids")
                 == sorted(str(value) for value in technician_ids)
-            and old.get("readiness_digest")
-                == readiness["evidence_digest"]
             and old.get("scheduled_by_id")
                 == str(actor.pk)
         ):

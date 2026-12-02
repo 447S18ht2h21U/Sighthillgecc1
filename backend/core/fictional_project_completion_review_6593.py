@@ -15,6 +15,10 @@ from rest_framework.exceptions import (
 
 from .documents import canonical_hash
 
+from .verified_pdf_extraction_6300 import (
+    pdf_extraction_scope,
+)
+
 from .models import (
     CustomerPayment,
     CustomerPaymentAdjustment,
@@ -544,6 +548,7 @@ def verified_signature(project, msr, manager):
     }
 
 
+@pdf_extraction_scope
 @transaction.atomic
 def completion_review(actor, project_id):
 

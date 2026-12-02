@@ -1,3 +1,4 @@
+import { InstallationManagerSchedulingQueue6815 } from './InstallationManagerSchedulingQueue6815';
 import {
   FictionalManagerInspection6490,
   type InspectionTaskStatus6583,
@@ -35,8 +36,10 @@ type Queue = {
 
 export function InstallationManagerWorkQueue6477({
   api,
+  onSchedule,
 }: {
   api: TechnicianApi6475;
+  onSchedule: (projectId: string) => void;
 }) {
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
@@ -191,6 +194,12 @@ export function InstallationManagerWorkQueue6477({
 
   const worklist = [
     <h2 key="action-heading">Action Required</h2>,
+
+    <InstallationManagerSchedulingQueue6815
+      key="assigned-scheduling-6815"
+      api={api}
+      onSchedule={onSchedule}
+    />,
 
     ...(!loading && !error &&
       actionProjects.length === 0 &&

@@ -34,6 +34,12 @@ type State = {
     payment_ready: boolean;
     fictional_scheduling_candidate: boolean;
   };
+  scheduling_payment: {
+    scheduling_available: boolean;
+    payment_ready: boolean;
+    payment_explanation: string;
+    installation_authorized: false;
+  };
   appointment: Appointment | null;
   available_technicians: Technician[];
   appointment_creation_available: boolean;
@@ -55,6 +61,13 @@ function validState(value: State, projectId: string) {
     value.operational_technicians_assigned === false &&
     value.installation_authorized === false &&
     value.installation_started === false &&
+    value.scheduling_payment != null &&
+    value.scheduling_payment.installation_authorized === false &&
+    typeof value.scheduling_payment.payment_ready === 'boolean' &&
+    typeof value.scheduling_payment.scheduling_available === 'boolean' &&
+    typeof value.scheduling_payment.payment_explanation === 'string' &&
+    value.scheduling_payment.payment_ready ===
+      value.readiness.payment_ready &&
     Array.isArray(value.available_technicians) &&
     typeof value.readiness.evidence_digest === 'string' &&
     value.readiness.evidence_digest.length === 64 &&
@@ -273,6 +286,11 @@ export function FictionalInstallationAppointment6467({
         <strong>Deposit requirement: </strong>
         {state.readiness.payment_ready ? 'Satisfied' : 'Outstanding'}
       </p>
+
+      {!state.readiness.payment_ready &&
+        <p role="status">
+          {state.scheduling_payment.payment_explanation}
+        </p>}
 
       {state.appointment ? <div
         style={{

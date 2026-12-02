@@ -19,6 +19,10 @@ from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.response import Response
 
 from .documents import canonical_hash
+
+from .verified_pdf_extraction_6300 import (
+    pdf_extraction_scope,
+)
 from .models import Project
 
 from .fictional_project_completion_review_6593 import (
@@ -83,6 +87,7 @@ def money(value, label):
         raise ValidationError(str(error)) from None
 
 
+@pdf_extraction_scope
 def context(actor, project_id):
 
     actor, project, msr, manager, assignment = (
@@ -149,6 +154,293 @@ def calculation(source, amounts):
     }
 
 
+
+
+def integrated_expense_source(actor, project, source):
+
+    from .contract_bound_expense_arrangements_6848 import (
+        contract_bound_source,
+    )
+
+    from .categorized_compensation_terms_6849 import FORMAT
+
+    from .project_expense_categories_6845 import (
+        category_inventory,
+        SOURCE_CONTROLLED,
+    )
+
+    require(
+        source["receipt_source_type"] == "AUTOMATIC_RECEIPT",
+        "Automatic Receipt financial evidence required.",
+    )
+
+    arrangement = contract_bound_source(
+        actor=actor,
+        project_id=project.pk,
+    )
+
+    require(
+        arrangement.get("expense_terms_format") == FORMAT
+        and arrangement.get(
+            "categorized_arrangements_available"
+        ) is True
+        and arrangement["arrangement_approval_verified"] is True
+        and not arrangement["blockers"]
+        and arrangement["project_id"] == str(project.pk)
+        and arrangement["msr_id"]
+            == str(project.current_approved_id),
+        "Approved categorized compensation terms required.",
+    )
+
+    configured = category_inventory(
+        arrangement["additional_expense_categories"]
+    )
+
+    approved_categories = {
+        row["expense_category"]
+        for row in arrangement["rows"]
+    }
+
+    remaining = sorted(
+        {
+            row["category"]
+            for row in configured
+        }
+        - SOURCE_CONTROLLED
+        - approved_categories
+    )
+
+    result = {
+        "expense_source_digest": source["source_digest"],
+        "project_id": str(project.pk),
+        "msr_id": str(project.current_approved_id),
+        "contract_observation_id":
+            arrangement["contract_observation_id"],
+        "contract_evidence_digest":
+            arrangement["contract_evidence_digest"],
+        "arrangement_id": arrangement["arrangement_id"],
+        "arrangement_version": arrangement["arrangement_version"],
+        "arrangement_terms_digest":
+            arrangement["arrangement_terms_digest"],
+        "arrangement_approval_id":
+            arrangement["arrangement_approval_id"],
+        "arrangement_approval_digest":
+            arrangement["arrangement_approval_digest"],
+        "remaining_categories": remaining,
+        "approved_compensation_categories":
+            sorted(approved_categories),
+        "category_inventory": configured,
+        "development_only": True,
+    }
+
+    result["integrated_source_digest"] = canonical_hash(
+        result
+    )
+
+    return result
+
+
+@pdf_extraction_scope
+def integrated_calculation(
+    actor,
+    project,
+    source,
+    amounts,
+):
+
+    from .approved_project_expense_preview_6850 import (
+        preview,
+    )
+
+    binding = integrated_expense_source(
+        actor,
+        project,
+        source,
+    )
+
+    require(
+        isinstance(amounts, dict)
+        and set(amounts) == set(
+            binding["remaining_categories"]
+        ),
+        "Confirm only the remaining expense categories.",
+    )
+
+    normalized = {
+        category: format(
+            money(amount, category),
+            ".2f",
+        )
+        for category, amount in amounts.items()
+    }
+
+    result = preview(
+        actor=actor,
+        project_id=project.pk,
+        remaining_expenses=normalized,
+    )
+
+    for key in (
+        "project_id",
+        "msr_id",
+        "contract_observation_id",
+        "contract_evidence_digest",
+        "arrangement_id",
+        "arrangement_version",
+        "arrangement_terms_digest",
+        "arrangement_approval_id",
+        "arrangement_approval_digest",
+        "expense_source_digest",
+    ):
+
+        require(
+            result["binding"][key] == binding[key],
+            "Integrated financial source changed.",
+        )
+
+    calculated = result["calculation"]
+
+    return {
+        "retail_price": calculated["retail_price"],
+        "expenses": calculated["expense_totals"],
+        "total_expenses": calculated["total_expenses"],
+        "gross_profit": calculated["gross_profit"],
+        "remaining_cashflow":
+            calculated["remaining_cashflow"],
+        "compensation_total": result["compensation_total"],
+        "company_profit": calculated["company_profit"],
+        "compensation_rows": result["compensation_rows"],
+        "remaining_expense_total":
+            result["remaining_expense_total"],
+        "remaining_expense_categories":
+            binding["remaining_categories"],
+        "integrated_source": binding,
+        "preview_digest": result["preview_digest"],
+        "calculation_digest":
+            calculated["calculation_digest"],
+        "calculation_format":
+            "INTEGRATED_COMPENSATION_6851",
+        "remaining_expenses_reconciled": False,
+        "actual_expenses_verified": False,
+        "payroll_authorized": False,
+        "financial_posting_authorized": False,
+    }
+
+
+def statement_calculation(
+    actor,
+    project,
+    source,
+    amounts,
+):
+
+    if source.get("receipt_source_type") == "AUTOMATIC_RECEIPT":
+
+        return integrated_calculation(
+            actor,
+            project,
+            source,
+            amounts,
+        )
+
+    return calculation(source, amounts)
+
+
+
+
+@pdf_extraction_scope
+def reconciled_statement_calculation(
+    actor,
+    project,
+    source,
+    amounts,
+):
+
+    from .remaining_expense_reconciliation_6852 import (
+        reconciled_source,
+    )
+
+    require(
+        actor.role == "COMPTROLLER",
+        "Comptroller consolidated expense preparation required.",
+    )
+
+    reconciliation = reconciled_source(
+        actor=actor,
+        project_id=project.pk,
+    )
+
+    require(
+        reconciliation["remaining_expenses_reconciled"] is True
+        and not reconciliation["missing_categories"],
+        "Remaining expense source reconciliation required before statement retention.",
+    )
+
+    require(
+        isinstance(amounts, dict),
+        "Reconciled expense amounts required.",
+    )
+
+    normalized = {
+        category: format(
+            money(value, category),
+            ".2f",
+        )
+        for category, value in amounts.items()
+    }
+
+    require(
+        normalized == reconciliation["amounts"],
+        "Entered expenses differ from retained reconciled sources.",
+    )
+
+    calculated = integrated_calculation(
+        actor,
+        project,
+        source,
+        reconciliation["amounts"],
+    )
+
+    require(
+        calculated["integrated_source"][
+            "integrated_source_digest"
+        ] == reconciliation["integrated_source_digest"]
+        and calculated["remaining_expense_total"]
+            == reconciliation["remaining_expense_total"],
+        "Reconciled expense sources changed.",
+    )
+
+    calculated.update({
+        "remaining_expenses_reconciled": True,
+        "remaining_expense_reconciliation": reconciliation,
+        "remaining_expense_reconciliation_digest":
+            reconciliation["reconciliation_digest"],
+        "calculation_format":
+            "RECONCILED_INTEGRATED_EXPENSES_6853",
+    })
+
+    return calculated
+
+
+def retained_statement_calculation(
+    actor,
+    project,
+    source,
+    amounts,
+):
+
+    if source.get("receipt_source_type") == "AUTOMATIC_RECEIPT":
+
+        return reconciled_statement_calculation(
+            actor,
+            project,
+            source,
+            amounts,
+        )
+
+    return calculation(source, amounts)
+
+
 def retained_statement(project, msr, source):
 
     row = single_record(msr, STATEMENT_KIND)
@@ -184,8 +476,12 @@ def retained_statement(project, msr, source):
     )
 
     require(
-        calculation(source, data["entered_amounts"])
-        == data["calculation"],
+        retained_statement_calculation(
+            row.created_by,
+            project,
+            source,
+            data["entered_amounts"],
+        ) == data["calculation"],
         "Retained expense calculation differs.",
     )
 
@@ -250,6 +546,7 @@ def serialize(row):
     }
 
 
+@pdf_extraction_scope
 def workspace_state(actor, project_id):
 
     actor, project, msr, source = context(
@@ -264,6 +561,27 @@ def workspace_state(actor, project_id):
         project, msr, statement
     )
 
+    return _workspace_result(
+        actor,
+        source,
+        statement,
+        approval,
+    )
+
+
+def _workspace_result(
+    actor,
+    source,
+    statement,
+    approval,
+):
+    """Construct a response from transaction-verified evidence.
+
+    This private helper performs no authorization or financial
+    actions. Public entry points must independently validate
+    all supplied records before calling it.
+    """
+
     approval_available = bool(
         statement is not None
         and approval is None
@@ -271,7 +589,7 @@ def workspace_state(actor, project_id):
         and actor.role != statement.data["preparer_role"]
     )
 
-    return {
+    result = {
         **source,
         "actor_role": actor.role,
         "statement": serialize(statement),
@@ -291,7 +609,40 @@ def workspace_state(actor, project_id):
         **SAFE_FLAGS,
     }
 
+    if (
+        source.get("receipt_source_type") == "AUTOMATIC_RECEIPT"
+        and approval is not None
+    ):
 
+        calculated = statement.data["calculation"]
+
+        require(
+            calculated["calculation_format"]
+                == "RECONCILED_INTEGRATED_EXPENSES_6853"
+            and calculated["remaining_expenses_reconciled"]
+                is True,
+            "Approved consolidated expense calculation requires review.",
+        )
+
+        result.update({
+            "remaining_expenses_reconciled": True,
+            "compensation_total":
+                calculated["compensation_total"],
+            "remaining_cashflow":
+                calculated["remaining_cashflow"],
+            "company_profit":
+                calculated["company_profit"],
+            "profitability_calculated": True,
+            "additional_profitability_approval_required": False,
+            "blockers": [
+                "Payroll and vendor settlement require their separate financial controls."
+            ],
+        })
+
+    return result
+
+
+@pdf_extraction_scope
 @transaction.atomic
 def prepare(
     *,
@@ -304,8 +655,8 @@ def prepare(
     no_overlap_confirmed,
 ):
 
-    actor, project, msr, source = context(
-        actor, project_id
+    actor, project, msr, manager, assignment = (
+        management_context(actor, project_id)
     )
 
     Project.objects.select_for_update().get(pk=project.pk)
@@ -332,7 +683,18 @@ def prepare(
         "An expense statement already exists.",
     )
 
-    calculated = calculation(source, amounts)
+    calculated = retained_statement_calculation(
+        actor,
+        project,
+        source,
+        amounts,
+    )
+
+    entered_categories = (
+        calculated["remaining_expense_categories"]
+        if source.get("receipt_source_type") == "AUTOMATIC_RECEIPT"
+        else EDITABLE
+    )
 
     data = {
         "transaction_id": str(uuid4()),
@@ -345,7 +707,7 @@ def prepare(
         "prepared_at": timezone.now().isoformat(),
         "entered_amounts": {
             key: calculated["expenses"][key]
-            for key in EDITABLE
+            for key in entered_categories
         },
         "calculation": calculated,
         "fictional_confirmed": True,
@@ -371,9 +733,26 @@ def prepare(
         "Expense statement retention failed.",
     )
 
-    return workspace_state(actor, project.pk)
+    approval = retained_approval(
+        project,
+        msr,
+        verified,
+    )
+
+    require(
+        approval is None,
+        "New expense statement has unexpected approval evidence.",
+    )
+
+    return _workspace_result(
+        actor,
+        source,
+        verified,
+        approval,
+    )
 
 
+@pdf_extraction_scope
 @transaction.atomic
 def approve(
     *,
@@ -384,8 +763,8 @@ def approve(
     fictional_confirmed,
 ):
 
-    actor, project, msr, source = context(
-        actor, project_id
+    actor, project, msr, manager, assignment = (
+        management_context(actor, project_id)
     )
 
     Project.objects.select_for_update().get(pk=project.pk)
@@ -460,7 +839,12 @@ def approve(
         "Expense approval retention failed.",
     )
 
-    return workspace_state(actor, project.pk)
+    return _workspace_result(
+        actor,
+        source,
+        statement,
+        verified,
+    )
 
 
 @api_view(["GET", "POST"])

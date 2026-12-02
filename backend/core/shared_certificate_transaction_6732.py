@@ -19,6 +19,10 @@ from rest_framework.exceptions import (
 
 from .documents import canonical_hash
 
+from .verified_pdf_extraction_6300 import (
+    pdf_extraction_scope,
+)
+
 from .models import Project, ProjectEvidence
 
 from .fictional_certificate_draft_reservation_6512 import (
@@ -26,6 +30,7 @@ from .fictional_certificate_draft_reservation_6512 import (
 )
 
 from .fictional_certificate_signing_package_6511 import (
+    DESIGNATED_RECIPIENT,
     package_context,
     retained_package,
     build_unsigned_draft_definition,
@@ -74,6 +79,7 @@ def canonical_project_id(value):
     return result
 
 
+@pdf_extraction_scope
 @transaction.atomic
 def transaction_source(*, actor, project_id):
 
@@ -170,7 +176,15 @@ def transaction_source(*, actor, project_id):
         signers[0].get("name")
         == certificate.data["identity"]["customer_name"]
         and signers[0].get("email")
-        == certificate.data["recipient"]["email"],
+        == package.data["recipient"]["email"]
+        == DESIGNATED_RECIPIENT
+        and package.data["recipient"]["name"]
+        == certificate.data["identity"]["customer_name"]
+        and package.data["recipient"]["classification"]
+        == "DESIGNATED_SANDBOX_RECIPIENT"
+        and package.data["recipient"][
+            "operational_customer_authority"
+        ] is False,
         "Approved certificate signer identity differs.",
     )
 

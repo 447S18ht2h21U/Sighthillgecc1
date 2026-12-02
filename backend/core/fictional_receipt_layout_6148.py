@@ -36,6 +36,8 @@ from .completion_certificate_preparation_6048 import (
     approved_installation_address,
 )
 
+from .documents import canonical_hash
+
 from .equipment_invoice_rows import project_equipment_rows
 
 from .invoice_msr_projection import revised_invoice_projection
@@ -294,6 +296,48 @@ def _render_validated_receipt(project, review, approval):
             )
         )
     )
+
+
+    # Automatically validated shared Receipt evidence is
+    # separate from the historical employee approval record.
+    # Never claim that an employee approved this document.
+
+    if approval.kind == "AUTOMATIC_RECEIPT_SOURCE_6835":
+
+        if (
+            str(project.pk) in {
+                "be368760-9d10-4157-8e8c-2eb3a6ade90e",
+                "1a7a89c6-213d-459c-b45a-7d1bc5a34586",
+            }
+            or review.get("classification")
+                != "FICTIONAL_ACCEPTANCE_ONLY"
+            or review.get("development_only") is not True
+            or review.get("project_id") != str(project.pk)
+            or review.get("msr_id") != str(msr.pk)
+            or review.get("inspection_approved") is not True
+            or review.get("remaining_balance") != "0.00"
+            or review.get("certificate", {}).get(
+                "signed_documents_retained"
+            ) is not True
+            or approval.msr_id != msr.pk
+            or approval.data.get("project_id")
+                != str(project.pk)
+            or approval.data.get("msr_id")
+                != str(msr.pk)
+            or approval.data.get("automatic_validation")
+                is not True
+            or approval.data.get("employee_approval_performed")
+                is not False
+            or approval.data.get("source_digest")
+                != canonical_hash(approval.data["source"])
+            or approval.data["source"] != review
+            or canonical_hash(approval.data) != approval.digest
+        ):
+            raise ValidationError(
+                "Automatic Receipt source integrity differs."
+            )
+
+        individual_equipment = True
 
     if not individual_equipment and len(packages) != 1:
         raise ValidationError(
