@@ -341,6 +341,12 @@ def prepare_obligation(
     if invoice is None:
         raise ValidationError("Distributor invoice not found.")
 
+    from .vendor_obligation_exclusivity_6884 import (
+        require_no_shared_obligation,
+    )
+
+    require_no_shared_obligation(invoice)
+
     if VendorObligation.objects.filter(
         invoice=invoice
     ).exists():
