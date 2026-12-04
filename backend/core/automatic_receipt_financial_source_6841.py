@@ -21,12 +21,15 @@ from .verified_pdf_extraction_6300 import (
 from . import automatic_fictional_receipt_6835 as automatic
 
 
+from .accounting_validation_reuse_6983 import reusable_accounting_reader
+
 def require(condition, message):
 
     if not condition:
         raise ValidationError(message)
 
 
+@reusable_accounting_reader
 @pdf_extraction_scope
 @transaction.atomic
 def financial_source(actor, project_id):

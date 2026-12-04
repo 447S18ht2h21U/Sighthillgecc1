@@ -370,6 +370,28 @@ def prepare_opening_balances(
     }
 
 
+
+SOURCE_LINKED_CORRECTION_PREFIXES = (
+    "TEST-RECEIPT-",
+    "TEST-PROJECT-CUSTOMER-",
+    "TEST-DISTRIBUTOR-",
+    "TEST-PROJECT-COST-",
+    "TEST-PAYROLL-SETTLEMENT-",
+    "TEST-CUSTOMER-ACCOUNTING-",
+    "TEST-AP-ACCRUAL-",
+    "TEST-AP-SETTLEMENT-",
+    "TEST-COMPENSATION-ACCRUAL-",
+    "TEST-PRIOR-VENDOR-PAYMENT-",
+)
+
+
+def source_linked_correction_required(reference):
+
+    return reference.upper().startswith(
+        SOURCE_LINKED_CORRECTION_PREFIXES
+    )
+
+
 @transaction.atomic
 def prepare_reversal(
     *,
@@ -410,16 +432,12 @@ def prepare_reversal(
             "Original accounting journal not found."
         )
 
-    if original.source_reference.startswith((
-        "TEST-RECEIPT-",
-        "TEST-PROJECT-CUSTOMER-",
-        "TEST-DISTRIBUTOR-",
-        "TEST-PROJECT-COST-",
-        "TEST-PAYROLL-SETTLEMENT-",
-    )):
+    if source_linked_correction_required(
+        original.source_reference
+    ):
 
         raise ValidationError(
-            "Source-linked customer receipts require a dedicated accounting correction workflow."
+            "Source-linked journals require a dedicated accounting correction workflow."
         )
 
     if expected_original_digest!=original.journal_digest:

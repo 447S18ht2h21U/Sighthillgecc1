@@ -325,7 +325,25 @@ def validate_journal(journal):
         validate_payroll_journal_shape,
     )
 
-    validate_payroll_journal_shape(journal)
+    from .vendor_journal_transactions_6937 import (
+        is_integrated_payroll,
+        validate_shape as validate_integrated_vendor_shape,
+    )
+
+    if not is_integrated_payroll(
+        journal.source_reference,
+        journal.evidence_reference,
+    ):
+
+        validate_payroll_journal_shape(journal)
+
+    validate_integrated_vendor_shape(journal)
+
+    from .integrated_advance_transactions_6921 import (
+        validate_shape as validate_integrated_advance_shape,
+    )
+
+    validate_integrated_advance_shape(journal)
 
     approval=CorporateJournalApproval.objects.filter(
         journal=journal
@@ -402,6 +420,8 @@ def prepare_journal(
     _vendor_accounting_source=False,
     _project_cost_source=False,
     _payroll_settlement_source=False,
+    _integrated_advance_source=False,
+    _integrated_vendor_source=False,
 ):
 
     current=require_actor(actor)
@@ -434,7 +454,57 @@ def prepare_journal(
             "Fictional journal references must begin with TEST-."
         )
 
-    payroll_reserved=reference.startswith("TEST-PAYROLL-SETTLEMENT-")
+    # Integrated accounting references remain reserved until
+    # their dedicated source validation and approval integration
+    # is accepted. Ordinary manual journals cannot use them.
+    if reference.startswith("TEST-CUSTOMER-ACCOUNTING-") is not _integrated_advance_source:
+        raise ValidationError(
+            "Integrated accounting references require the dedicated source service."
+        )
+
+    if _integrated_advance_source:
+
+        from .integrated_advance_transactions_6921 import (
+            isolated_transaction_required,
+        )
+
+        isolated_transaction_required()
+
+    from .vendor_journal_transactions_6937 import (
+        is_integrated_payroll,
+    )
+
+    integrated_payroll = is_integrated_payroll(
+        reference,
+        evidence_reference,
+    )
+
+    if (
+        reference.startswith((
+            "TEST-AP-ACCRUAL-",
+            "TEST-COMPENSATION-ACCRUAL-",
+            "TEST-AP-SETTLEMENT-",
+            "TEST-PRIOR-VENDOR-PAYMENT-",
+        ))
+        or integrated_payroll
+    ) is not _integrated_vendor_source:
+        raise ValidationError(
+            "Integrated vendor references require the dedicated source service."
+        )
+
+
+    from .reciprocal_accounting_guard_6933 import (
+        require_legacy_writer_reconciliation,
+    )
+
+    if not integrated_payroll:
+
+        require_legacy_writer_reconciliation(reference)
+
+    payroll_reserved=(
+        reference.startswith("TEST-PAYROLL-SETTLEMENT-")
+        and not integrated_payroll
+    )
 
     if payroll_reserved is not _payroll_settlement_source:
         raise ValidationError(
@@ -507,6 +577,53 @@ def prepare_journal(
     require_no_later_closing(period)
 
     normalized,debits,credits=normalize_lines(lines)
+
+    if _integrated_advance_source:
+
+        from .completed_customer_journals_6952 import (
+            is_completed_customer,
+            validate_before_creation as validate_completed_creation,
+        )
+
+        from .integrated_advance_transactions_6921 import (
+            EVIDENCE_PREFIX as ADVANCE_EVIDENCE_PREFIX,
+        )
+
+        if is_completed_customer(
+            reference,
+            evidence_reference,
+        ):
+
+            validate_completed_creation(
+                current,
+                reference,
+                evidence_reference,
+                accounting_date,
+                normalized,
+            )
+
+        elif not evidence_reference.startswith(
+            ADVANCE_EVIDENCE_PREFIX
+        ):
+
+            raise ValidationError(
+                "Verified integrated customer evidence required."
+            )
+
+    if _integrated_vendor_source:
+
+        from .vendor_journal_transactions_6937 import (
+            validate_before_creation,
+        )
+
+        validate_before_creation(
+            current,
+            reference,
+            evidence_reference,
+            accounting_date,
+            normalized,
+        )
+
 
     journal=CorporateJournalEntry(
         accounting_date=accounting_date,
@@ -617,6 +734,25 @@ def approve_journal(
             "This journal has already been approved."
         )
 
+    from .reciprocal_accounting_guard_6933 import (
+        require_legacy_writer_reconciliation,
+    )
+
+    from .vendor_journal_transactions_6937 import (
+        is_integrated_payroll,
+    )
+
+    integrated_payroll = is_integrated_payroll(
+        journal.source_reference,
+        journal.evidence_reference,
+    )
+
+    if not integrated_payroll:
+
+        require_legacy_writer_reconciliation(
+            journal.source_reference
+        )
+
     from .customer_receipt_journal_6236 import (
         validate_receipt_before_approval,
     )
@@ -645,7 +781,21 @@ def approve_journal(
         validate_payroll_before_approval,
     )
 
-    validate_payroll_before_approval(current,journal)
+    if not integrated_payroll:
+
+        validate_payroll_before_approval(current,journal)
+
+    from .vendor_journal_transactions_6937 import (
+        validate_before_approval as validate_integrated_vendor,
+    )
+
+    validate_integrated_vendor(current,journal)
+
+    from .integrated_advance_transactions_6921 import (
+        validate_before_approval as validate_integrated_advance,
+    )
+
+    validate_integrated_advance(current,journal)
 
     approval=CorporateJournalApproval(
         journal=journal,

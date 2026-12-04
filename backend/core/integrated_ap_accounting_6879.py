@@ -523,7 +523,7 @@ def ensure_no_proposal_overlap(report):
 
 @pdf_extraction_scope
 @transaction.atomic
-def integrated_ap_accounting(*, actor, project_id):
+def validated_ap_accounting_source(*, actor, project_id):
 
     current = current_account(actor)
 
@@ -569,6 +569,18 @@ def integrated_ap_accounting(*, actor, project_id):
         source,
         stages,
         prepared.data["inventory"],
+    )
+
+    return report
+
+
+@pdf_extraction_scope
+@transaction.atomic
+def integrated_ap_accounting(*, actor, project_id):
+
+    report = validated_ap_accounting_source(
+        actor=actor,
+        project_id=project_id,
     )
 
     ensure_no_proposal_overlap(report)

@@ -66,6 +66,8 @@ AUTHORITY = {
 }
 
 
+from .accounting_validation_reuse_6983 import reusable_accounting_reader
+
 def require(condition, message):
 
     if not condition:
@@ -548,6 +550,7 @@ def verified_signature(project, msr, manager):
     }
 
 
+@reusable_accounting_reader
 @pdf_extraction_scope
 @transaction.atomic
 def completion_review(actor, project_id):

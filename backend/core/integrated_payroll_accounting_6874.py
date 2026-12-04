@@ -438,7 +438,7 @@ def accounting_projection(
 
 @pdf_extraction_scope
 @transaction.atomic
-def integrated_payroll_accounting(
+def validated_payroll_accounting_source(
     *,
     actor,
     project_id,
@@ -482,10 +482,19 @@ def integrated_payroll_accounting(
         payment,
     )
 
+    return result
+
+
+def ensure_no_proposal_overlap(result):
+
     references = [
         proposal["source_reference"]
         for proposal in result["settlement_plan"]["proposals"]
     ]
+
+    if len(references) != len(set(references)):
+
+        reject("Duplicate Payroll settlement journal proposal.")
 
     if CorporateJournalEntry.objects.filter(
         source_reference__in=references
@@ -494,5 +503,21 @@ def integrated_payroll_accounting(
         reject(
             "Existing settlement journal requires overlap reconciliation."
         )
+
+
+@pdf_extraction_scope
+@transaction.atomic
+def integrated_payroll_accounting(
+    *,
+    actor,
+    project_id,
+):
+
+    result = validated_payroll_accounting_source(
+        actor=actor,
+        project_id=project_id,
+    )
+
+    ensure_no_proposal_overlap(result)
 
     return result
