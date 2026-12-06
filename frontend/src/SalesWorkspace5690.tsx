@@ -132,14 +132,15 @@ export function SalesWorkspace5690({
   ];
 
   return (
-    <section className="sales-home-5960b" aria-label="Sales Home">
+    <section className="sales-home-5960b sales-associate-home-7232" aria-label="Sales Home">
 
-      <p className="muted">
-        These summaries review all successfully retrieved
-        authorized project records. They cover the sales preparation
-        and review stages shown below, not every downstream
-        project responsibility.
-      </p>
+      <details className="sales-summary-instructions-7232">
+        <summary>About your sales responsibilities</summary>
+        <p className="muted">
+          These summaries cover your authorized sales preparation
+          and review records, not every downstream project responsibility.
+        </p>
+      </details>
 
       {loading&&
         <p role="status">Checking assigned sales responsibilities...</p>}
@@ -148,69 +149,52 @@ export function SalesWorkspace5690({
         Assigned sales responsibilities could not be fully checked.
       </p>}
 
-      {!loading&&!error&&recentGroups.map(group=>
-        <section key={group.title}
-          aria-label={group.title}
-          className={group.className}
-          style={{marginBottom:12}}>
-
-          <h2>{group.title}</h2>
+      {!loading&&!error&&recentGroups.map(group=>{
+        const records = <>
           <p>{group.description}</p>
 
-          {group.title==='Completed'
-            ? <details
-                className="completed-sales-history-7130">
-                <summary>
-                  View completed sales preparation
-                  {' ('+group.rows.length+')'}
-                </summary>
-
           {group.rows.length===0
-            ?<p>No matching records in the checked project inventory.</p>
-            :group.rows.map(project=>
-              <article key={project.id}
-                className="sales-recent-project-5960b">
-                <div>
-                  <strong>{project.code}</strong>
-                  <p>
-                    {customerNames[project.customer]||
-                     'Customer name unavailable'}
-                  </p>
-                  <p>{project.location}</p>
-                </div>
-                <button type="button" className="quiet"
-                  onClick={()=>onOpenProject(project.id)}>
-                  {group.action}
-                </button>
-              </article>
-            )}
+            ? <p>No matching records in the checked project inventory.</p>
+            : group.rows.map(project=>
+                <article key={project.id}
+                  className="sales-recent-project-5960b">
+                  <div>
+                    <strong>
+                      {customerNames[project.customer]||
+                       'Customer name unavailable'}
+                    </strong>
+                    <p>{project.code}</p>
+                    <p>{project.location}</p>
+                  </div>
 
-              </details>
-            : <>          {group.rows.length===0
-            ?<p>No matching records in the checked project inventory.</p>
-            :group.rows.map(project=>
-              <article key={project.id}
-                className="sales-recent-project-5960b">
-                <div>
-                  <strong>{project.code}</strong>
-                  <p>
-                    {customerNames[project.customer]||
-                     'Customer name unavailable'}
-                  </p>
-                  <p>{project.location}</p>
-                </div>
-                <button type="button" className="quiet"
-                  onClick={()=>onOpenProject(project.id)}>
-                  {group.action}
-                </button>
-              </article>
-            )}</>
-          }
+                  <button type="button" className="quiet"
+                    onClick={()=>onOpenProject(project.id)}>
+                    {group.action}
+                  </button>
+                </article>
+              )}
+        </>;
 
-        </section>
-      )}
+        return group.title==='Action Required'
+          ? <section key={group.title}
+              aria-label={group.title}
+              className={group.className}>
+              <h2>{group.title} ({group.rows.length})</h2>
+              {records}
+            </section>
+          : <details key={group.title}
+              aria-label={group.title}
+              className={
+                group.className+' sales-responsibility-disclosure-7232'
+              }>
+              <summary>
+                {group.title} ({group.rows.length})
+              </summary>
+              {records}
+            </details>;
+      })}
 
-      <h2>What would you like to do?</h2>
+<h2>What would you like to do?</h2>
 
       <div className="sales-home-grid-5960b">
         {actions.map(item => (
@@ -229,8 +213,11 @@ export function SalesWorkspace5690({
         ))}
       </div>
 
+      <details className="sales-secondary-projects-7232">
+        <summary>My recent projects</summary>
+
       <div className="sales-recent-heading-5960b">
-        <h2>My recent projects</h2>
+        <h2>Recent project details</h2>
         <button type="button" className="quiet"
           disabled={loading}
           onClick={() => {
@@ -276,6 +263,7 @@ export function SalesWorkspace5690({
           </button>
         </div>
       ))}
+    </details>
     </section>
   );
 }

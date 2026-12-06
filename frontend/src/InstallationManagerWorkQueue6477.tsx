@@ -37,9 +37,15 @@ type Queue = {
 export function InstallationManagerWorkQueue6477({
   api,
   onSchedule,
+  onInspect,
+  inspectionOnly = false,
+  initialProjectId = '',
 }: {
   api: TechnicianApi6475;
   onSchedule: (projectId: string) => void;
+  onInspect?: (projectId: string) => void;
+  inspectionOnly?: boolean;
+  initialProjectId?: string;
 }) {
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
@@ -142,6 +148,11 @@ export function InstallationManagerWorkQueue6477({
           Inspection responsibility is being checked.
         </p>}
 
+      {!inspectionOnly && onInspect ?
+        <button type="button"
+          onClick={() => onInspect(projectId)}>
+          Review inspection and certification
+        </button> :
       <a
         href={'#inspection-detail-' + projectId}
         onClick={event=>{
@@ -165,7 +176,7 @@ export function InstallationManagerWorkQueue6477({
         }}
         style={{color:'#087F75',fontWeight:700}}>
         Review inspection and certification
-      </a>
+      </a>}
 
     </article>;
   }
@@ -173,7 +184,9 @@ export function InstallationManagerWorkQueue6477({
   const issueCards = reports.filter(report =>
     report.status === 'ISSUE_REPORTED'
   ).map(report =>
-      <article key={'issue:' + report.id} style={{
+      <article key={'issue:' + report.id}
+        id={'inspection-issue-' + report.project_id}
+        style={{
         border: '1px solid #C39A58',
         borderRadius: '7px',
         padding: '16px',
@@ -197,6 +210,11 @@ export function InstallationManagerWorkQueue6477({
         <p>Technician: {report.technician_name}</p>
         <p>Simulated work date: {report.simulated_work_date}</p>
 
+        {!inspectionOnly && onInspect ?
+          <button type="button"
+            onClick={() => onInspect(report.project_id)}>
+            Review technician work report
+          </button> :
         <details>
           <summary>Review technician work report</summary>
           <p>Equipment received: {report.equipment_received ? 'Yes' : 'No'}</p>
@@ -221,7 +239,7 @@ export function InstallationManagerWorkQueue6477({
             Review this retained problem report with the Technician.
             Separate problem-resolution recording is not yet enabled.
           </p>
-        </details>
+        </details>}
 
         <p style={{ color: '#795719' }}>
           Fictional acceptance only. No actual inspection or
@@ -230,10 +248,19 @@ export function InstallationManagerWorkQueue6477({
       </article>
   );
 
+  const refreshReports7228 = <button
+    type="button"
+    className="quiet"
+    disabled={loading}
+    onClick={() => setRevision(value => value + 1)}>
+    Refresh work reports
+  </button>;
+
   const worklist = <InstallationManagerSchedulingQueue6815
     key="assigned-scheduling-6815"
     api={api}
     onSchedule={onSchedule}
+    headerContent={refreshReports7228}
     actionContent={<>
       <h3>Inspection and signing tasks</h3>
 
@@ -297,17 +324,38 @@ export function InstallationManagerWorkQueue6477({
     </>}
   />;
 
-  return <section style={{ marginBottom: '24px' }}>
+  useEffect(() => {
+    if (!inspectionOnly || !initialProjectId || loading || error) return;
 
-    <p className="muted">Fictional technician work reports</p>
+    const target = document.getElementById(
+      'inspection-detail-' + initialProjectId
+    ) || document.getElementById(
+      'inspection-issue-' + initialProjectId
+    );
 
-    <button
-      type="button"
-      className="quiet"
-      disabled={loading}
-      onClick={() => setRevision(value => value + 1)}>
-      Refresh work reports
-    </button>
+    if (!target) return;
+
+    if (target instanceof HTMLDetailsElement) {
+      target.open = true;
+    } else {
+      const detail = target.querySelector('details');
+      if (detail) detail.open = true;
+    }
+
+    target.scrollIntoView({block:'start', behavior:'auto'});
+    target.querySelector('summary')?.focus({preventScroll:true});
+  }, [inspectionOnly, initialProjectId, loading, error, reports]);
+
+  return <section
+    className={inspectionOnly
+      ? 'im-inspection-workspace-7228'
+      : 'im-home-responsibilities-7228'}>
+
+    {inspectionOnly &&
+      <div className="im-section-header-7228">
+        <h2>Technician work and inspection records</h2>
+        {refreshReports7228}
+      </div>}
 
     {loading && <p role="status">Checking technician reports...</p>}
 
@@ -315,19 +363,37 @@ export function InstallationManagerWorkQueue6477({
       Fictional work report status unavailable: {error}
     </p>}
 
-    {worklist}
+    {!inspectionOnly && worklist}
+
+    {inspectionOnly && <>
+      <p className="muted">
+        Review assigned Technician reports, inspection results
+        and retained Completion Certificates.
+        These records are for fictional development acceptance.
+      </p>
+
+      {!loading && !error &&
+        projectIds.length === 0 && issueCards.length === 0 &&
+        <p>No assigned inspection or technician problem reports were found.</p>}
+
+      {issueCards}
+    </>}
+
+    <div
+      hidden={!inspectionOnly}
+      style={!inspectionOnly ? {display:'none'} : undefined}>
 
     {projectIds.length > 0&&
       <section
         aria-label="Assigned inspection and certification details"
         style={{marginTop:20}}>
 
-        <h2>Inspection and certification details</h2>
+        <h2>Assigned project inspection records</h2>
 
         <p className="muted">
           Review the details for each assigned project.
-          Responsibility summaries above update as
-          inspection and signing requirements are verified.
+          Expand a project to review its inspection
+          and signing requirements.
         </p>
 
         {projectIds.map(projectId=>
@@ -341,10 +407,16 @@ export function InstallationManagerWorkQueue6477({
             }}>
 
             <summary>
-              {reports.find(item=>
-                item.project_id===projectId
-              )?.project_code || 'Assigned project'}
-              {' - Inspection and certification'}
+              <span className="im-project-name-7228">
+                {reports.find(item=>
+                  item.project_id===projectId
+                )?.customer_name || 'Assigned project'}
+              </span>
+              <span className="im-project-code-7228">
+                {reports.find(item=>
+                  item.project_id===projectId
+                )?.project_code || 'Project'}
+              </span>
             </summary>
 
             <FictionalManagerInspection6490
@@ -358,6 +430,8 @@ export function InstallationManagerWorkQueue6477({
         )}
 
       </section>}
+
+    </div>
 
   </section>;
 }

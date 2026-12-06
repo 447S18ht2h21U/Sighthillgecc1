@@ -106,3 +106,88 @@ Production legal and commercial review.
 Outstanding production-specific acceptance.
 
 Do not treat a proposed or deferred decision as approved.
+
+
+<!-- STEP 1907P-7249 CONTEXT UPDATE -->
+
+## AUTHORITATIVE OWNER DECISIONS - DECEMBER 6, 2026
+
+The following decisions supersede related earlier pending
+or proposed entries.
+
+### Batch 4F presentation approval
+
+The owner explicitly approved:
+
+- Six financial report designs.
+- Final smartphone workspace designs.
+- Refined Installation Manager workspace.
+
+The owner also explicitly approved carrying the remaining
+sixteen acceptance requirements into Batches 6 and 7,
+without waiving any requirement.
+
+No additional optional presentation redesign is planned.
+
+### Primary employee devices
+
+CEO and Comptroller primarily use PCs.
+
+Sales Associate, Sales Manager, Installation Manager
+and Technician primarily use smartphones.
+
+Preserve PC functionality for every authorized role.
+
+### Automated development verification
+
+Prefer automated browser exercises and screenshot capture.
+
+Protect the existing test investment.
+Reuse established tests and avoid unnecessary retesting.
+
+### Permanent Development Context
+
+Nine permanent reference documents are maintained:
+
+01_CURRENT_STATE.md
+02_DEVELOPMENT_PLAN.md
+03_BUSINESS_RULES.md
+04_CODING_STANDARDS.md
+05_ARCHITECTURE.md
+06_ACCEPTANCE_REGISTER.md
+07_DECISION_REGISTER.md
+08_REUSABLE_CODE_REGISTER.md
+09_USER_GUIDE_STANDARD.md
+
+The earlier proposed eighth document was incorporated
+in the STEP 7211 Git milestone.
+
+The ninth document establishes the approved illustrated
+User Guide standard.
+
+Maintain these documents at meaningful milestones
+and before changing development conversations.
+
+### User Guide direction
+
+The illustrated guide is a business process reference.
+
+The owner approved the design reference retained at:
+
+docs/user-guide/VERIDIAN_User_Guide_Design_Reference.docx
+
+Use short plain-English explanations, editable diagrams,
+actual application screenshots and critical STOP requirements.
+
+Write for an eighth-grade reading level or below.
+Design for employees with ADHD.
+
+### Remaining approval gates
+
+Corrected unsigned commercial document visual approval
+remains outstanding.
+
+The Batch 4F exact Git file inventory requires separate
+explicit owner authorization.
+
+No production deployment authorization exists.

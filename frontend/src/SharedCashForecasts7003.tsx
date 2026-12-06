@@ -710,9 +710,9 @@ export function SharedCashForecasts7003({
                   <thead>
                     <tr>
                       <th>Cash event</th>
-                      <th>Direction</th>
+                      <th className="ves6999-text-column">Direction</th>
                       <th>Amount</th>
-                      <th>Expected date</th>
+                      <th className="ves6999-text-column">Expected date</th>
                     </tr>
                   </thead>
 
@@ -730,10 +730,10 @@ export function SharedCashForecasts7003({
                             </p>
                           </details>
                         </th>
-                        <td>{event.direction==='INFLOW'
+                        <td className="ves6999-text-column">{event.direction==='INFLOW'
                           ?'Collection':'Payment'}</td>
                         <td>{money(event.amount)}</td>
-                        <td>{dateLabel(event.expected_date)}</td>
+                        <td className="ves6999-text-column">{dateLabel(event.expected_date)}</td>
                       </tr>
                     )}
                   </tbody>

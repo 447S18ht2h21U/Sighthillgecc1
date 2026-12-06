@@ -181,7 +181,7 @@ export function SalesManagerHome5964({
   ];
 
   return (
-    <section className="sales-home-5960b manager-home-5964"
+    <section className="sales-home-5960b manager-home-5964 sales-manager-home-7232"
       aria-label="Sales Manager Home">
 
       <section
@@ -189,7 +189,14 @@ export function SalesManagerHome5964({
         className="veridian-notification--action-required"
         style={{marginBottom:16}}>
 
-        <h2>Action Required</h2>
+        <div className="sales-responsibility-header-7232">
+          <h2>Action Required</h2>
+          <button type="button" className="quiet"
+            disabled={loading}
+            onClick={()=>setRevision(value=>value+1)}>
+            Refresh sales reviews
+          </button>
+        </div>
 
         <section
           aria-label="Submitted sales requiring review"
@@ -239,12 +246,6 @@ export function SalesManagerHome5964({
           </article>
         )}
 
-        <button type="button" className="quiet"
-          disabled={loading}
-          onClick={()=>setRevision(value=>value+1)}>
-          Refresh sales reviews
-        </button>
-
         </section>
 
         <div style={{
@@ -280,6 +281,13 @@ export function SalesManagerHome5964({
           </button>
         ))}
       </div>
+
+      <details className="sales-secondary-projects-7232"
+        key={reviewOnly ? 'sales-review-list' : 'sales-recent-list'}
+        open={reviewOnly ? true : undefined}>
+        <summary>{reviewOnly
+          ? 'Sales awaiting review'
+          : 'Recent sales projects'}</summary>
 
       <div className="sales-recent-heading-5960b">
         <h2>{reviewOnly
@@ -352,6 +360,7 @@ export function SalesManagerHome5964({
           </button>
         </div>
       ))}
+    </details>
     </section>
   );
 }

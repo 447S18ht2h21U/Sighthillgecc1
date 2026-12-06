@@ -17,10 +17,12 @@ export function InstallationManagerHome5968({
   api,
   onChoose,
   onSchedule,
+  onInspect,
 }: {
   api: TechnicianApi6475;
   onChoose: (activity: Activity) => void;
   onSchedule: (projectId: string) => void;
+  onInspect: (projectId: string) => void;
 }) {
   const actions: {
     id: Activity;
@@ -67,6 +69,7 @@ export function InstallationManagerHome5968({
       <InstallationManagerWorkQueue6477
         api={api}
         onSchedule={onSchedule}
+        onInspect={onInspect}
       />
 
       <h2>What would you like to do?</h2>

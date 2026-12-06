@@ -18,7 +18,7 @@ Development assistant: PA - VERIDIAN Code Wrangler.
 
 Before writing or changing code:
 
-1. Read all eight Development Context documents.
+1. Read all nine Development Context documents.
 2. Confirm the current Git branch and HEAD.
 3. Inspect the actual working tree and relevant source files.
 4. Read the current acceptance and decision registers.
@@ -99,3 +99,75 @@ in these reference documents.
 Update this record after each protected milestone.
 A new conversation must reconcile this record against
 the actual Git HEAD and working tree.
+
+
+<!-- STEP 1907P-7249 CONTEXT UPDATE -->
+
+## CURRENT AUTHORITATIVE CHECKPOINT - DECEMBER 6, 2026
+
+Checkpoint: STEP 1907P-7249.
+
+This section supersedes older development status statements
+in this document. Historical evidence remains preserved.
+
+Last committed and remotely verified milestone:
+STEP 1907P-7211.
+
+Git HEAD:
+4aeaa9cc8e343a04e1bdad16dbd85bc57a6ddea5
+
+Development branch:
+gecc/contractor-compensation-2026-10-08
+
+Batches 1 through 3 are complete.
+Batch 4 functional development milestone is saved.
+Batch 4F technical presentation work is complete and
+owner-approved.
+
+The Batch 4F Git milestone remains pending separate
+explicit owner authorization.
+
+Completed Batch 4F work:
+
+- Installation Manager workspace organization.
+- Sales Associate and Sales Manager workspace organization.
+- Executive PC presentation.
+- Shared smartphone presentation for four field roles.
+- Customer information radio-label wrapping correction.
+- Representative smartphone workspace verification.
+- Six shared financial report presentation refinements.
+
+Accepted evidence:
+
+- STEP 7230: Installation Manager navigation and presentation.
+- STEP 7233: Sales Associate and Sales Manager presentation.
+- STEPs 7236A and 7236B: Executive PC presentation.
+- STEP 7240: Responsive Home presentation measurements.
+- STEP 7241: Two Technician destination assessments.
+- STEP 7243: Nine focused smartphone assessments.
+- STEP 7246E: Six financial report views and financial comparisons.
+- STEP 7246F: 131 numeric cells aligned and diagnostic reconciled.
+- STEP 7247: Consolidated development and acceptance evidence.
+- STEP 7248: Protected context and milestone preparation.
+
+On December 6, 2026, the owner explicitly approved:
+
+1. Six financial report designs.
+2. Final smartphone workspace designs.
+3. Refined Installation Manager workspace.
+4. Retention of all sixteen remaining acceptance requirements
+   within Batches 6 and 7, without waiving any requirement.
+
+Next development activity:
+
+Save the authorized Batch 4F Git milestone.
+Then begin Batch 5 - Illustrated User Guide.
+
+The User Guide is a business process reference, not a
+software instruction manual.
+
+Read all nine Development Context documents before
+continuing development.
+
+Production deployment is NOT authorized.
+Complete production acceptance is NOT established.

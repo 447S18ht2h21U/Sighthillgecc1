@@ -10,6 +10,7 @@ import { FinancialManagementHome6113 } from './FinancialManagementHome6113';
 import { InstallationReadinessWorklist5981 } from './InstallationReadinessWorklist5981';
 import { UnifiedInstallationSchedule5979 } from './UnifiedInstallationSchedule5979';
 import { InstallationManagerHome5968 } from './InstallationManagerHome5968';
+import { InstallationManagerWorkQueue6477 } from './InstallationManagerWorkQueue6477';
 import { DistributorInvoiceWorkspace6007 } from './DistributorInvoiceWorkspace6007';
 import { TechnicianHome5966 } from './TechnicianHome5966';
 import { SalesManagerHome5964 } from './SalesManagerHome5964';
@@ -1320,6 +1321,20 @@ function App(){
       }}
     />}
 
+  {panel==='installation'&&
+    user.role==='INSTALLATION_MANAGER'&&
+    installationTask5968==='inspections'&&
+    <InstallationManagerWorkQueue6477
+      api={api}
+      inspectionOnly
+      initialProjectId={installationFictionalFocus6816}
+      onSchedule={id=>{
+        setInstallationFictionalFocus6816(id);
+        setInstallationTask5968('scheduling');
+        setInstallationFocusId(id);
+      }}
+    />}
+
   {panel==='installation'&&user.role==='TECHNICIAN'&&
     <TechnicianJobs6475
       key={user.id}
@@ -1419,6 +1434,12 @@ function App(){
  {panel==='installationManagerHome'&&
     user.role==='INSTALLATION_MANAGER'&&
     <InstallationManagerHome5968 api={api}
+      onInspect={id=>{
+        setInstallationFictionalFocus6816(id);
+        setInstallationTask5968('inspections');
+        setInstallationFocusId(id);
+        setPanel('installation');
+      }}
       onSchedule={id=>{
         setInstallationFictionalFocus6816(id);
         setInstallationTask5968('scheduling');

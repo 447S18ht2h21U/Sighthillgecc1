@@ -226,3 +226,138 @@ references when a reusable contract is changed.
 
 Where this register lacks an exact signature, inspect
 the current authoritative source before implementation.
+
+
+<!-- STEP 1907P-7249 CONTEXT UPDATE -->
+
+## BATCH 4F VERIFIED REUSABLE PRESENTATION CONTRACTS
+
+Updated: December 6, 2026.
+
+This document is an established Development Context
+reference, not merely a proposed document.
+
+### Installation Manager presentation
+
+frontend/src/InstallationManagerHome5968.tsx
+frontend/src/InstallationManagerWorkQueue6477.tsx
+frontend/src/InstallationManagerSchedulingQueue6815.tsx
+frontend/src/main.tsx
+
+Reuse existing task navigation and inspection routing.
+
+Relevant contracts include:
+
+Home onInspect(projectId).
+Work queue inspectionOnly and initialProjectId.
+
+Inspect exact current signatures before modification.
+
+Accepted representative evidence:
+STEP 7230 and STEP 7243.
+
+### Sales presentation
+
+frontend/src/SalesWorkspace5690.tsx
+frontend/src/SalesManagerHome5964.tsx
+frontend/src/style.css
+
+Sales awaiting review expands an inline section.
+Do not assume that all destination cards disappear.
+
+Wait for actual loaded project results.
+
+Accepted evidence:
+STEP 7233 and STEP 7243.
+
+### Executive presentation
+
+frontend/src/ManagementActionRequired6307.tsx
+frontend/src/FinancialManagementHome6113.tsx
+
+Preserve management action source checks.
+
+The established fictional executive readiness evidence
+included nine of nine connected management action
+sources fully checked.
+
+Accepted evidence:
+STEP 7236A and STEP 7236B.
+
+### Responsive presentation
+
+frontend/src/style.css
+
+Shared smartphone refinements:
+STEP 7239.
+
+Radio-label wrapping correction:
+STEP 7242.
+
+Verified representative presentation:
+STEP 7243.
+
+Preserve native labels and touch behavior.
+
+### Shared financial presentation
+
+frontend/src/SharedExecutiveFinancialSummary6999.css
+frontend/src/SharedCorporateFinancialStatements7001.tsx
+frontend/src/SharedCashForecasts7003.tsx
+frontend/src/SharedProjectProfitability7002.tsx
+
+Financial statement navigation:
+
+Corporate Financial Reports
+Financial Statements
+Period start
+Period end
+View financial statements
+
+Project profitability navigation:
+
+Project Profitability
+Select project for financial results
+View project financial results
+
+Cash forecasts are available through the executive
+Home management reporting area.
+
+Established reporting evidence:
+STEP 7246E and STEP 7246F.
+
+Reuse the existing read-only shared financial API.
+Preserve all accounting calculations and restrictions.
+
+### Proven protected browser evidence
+
+Relevant local recovery checkpoints:
+
+STEP 7240:
+Shared smartphone browser harness.
+
+STEP 7243:
+Focused smartphone browser verification.
+
+STEP 7246D:
+Restored proven financial browser navigation.
+
+STEP 7246E:
+Executed financial presentation and comparison exercise.
+Verified checkpoint manifest cache retained locally.
+
+STEP 7246F:
+Financial presentation evidence consolidation.
+
+STEP 7247:
+Batch 4F acceptance inventory.
+
+Recover these existing local resources when available.
+Inspect exact scripts before reuse.
+
+Runtime recovery files and temporary employee sessions
+are not authorized Git milestone content.
+
+Reuse accepted business data in disposable memory.
+Do not regenerate accepted accounting history merely
+to perform presentation verification.

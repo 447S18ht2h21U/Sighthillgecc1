@@ -145,3 +145,90 @@ Use exact visible labels in employee instructions.
 Use plain language and predictable Home navigation.
 Defer optional cosmetic refinements until functionality
 is complete.
+
+
+<!-- STEP 1907P-7249 CONTEXT UPDATE -->
+
+## ADDITIONAL APPROVED DEVELOPMENT STANDARDS - DECEMBER 6, 2026
+
+### Responsive employee presentation
+
+Maintain one responsive VERIDIAN application.
+
+Primary device preferences:
+
+- CEO and Comptroller: PC.
+- Sales Associate, Sales Manager, Installation Manager
+  and Technician: smartphone.
+
+Retain functional PC access for every authorized role.
+Do not introduce device-specific business logic.
+
+Use shared presentation styles and existing components.
+
+Verify representative smartphone widths of 360, 390
+and 430 pixels where applicable.
+
+Avoid horizontal page overflow.
+Allow long descriptive labels to wrap.
+Use practical touch targets of at least 44 pixels for
+primary controls where appropriate.
+
+Preserve native form controls and accessible labels.
+Verify actual interaction rather than appearance alone.
+
+Maintain the approved Silver Steel and strong notification
+color conventions.
+
+### Automated browser evidence
+
+Prefer automated protected browser exercises and
+screenshot capture over repetitive manual navigation.
+
+Reuse the established protected runtime and previously
+successful browser helpers.
+
+Inspect current navigation components and proven
+historical selectors before preparing new exercises.
+
+Wait for meaningful loaded business content.
+Do not treat an intermediate loading screen as accepted.
+
+Capture actual screenshots, browser diagnostics and
+relevant rendered values.
+
+Distinguish temporary harness restrictions from actual
+application authorization failures.
+
+Never weaken application authorization to satisfy a
+browser test.
+
+After two unsuccessful attempts, reassess the approach
+and recover proven implementation evidence.
+
+### Test investment protection
+
+The existing approximately 1,500-plus tests represent
+a substantial development investment.
+
+Do not recreate existing tests unless they are broken
+or no longer represent the approved requirement.
+
+Exercise technical judgment when selecting necessary
+regression tests.
+
+Preserve accepted evidence.
+Avoid unnecessary full-suite and business lifecycle replay.
+
+A presentation change does not justify repeating every
+previously accepted business transaction.
+
+### Context maintenance
+
+Maintain all nine Development Context documents at
+meaningful milestones and before chat transitions.
+
+Record exact source locations, decisions, unresolved
+requirements and accepted evidence.
+
+Do not rely solely on conversation memory.

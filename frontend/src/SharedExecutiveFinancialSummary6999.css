@@ -438,3 +438,101 @@ nav.ves6999-period:is(
 }
 
 /* END STEP 1907P-7016B */
+
+
+/* FINANCIAL PRESENTATION 7245
+   Shared financial report presentation only.
+   Preserve financial calculations, report selection and reconciliation.
+*/
+
+.ves6999 .ves6999-heading {
+    padding: 16px 20px;
+}
+
+.ves6999 .ves6999-panel h3 {
+    line-height: 1.4;
+    font-weight: 700;
+}
+
+.ves6999 .ves6999-table th,
+.ves6999 .ves6999-table td {
+    line-height: 1.45;
+    vertical-align: top;
+}
+
+.ves6999 .ves6999-table th[scope="row"],
+.ves6999 .ves6999-table thead th:first-child {
+    text-align: left !important;
+}
+
+.ves6999 .ves6999-table td:not(.ves6999-text-column),
+.ves6999 .ves6999-table thead th:not(:first-child):not(.ves6999-text-column) {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+}
+
+.ves6999 .ves6999-table th.ves6999-text-column,
+.ves6999 .ves6999-table td.ves6999-text-column {
+    text-align: left !important;
+}
+
+.ves6999 .ves6999-table td.ves6999-text-column {
+    font-weight: 500;
+}
+
+.ves6999 .ves6999-table tbody tr.ves6999-financial-total > th,
+.ves6999 .ves6999-table tbody tr.ves6999-financial-total > td,
+.ves6999 .ves6999-table tbody tr:has(> th > strong) > th,
+.ves6999 .ves6999-table tbody tr:has(> th > strong) > td {
+    background: var(--ves-ivory);
+    color: var(--ves-navy);
+    font-weight: 700;
+    border-top: 1px solid var(--ves-silver);
+}
+
+.ves6999 .ves6999-project-selection {
+    padding: 14px;
+    background: var(--ves-ivory);
+    border: 1px solid var(--ves-silver);
+    border-radius: 8px;
+}
+
+.ves6999 .ves6999-project-selection label {
+    flex: 1 1 240px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ves6999 .ves6999-project-selection select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ves6999 .ves6999-project-selection button {
+    min-height: 44px;
+}
+
+@media (min-width: 601px) {
+
+    .ves6999 nav.ves6999-period:is(
+        [aria-label="Financial statement selection"],
+        [aria-label="Cash forecast horizon"]
+    ) {
+        padding: 6px;
+        border: 1px solid var(--ves-silver);
+        border-radius: 8px;
+        background: var(--ves-ivory);
+        gap: 8px;
+    }
+
+    .ves6999 nav.ves6999-period:is(
+        [aria-label="Financial statement selection"],
+        [aria-label="Cash forecast horizon"]
+    ) > button {
+        min-height: 44px;
+        padding-inline: 18px;
+    }
+}
+
+/* END FINANCIAL PRESENTATION 7245 */

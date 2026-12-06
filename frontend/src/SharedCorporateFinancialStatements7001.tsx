@@ -695,7 +695,7 @@ export function SharedCorporateFinancialStatements7001({
             <thead>
               <tr>
                 <th>Accounting period</th>
-                <th>Status</th>
+                <th className="ves6999-text-column">Status</th>
               </tr>
             </thead>
 
@@ -706,7 +706,7 @@ export function SharedCorporateFinancialStatements7001({
                     {dateLabel(row.period_start)}
                     {' to '}{dateLabel(row.period_end)}
                   </th>
-                  <td>{text(row.state).replaceAll('_',' ')}</td>
+                  <td className="ves6999-text-column">{text(row.state).replaceAll('_',' ')}</td>
                 </tr>
               )}
             </tbody>

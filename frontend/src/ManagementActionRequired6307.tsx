@@ -501,6 +501,7 @@ export function ManagementActionRequired6307({
 
 
   return <><section
+    className="executive-action-required-7235"
     aria-label="Action Required"
     aria-busy={loading}
     style={{
@@ -817,6 +818,9 @@ export function ManagementActionRequired6307({
     </>}
 
 
+    <details className="executive-responsibility-instructions-7235">
+      <summary>About these management responsibilities</summary>
+
     <p style={{
       color:'#425762',
       fontSize:13,
@@ -836,6 +840,7 @@ export function ManagementActionRequired6307({
       or authorize a financial transaction.
 
     </p>
+    </details>
 
   </section>
 
@@ -874,7 +879,8 @@ export function ManagementActionRequired6307({
 
     {sources!==null&&sources.length>0&&<>
 
-<section
+<details
+  className="executive-responsibility-disclosure-7235"
   aria-label="Awaiting Others"
   style={{
     border:'1px solid var(--veridian-silver)',
@@ -886,9 +892,7 @@ export function ManagementActionRequired6307({
     color:'#142B3B',
     background:'#FFFFFF',
   }}>
-  <h3 style={{margin:'0 0 8px'}}>
-    Awaiting Others
-  </h3>
+  <summary>Awaiting Others</summary>
 
   <p style={{margin:'0 0 8px'}}>
     Work awaiting another authorized reviewer
@@ -950,9 +954,10 @@ export function ManagementActionRequired6307({
     may provide notices only. See View checked sources
     for incomplete checks.
   </small>
-</section>
+</details>
 
-<section
+<details
+  className="executive-responsibility-disclosure-7235"
   aria-label="Completed"
   style={{
     border:'1px solid var(--veridian-silver)',
@@ -964,9 +969,7 @@ export function ManagementActionRequired6307({
     color:'#142B3B',
     background:'#FFFFFF',
   }}>
-  <h3 style={{margin:'0 0 8px'}}>
-    Completed
-  </h3>
+  <summary>Completed</summary>
 
   {sources.filter(item=>
     !item.unavailable &&
@@ -993,7 +996,7 @@ export function ManagementActionRequired6307({
     or every management responsibility. Other completed
     work remains available in its individual workspace.
   </small>
-</section>
+</details>
 
     </>}
   </>;

@@ -122,3 +122,63 @@ available under docs/.
 
 Where older architecture documents conflict with a later
 approved decision, reconcile the conflict explicitly.
+
+
+<!-- STEP 1907P-7249 CONTEXT UPDATE -->
+
+## BATCH 4F PRESENTATION ARCHITECTURE
+
+Verified through STEP 1907P-7246F.
+Owner-approved December 6, 2026.
+
+Maintain one shared application and existing backend
+authorization boundaries for PC and smartphone users.
+
+The primary device preference affects presentation,
+not business authority or employee responsibilities.
+
+Shared employee presentation uses frontend/src/style.css
+with scoped responsive rules.
+
+The smartphone refinements use a maximum-width
+600-pixel presentation boundary.
+
+Installation Manager Home provides task-specific
+navigation to operational workspaces.
+
+Secondary responsibility information may remain
+collapsed until requested.
+
+Shared financial presentation uses:
+
+frontend/src/SharedExecutiveFinancialSummary6999.css
+frontend/src/SharedCorporateFinancialStatements7001.tsx
+frontend/src/SharedCashForecasts7003.tsx
+frontend/src/SharedProjectProfitability7002.tsx
+
+Financial arithmetic remains in the established shared
+financial reporting services.
+
+Do not introduce new calculation implementations for
+presentation formatting.
+
+Six report views were verified using the existing
+CEO reporting workspace.
+
+The accepted financial statement response matched
+previously accepted evidence exactly.
+
+Project 107 profitability values also matched.
+
+Cash forecasts retain explicit missing-information
+warnings and distinguish recorded cash from an actual
+verified bank balance.
+
+The protected reporting runtime may deliberately block
+operational expense requests outside the approved
+reporting exercise.
+
+This is not authority to change application permissions.
+
+Associated expense workspace functional acceptance and
+executive role-specific final acceptance remain outstanding.

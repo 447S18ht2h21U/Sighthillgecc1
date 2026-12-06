@@ -418,7 +418,7 @@ export function FinancialManagementHome6113({
     destination:'financialReports',
   });
 
-  return <section className="financial-management-6113">
+  return <section className="financial-management-6113 executive-home-7235">
     <div className="management-heading-6113">
       <div>
         <h1>{comptroller?'Comptroller Home':'CEO Home'}</h1>

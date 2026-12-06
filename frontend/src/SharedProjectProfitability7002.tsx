@@ -271,7 +271,7 @@ function ActivityTable({
     <table className="ves6999-table">
       <tbody>
         {financialFields.map(([label,key])=>
-          <tr key={key}>
+          <tr key={key} className={key===`profit`||key===`expenses`?`ves6999-financial-total`:undefined}>
             <th scope="row">
               {key==='profit'?<strong>{label}</strong>:label}
             </th>
@@ -453,9 +453,9 @@ export function SharedProjectProfitability7002({
       <p>Approved-ledger project profitability</p>
     </div>
 
-    <div className="ves6999-period">
+    <div className="ves6999-period ves6999-project-selection">
       <label>
-        Project
+        Select project for financial results
         <select aria-label="Project" value={projectId}
           disabled={loading||loadingProjects||Boolean(projectError)}
           onChange={event=>{
@@ -523,8 +523,8 @@ export function SharedProjectProfitability7002({
     {error&&<p role="alert" className="error">{error}</p>}
 
     {!selection&&!loading&&!error&&<p>
-      Select a project to view its financial results.
-      Existing expense and payroll activities remain available below.
+      Choose a project above to view its approved financial results.
+      Use the separate workspace below for expense and payroll activities.
     </p>}
 
     {report&&<>

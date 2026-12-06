@@ -35,12 +35,14 @@ export function InstallationManagerSchedulingQueue6815({
   actionContent,
   awaitingContent,
   completedContent,
+  headerContent,
 }: {
   api: TechnicianApi6475;
   onSchedule: (projectId: string) => void;
   actionContent?: ReactNode;
   awaitingContent?: ReactNode;
   completedContent?: ReactNode;
+  headerContent?: ReactNode;
 }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,7 +127,10 @@ export function InstallationManagerSchedulingQueue6815({
     <section aria-label="Action Required"
       className="veridian-notification--action-required">
 
-      <h2>Action Required</h2>
+      <div className="im-section-header-7228">
+        <h2>Action Required</h2>
+        {headerContent}
+      </div>
 
     <h3>Assigned projects awaiting scheduling</h3>
 
@@ -242,7 +247,14 @@ export function InstallationManagerSchedulingQueue6815({
     <section aria-label="Awaiting Others"
       className="veridian-notification--awaiting-others">
 
-      <h2>Awaiting Others</h2>
+      <details style={{margin:0,padding:0,background:'transparent'}}>
+        <summary style={{
+          fontWeight:700,
+          fontSize:'1.15rem',
+          color:'#142B3B',
+        }}>
+          Awaiting Others
+        </summary>
 
       {loading &&
         <p role="status">Checking waiting installation tasks...</p>}
@@ -278,14 +290,23 @@ export function InstallationManagerSchedulingQueue6815({
       </>}
 
       {awaitingContent}
+      </details>
     </section>
 
     {completedContent != null &&
       <section aria-label="Completed"
         className="veridian-notification--completed">
 
-        <h2>Completed</h2>
-        {completedContent}
+        <details style={{margin:0,padding:0,background:'transparent'}}>
+          <summary style={{
+            fontWeight:700,
+            fontSize:'1.15rem',
+            color:'#142B3B',
+          }}>
+            Completed
+          </summary>
+          {completedContent}
+        </details>
       </section>}
 
     {!loading && !error &&

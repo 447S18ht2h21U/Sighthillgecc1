@@ -132,3 +132,94 @@ New requirements must be recorded in the Decision Register
 and incorporated into the appropriate development batch.
 
 Do not silently change the approved deployment scope.
+
+
+<!-- STEP 1907P-7249 CONTEXT UPDATE -->
+
+## CURRENT APPROVED COMPLETION PLAN - DECEMBER 6, 2026
+
+This section supersedes older batch status and supplemental
+acceptance disposition statements.
+
+### Batches 1 through 3
+
+Completed shared business process integration, accounting
+and financial reporting development.
+
+### Batch 4 - Employee workspaces
+
+Functional development milestone committed and pushed
+at STEP 1907P-7211.
+
+### Batch 4F - Final presentation
+
+Technical presentation development complete.
+Owner approved December 6, 2026.
+
+No further optional formatting work is planned.
+
+Complete the permanent Development Context updates,
+prepare the exact milestone inventory and obtain separate
+Git commit and push authorization.
+
+### Batch 5 - Illustrated User Guide
+
+Next development batch.
+
+Follow 09_USER_GUIDE_STANDARD.md and the approved
+editable Word design reference.
+
+Batch 5A:
+Recover existing accepted browser screenshots and relevant
+business process evidence.
+
+Batch 5B:
+Organize evidence and prepare the approved chapter structure.
+
+Batch 5C:
+Develop editable business process illustrations and concise
+employee responsibility explanations.
+
+Batch 5D:
+Capture only missing or materially outdated screenshots.
+Prefer automated protected browser capture.
+
+Batch 5E:
+Review the complete guide, obtain owner approval and
+prepare its authorized Git milestone.
+
+The guide must explain responsibilities, prerequisites,
+handoffs and critical STOP requirements.
+
+Do not unnecessarily duplicate existing on-screen instructions.
+
+### Batch 6 - Production readiness
+
+Prepare the approved initial single-server production
+environment and operating controls.
+
+Address applicable production configuration, security,
+backup and recovery, PostgreSQL integrity, provider
+configuration, legal and financial readiness requirements.
+
+The approved RTO remains four hours.
+The approved RPO remains one hour.
+
+### Batch 7 - Final acceptance
+
+Complete applicable outstanding functional, physical-device,
+commercial, financial and production acceptance exercises.
+
+Reuse existing accepted evidence and tests.
+Do not repeat tests without a justified need.
+
+The owner approved retention of all sixteen outstanding
+requirements across Batches 6 and 7 on December 6, 2026.
+
+See 06_ACCEPTANCE_REGISTER.md for the exact inventory.
+
+Allocate each requirement to the appropriate readiness
+or final acceptance activity and preserve its evidence.
+
+No requirement has been waived.
+No production deployment has been authorized.
