@@ -96,7 +96,7 @@ export function ActionConfirmation6191({
           style={{
             background:'#FFFFFF',
             color:'#142B3B',
-            border:'1px solid #D7E3E7',
+            border:'1px solid #829DAA',
             borderRadius:5,
             padding:'8px 12px',
           }}>

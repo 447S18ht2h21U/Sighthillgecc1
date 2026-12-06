@@ -183,14 +183,16 @@ export function FictionalExpenseWorkspace6662({
         :'Awaiting Others - Independent expense approval'
       :'Action Required - Complete project expenses';
 
-  const background=state.expense_statement_approved
-    ?'#E0F3EF'
-    :statement&&!state.approval_available
-      ?'#D7E3E7'
-      :'#FFDF9A';
+
+const responsibilityClass=
+    status.startsWith('Completed -')
+      ?'veridian-notification--completed'
+      :status.startsWith('Awaiting Others -')
+        ?'veridian-notification--awaiting-others'
+        :'veridian-notification--action-required';
 
   return <section style={{
-    border:'1px solid #D7E3E7',
+    border:'1px solid #829DAA',
     borderRadius:8,
     padding:16,
     marginTop:16,
@@ -206,8 +208,7 @@ export function FictionalExpenseWorkspace6662({
       {money(state.established_expenses)}
     </strong></p>
 
-    <div style={{
-      background,
+    <div className={responsibilityClass} style={{
       padding:14,
       color:'#142B3B',
       borderRadius:6,
@@ -335,7 +336,7 @@ export function FictionalExpenseWorkspace6662({
       marginTop:16,
       padding:14,
       background:'#F7F8F5',
-      border:'1px solid #D7E3E7',
+      border:'1px solid #829DAA',
       borderRadius:6,
     }}>
       <p>Total project expenses: <strong>

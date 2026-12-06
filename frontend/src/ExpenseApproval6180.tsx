@@ -136,7 +136,7 @@ export function ExpenseApproval6180({
   return <section style={{
     marginTop:16,
     padding:14,
-    border:'1px solid #D7E3E7',
+    border:'1px solid #829DAA',
     borderRadius:6,
   }}>
     <h3>Independent Expense Approval</h3>
@@ -146,7 +146,36 @@ export function ExpenseApproval6180({
     {!data&&!error&&<p>Loading expense review...</p>}
 
     {data&&<>
-      <p>Prepared by: {data.preparer_role}</p>
+      <div
+          className={
+            typeof data.approval_available!=='boolean'||
+            typeof data.fictional_expenses_independently_approved!=='boolean'||
+            data.fictional_expenses_independently_approved!==
+              Boolean(data.retained_approval)||
+            (data.retained_approval&&data.approval_available)
+              ?'veridian-notification--action-required'
+              :data.retained_approval
+                ?'veridian-notification--completed'
+                :data.approval_available
+                  ?'veridian-notification--action-required'
+                  :'veridian-notification--awaiting-others'
+          }>
+          <strong>{
+            typeof data.approval_available!=='boolean'||
+            typeof data.fictional_expenses_independently_approved!=='boolean'||
+            data.fictional_expenses_independently_approved!==
+              Boolean(data.retained_approval)||
+            (data.retained_approval&&data.approval_available)
+              ?'Review Required - Expense approval evidence'
+              :data.retained_approval
+                ?'Completed - Fictional independent expense approval'
+                :data.approval_available
+                  ?'Action Required - Review project expenses'
+                  :'Awaiting Others - Independent expense reviewer'
+          }</strong>
+        </div>
+
+        <p>Prepared by: {data.preparer_role}</p>
 
       <table style={{width:'100%',borderCollapse:'collapse'}}>
         <thead>
@@ -163,7 +192,7 @@ export function ExpenseApproval6180({
           {Object.entries(data.calculation.expenses).map(
             ([key,value])=>
               <tr key={key} style={{
-                borderBottom:'1px solid #D7E3E7',
+                borderBottom:'1px solid #829DAA',
               }}>
                 <td style={{padding:8}}>{labels[key]||key}</td>
                 <td style={{padding:8,textAlign:'right'}}>

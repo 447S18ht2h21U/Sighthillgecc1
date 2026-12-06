@@ -66,13 +66,36 @@ def verify_customer_payment(actor, payment_id):
             'Payment amount must be greater than zero.'
         )
 
-    if CustomerPayment.objects.filter(
+    reference = payment.payment_reference.strip().casefold()
+
+    peer_references = CustomerPayment.objects.filter(
         project=project,
-        payment_reference=payment.payment_reference,
-        status=CustomerPayment.Status.VERIFIED,
-    ).exclude(pk=payment.pk).exists():
+    ).exclude(
+        status=CustomerPayment.Status.REJECTED,
+    ).exclude(pk=payment.pk).values_list(
+        "payment_reference", flat=True,
+    )
+
+    if any(
+        isinstance(value, str)
+        and value.strip().casefold() == reference
+        for value in peer_references
+    ):
         raise ValidationError(
-            'This payment reference has already been verified.'
+            "Duplicate payment reference requires reconciliation "
+            "before payment verification."
+        )
+
+    if (
+        payment.verified_by_id
+        or payment.verified_at
+        or getattr(payment, "bank_confirmation", None) is not None
+        or CustomerPaymentAdjustment.objects.filter(
+            payment=payment,
+        ).exists()
+    ):
+        raise ValidationError(
+            "Pending payment has inconsistent financial evidence."
         )
 
     try:
@@ -181,6 +204,8 @@ def approve_customer_payment_adjustment(actor, adjustment_id):
 
     require_comptroller(actor)
 
+    actor = require_payment_verifier(actor)
+
     adjustment_ref = CustomerPaymentAdjustment.objects.get(
         pk=adjustment_id
     )
@@ -197,6 +222,21 @@ def approve_customer_payment_adjustment(actor, adjustment_id):
     adjustment = CustomerPaymentAdjustment.objects.select_for_update().get(
         pk=adjustment_id
     )
+
+    if (
+        not adjustment.recorded_by_id
+        or adjustment.recorded_by_id == actor.pk
+        or payment.recorded_by_id == actor.pk
+    ):
+        raise ValidationError(
+            "An independent authorized employee must approve "
+            "this payment adjustment."
+        )
+
+    if adjustment.approved_by_id or adjustment.approved_at:
+        raise ValidationError(
+            "Existing adjustment approval evidence requires review."
+        )
 
     if adjustment.status != CustomerPaymentAdjustment.Status.PENDING:
         raise ValidationError(

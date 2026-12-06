@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ProjectDocumentWorkflowStatus } from './ProjectDocumentWorkflowStatus';
 import { CompletionPreflightReview4586 } from './CompletionPreflightReview4586';
+import {
+  DevelopmentLifecycleReview7099,
+  validateDevelopmentLifecycle7099,
+} from './DevelopmentLifecycleReview7099';
+import type {
+  DevelopmentLifecycle7099,
+} from './DevelopmentLifecycleReview7099';
 
 type DashboardProject = {
   workflow_evidence?: import('./ProjectDocumentWorkflowStatus').ProjectWorkflowEvidence;
@@ -31,18 +38,27 @@ type DashboardStage = {
 type DashboardResponse = {
   stages: DashboardStage[];
   needs_attention?: DashboardProject[];
+  development_lifecycle?: unknown;
 };
 
 export function ProjectStatusDashboard({ onOpenProject, onReviewInstallation }: { onOpenProject?: (id: string) => Promise<void>; onReviewInstallation?: (id: string) => void; onBack: () => void; backLabel: string }) {
   const [stages, setStages] = useState<DashboardStage[]>([]);
   const [needsAttention, setNeedsAttention] = useState<DashboardProject[]>([]);
   const [selectedStage, setSelectedStage] = useState<string | null>(null);
+  const [openProjectReviews7095,setOpenProjectReviews7095] =
+    useState<Record<string,boolean>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [developmentLifecycle7099,setDevelopmentLifecycle7099] =
+    useState<DevelopmentLifecycle7099|null>(null);
+  const [developmentLifecycleError7099,setDevelopmentLifecycleError7099] =
+    useState('');
 
   async function refresh() {
     setLoading(true);
     setError('');
+    setDevelopmentLifecycle7099(null);
+    setDevelopmentLifecycleError7099('');
 
     try {
       const response = await fetch('/api/project-dashboard/', {
@@ -57,6 +73,40 @@ export function ProjectStatusDashboard({ onOpenProject, onReviewInstallation }: 
       const data: DashboardResponse = await response.json();
       setStages(data.stages);
       setNeedsAttention(Array.isArray(data.needs_attention) ? data.needs_attention : []);
+
+      // Keep the existing operational stage data independent
+      // of the optional development evidence projection.
+
+      try {
+        const visibleIds7099=new Set<string>();
+
+        for(const stage of data.stages){
+          for(const project of stage.projects){
+            visibleIds7099.add(project.id);
+          }
+        }
+
+        for(const project of (
+          Array.isArray(data.needs_attention)
+            ?data.needs_attention:[]
+        )){
+          visibleIds7099.add(project.id);
+        }
+
+        setDevelopmentLifecycle7099(
+          validateDevelopmentLifecycle7099(
+            data.development_lifecycle,
+            visibleIds7099,
+          )
+        );
+
+      }catch{
+        setDevelopmentLifecycle7099(null);
+        setDevelopmentLifecycleError7099(
+          'Development lifecycle evidence could not be verified. '
+          +'The existing operational stage counts remain separate.'
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load dashboard.');
     } finally {
@@ -73,7 +123,7 @@ export function ProjectStatusDashboard({ onOpenProject, onReviewInstallation }: 
       <div className="title">
         <div>
           <p className="eyebrow">PROJECT OPERATIONS</p>
-          <h2>Project Status Dashboard</h2>
+          <h2>Project milestones</h2>
           <p className="muted">
             Each stage lists its qualifying projects. Projects may appear in more than one stage.
           </p>
@@ -132,18 +182,7 @@ export function ProjectStatusDashboard({ onOpenProject, onReviewInstallation }: 
                         </div>
                       )}
                       <ProjectDocumentWorkflowStatus projectCode={project.code} evidence={project.workflow_evidence} />
-                  <CompletionPreflightReview4586 projectId={project.id} projectCode={project.code} />
                       <div className="dashboard-selected-project-actions">
-                        {onReviewInstallation && (
-                          <button
-                            className="quiet"
-                            type="button"
-                            aria-label={`Review installation readiness for ${project.code}`}
-                            onClick={() => onReviewInstallation(project.id)}
-                          >
-                            Review installation readiness
-                          </button>
-                        )}
                         {onOpenProject && (
                           <button
                             className="quiet"
@@ -155,6 +194,31 @@ export function ProjectStatusDashboard({ onOpenProject, onReviewInstallation }: 
                           </button>
                         )}
                       </div>
+                      <details
+                        onToggle={event=>{
+                          const open=event.currentTarget.open;
+                          const key='stage:'+stage.key+':'+project.id;
+                          setOpenProjectReviews7095(previous=>({
+                            ...previous,[key]:open,
+                          }));
+                        }}>
+                        <summary>Additional project reviews</summary>
+                        {openProjectReviews7095[
+                          'stage:'+stage.key+':'+project.id
+                        ]&&<>
+                          <CompletionPreflightReview4586 projectId={project.id} projectCode={project.code} />
+                        {onReviewInstallation && (
+                          <button
+                            className="quiet"
+                            type="button"
+                            aria-label={`Review installation readiness for ${project.code}`}
+                            onClick={() => onReviewInstallation(project.id)}
+                          >
+                            Review installation readiness
+                          </button>
+                        )}
+                        </>}
+                      </details>
                     </li>
                   ))}
                 </ul>
@@ -195,20 +259,6 @@ export function ProjectStatusDashboard({ onOpenProject, onReviewInstallation }: 
                   <strong>{project.code}</strong>
                   <span>{project.customer_name}</span>
                   <span>{project.location}</span>
-                  <ProjectDocumentWorkflowStatus projectCode={project.code} evidence={project.workflow_evidence} />
-                  <CompletionPreflightReview4586 projectId={project.id} projectCode={project.code} />
-                  {onReviewInstallation && (
-                    <button className="quiet" type="button" onKeyDown={event => event.stopPropagation()} onClick={event => {
-                      event.stopPropagation();
-                      onReviewInstallation(project.id);
-                    }} aria-label={`Review installation readiness for ${project.code}`}>Review installation readiness</button>
-                  )}
-                  {onOpenProject && (
-                    <button className="quiet" type="button" onKeyDown={event => event.stopPropagation()} onClick={event => {
-                      event.stopPropagation();
-                      void onOpenProject(project.id);
-                    }} aria-label={`Open project ${project.code}`}>Open project</button>
-                  )}
                   {project.guidance?.read_only === true && (
                     <div className="dashboard-next-action">
                       <strong>Suggested next step: {project.guidance.label}</strong>
@@ -216,12 +266,52 @@ export function ProjectStatusDashboard({ onOpenProject, onReviewInstallation }: 
                       <small>Guidance only. This does not grant permission or confirm completion.</small>
                     </div>
                   )}
+                  {onOpenProject && (
+                    <button className="quiet" type="button" onKeyDown={event => event.stopPropagation()} onClick={event => {
+                      event.stopPropagation();
+                      void onOpenProject(project.id);
+                    }} aria-label={`Open project ${project.code}`}>Open project</button>
+                  )}
+                  <ProjectDocumentWorkflowStatus projectCode={project.code} evidence={project.workflow_evidence} />
+                  <details
+                    onToggle={event=>{
+                      const open=event.currentTarget.open;
+                      const key='attention:'+project.id;
+                      setOpenProjectReviews7095(previous=>({
+                        ...previous,[key]:open,
+                      }));
+                    }}>
+                    <summary>Additional project reviews</summary>
+                    {openProjectReviews7095[
+                      'attention:'+project.id
+                    ]&&<>
+                      <CompletionPreflightReview4586 projectId={project.id} projectCode={project.code} />
+                  {onReviewInstallation && (
+                    <button className="quiet" type="button" onKeyDown={event => event.stopPropagation()} onClick={event => {
+                      event.stopPropagation();
+                      onReviewInstallation(project.id);
+                    }} aria-label={`Review installation readiness for ${project.code}`}>Review installation readiness</button>
+                  )}
+                    </>}
+                  </details>
                 </li>
               ))}
             </ul>
           )}
         </section>
       )}
+
+      {!loading && !error &&
+        developmentLifecycleError7099 &&
+        <p role="alert" className="error">
+          {developmentLifecycleError7099}
+        </p>}
+
+      {!loading && !error && developmentLifecycle7099 &&
+        <DevelopmentLifecycleReview7099
+          lifecycle={developmentLifecycle7099}
+        />}
+
 
 
 

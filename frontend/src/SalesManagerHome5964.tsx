@@ -61,6 +61,10 @@ export function SalesManagerHome5964({
   useEffect(() => {
     let active = true;
 
+    setLoading(true);
+    setError('');
+    setProjects([]);
+
     async function loadProjects() {
       try {
         const found: Project[] = [];
@@ -80,14 +84,37 @@ export function SalesManagerHome5964({
 
           if (!active) return;
 
-          for (const project of result.results) {
-            if (!seen.has(project.id)) {
-              seen.add(project.id);
-              found.push(project);
-            }
+          if (
+            !result ||
+            !Array.isArray(result.results) ||
+            (
+              result.next !== null &&
+              typeof result.next !== 'string'
+            )
+          ) {
+            throw new Error(
+              'The sales review inventory could not be verified.'
+            );
           }
 
-          if (!result.next) break;
+          for (const project of result.results) {
+            if (
+              !project ||
+              !project.id ||
+              !project.code ||
+              typeof project.state !== 'string' ||
+              seen.has(project.id)
+            ) {
+              throw new Error(
+                'The sales review inventory requires reconciliation.'
+              );
+            }
+
+            seen.add(project.id);
+            found.push(project);
+          }
+
+          if (result.next === null) break;
           page++;
         }
 
@@ -148,7 +175,7 @@ export function SalesManagerHome5964({
 
     {
       title: 'Payroll',
-      detail: 'Open personal and team payroll previews.',
+      detail: 'Review your Payroll and assigned Sales Associate Payroll records.',
       action: onPayroll,
     },
   ];
@@ -157,10 +184,84 @@ export function SalesManagerHome5964({
     <section className="sales-home-5960b manager-home-5964"
       aria-label="Sales Manager Home">
 
-      <SalesManagerCorrectionActions6331
-        api={api}
-        actorId={actorId}
-        onOpenProject={onOpenProject}/>
+      <section
+        aria-label="Action Required"
+        className="veridian-notification--action-required"
+        style={{marginBottom:16}}>
+
+        <h2>Action Required</h2>
+
+        <section
+          aria-label="Submitted sales requiring review"
+          aria-busy={loading}>
+
+        <h3>Submitted sales</h3>
+
+        <p>
+          Review the customer information, equipment and
+          pricing in submitted Master Sales Records
+          assigned to you.
+        </p>
+
+        {loading&&
+          <p role="status">Checking assigned sales reviews...</p>}
+
+        {error&&<div role="alert">
+          <strong>Assigned sales review status unavailable.</strong>
+          <p>
+            The review inventory could not be fully checked.
+            Additional sales may require your attention.
+          </p>
+        </div>}
+
+        {!loading&&!error&&awaitingReview.length===0&&
+          <p>No assigned submitted sales require review.</p>}
+
+        {!loading&&!error&&awaitingReview.map(project=>
+          <article key={project.id}
+            className="sales-recent-project-5960b">
+
+            <div>
+              <strong>{project.code}</strong>
+              <p>
+                {customerNames[project.customer]||
+                 project.customer_name||
+                 project.pending?.snapshot?.customer||
+                 'Customer name unavailable'}
+              </p>
+              <p>{project.location}</p>
+            </div>
+
+            <button type="button"
+              onClick={()=>onOpenProject(project.id)}>
+              Review submitted sale
+            </button>
+          </article>
+        )}
+
+        <button type="button" className="quiet"
+          disabled={loading}
+          onClick={()=>setRevision(value=>value+1)}>
+          Refresh sales reviews
+        </button>
+
+        </section>
+
+        <div style={{
+          borderTop:'1px solid #829DAA',
+          marginTop:16,
+          paddingTop:16,
+        }}>
+
+          <SalesManagerCorrectionActions6331
+            api={api}
+            actorId={actorId}
+            onOpenProject={onOpenProject}
+            embedded7130/>
+
+        </div>
+
+      </section>
 
       <h2>What would you like to do?</h2>
 
@@ -190,7 +291,7 @@ export function SalesManagerHome5964({
             onClick={() => setReviewOnly(value => !value)}>
             {reviewOnly
               ? 'Show recent projects'
-              : 'Show sales awaiting review'}
+              : 'Show Action Required'}
           </button>
 
           <button type="button" className="quiet"
@@ -228,12 +329,21 @@ export function SalesManagerHome5964({
             <p>{project.location}</p>
             <p className="muted">{project.code}</p>
 
-            <p className="sales-status-5960b">
-              {project.pending?.status === 'SUBMITTED' ||
-                project.state === 'SUBMITTED'
-                ? 'Submitted - review required'
-                : project.state.replaceAll('_', ' ')}
-            </p>
+
+<p className="sales-status-5960b"
+  style={(project.pending?.status === 'SUBMITTED' ||
+                project.state === 'SUBMITTED') ? {
+    borderLeft:'6px solid var(--veridian-action-amber, #D97706)',
+    background:'#FFFFFF',
+    color:'#142B3B',
+    padding:'8px 12px',
+    borderRadius:6,
+  } : undefined}>
+  {(project.pending?.status === 'SUBMITTED' ||
+                project.state === 'SUBMITTED')
+    ? 'Action Required - Review submitted sale'
+    : project.state.replaceAll('_', ' ')}
+</p>
           </div>
 
           <button type="button" className="quiet"

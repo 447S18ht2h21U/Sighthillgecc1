@@ -1106,7 +1106,7 @@ export function SignedCommercialReview6355({
           flexWrap:'wrap',
           gap:12,
           padding:'14px 0',
-          borderBottom:'1px solid #D7E3E7',
+          borderBottom:'1px solid #829DAA',
         }}>
 
           <strong>{document.label}</strong>
@@ -1222,6 +1222,13 @@ export function SignedCommercialReview6355({
                 The Installation Manager can review the project.
                 Installation readiness requirements still apply.
               </p>
+
+              <InstallationCoverageReview7158
+                key={handoff.assignment.id}
+                api={api}
+                assignmentId={handoff.assignment.id}
+                projectId={handoff.project_id}
+              />
 
             </div>
           :<>
@@ -1459,4 +1466,581 @@ export function SignedCommercialReview6355({
 
   </>;
 
+}
+
+
+type CoverageRecord7158={
+  id:string;
+  project_id:string;
+  assignment_id:string;
+  employee:Manager6447;
+  duties:string[];
+  reason:string;
+  starts_at:string;
+  ends_at:string;
+  status:string;
+  expired:boolean;
+  sandbox_only:boolean;
+};
+
+type CoverageInventory7158={
+  report_scope:string;
+  assignment_id:string;
+  project_id:string;
+  project_code:string;
+  permanent_manager:Manager6447;
+  eligible_employees:Manager6447[];
+  permitted_duties:{value:string;label:string}[];
+  coverage_records:CoverageRecord7158[];
+  request_created:boolean;
+  coverage_authorized:boolean;
+  sandbox_only:boolean;
+  installation_authorized:boolean;
+};
+
+export function validateCoverageReview7158(
+  data:CoverageInventory7158,
+  assignmentId:string,
+  projectId:string,
+){
+
+  if(
+    !data||
+    data.report_scope!=='INSTALLATION_MANAGER_TEMPORARY_COVERAGE'||
+    data.assignment_id!==assignmentId||
+    data.project_id!==projectId||
+    data.sandbox_only!==true||
+    data.request_created!==false||
+    data.coverage_authorized!==false||
+    data.installation_authorized!==false||
+    !data.permanent_manager||
+    typeof data.permanent_manager.name!=='string'||
+    !Array.isArray(data.permitted_duties)||
+    !Array.isArray(data.eligible_employees)||
+    !Array.isArray(data.coverage_records)
+  ){
+    throw new Error('Coverage evidence could not be verified.');
+  }
+
+  const ids=new Set<string>();
+  const permitted=new Set<string>();
+  const employees=new Set<string>();
+
+  for(const employee of data.eligible_employees){
+    if(
+      !employee||
+      !uuid.test(employee.id)||
+      employees.has(employee.id)||
+      typeof employee.name!=='string'||
+      !employee.name.trim()||
+      employee.id===data.permanent_manager.id
+    ){
+      throw new Error('Eligible coverage employees require review.');
+    }
+
+    employees.add(employee.id);
+  }
+
+  for(const duty of data.permitted_duties){
+
+    if(
+      !duty||
+      typeof duty.value!=='string'||
+      !duty.value||
+      typeof duty.label!=='string'||
+      permitted.has(duty.value)
+    ){
+      throw new Error('Coverage duty information requires review.');
+    }
+
+    permitted.add(duty.value);
+  }
+
+  for(const row of data.coverage_records){
+
+    if(
+      !row||
+      !uuid.test(row.id)||
+      ids.has(row.id)||
+      row.assignment_id!==assignmentId||
+      row.project_id!==projectId||
+      row.sandbox_only!==true||
+      !row.employee||
+      !uuid.test(row.employee.id)||
+      typeof row.employee.name!=='string'||
+      !row.employee.name.trim()||
+      !Array.isArray(row.duties)||
+      !row.duties.length||
+      row.duties.some(duty=>!permitted.has(duty))||
+      new Set(row.duties).size!==row.duties.length||
+      typeof row.reason!=='string'||
+      !row.reason.trim()||
+      !validDate(row.starts_at)||
+      !validDate(row.ends_at)||
+      Date.parse(row.starts_at)>=Date.parse(row.ends_at)||
+      typeof row.status!=='string'||
+      typeof row.expired!=='boolean'
+    ){
+      throw new Error('Retained coverage record requires review.');
+    }
+
+    ids.add(row.id);
+  }
+
+  return data;
+}
+
+export function InstallationCoverageReview7158({
+  api,
+  assignmentId,
+  projectId,
+}:{
+  api:API;
+  assignmentId:string;
+  projectId:string;
+}){
+
+  const [open,setOpen]=useState(false);
+  const [revision,setRevision]=useState(0);
+
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState('');
+
+  const [inventory,setInventory]=
+    useState<CoverageInventory7158|null>(null);
+
+  const [employee,setEmployee]=useState('');
+  const [duties,setDuties]=useState<string[]>([]);
+  const [starts,setStarts]=useState('');
+  const [ends,setEnds]=useState('');
+  const [reason,setReason]=useState('');
+  const [confirmed,setConfirmed]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [uncertain,setUncertain]=useState(false);
+  const [message,setMessage]=useState('');
+  const [revokeId,setRevokeId]=useState('');
+  const [revokeReason,setRevokeReason]=useState('');
+
+  const canAuthorize=
+    !!inventory&&
+    inventory.eligible_employees.some(row=>row.id===employee)&&
+    duties.length>0&&
+    duties.every(duty=>
+      inventory.permitted_duties.some(row=>row.value===duty)
+    )&&
+    !!starts&&!!ends&&
+    Number.isFinite(Date.parse(starts))&&
+    Number.isFinite(Date.parse(ends))&&
+    Date.parse(starts)<Date.parse(ends)&&
+    reason.trim().length>0&&confirmed&&
+    !busy&&!loading&&!uncertain;
+
+  function reloadCoverage(){
+    setInventory(null);
+    setConfirmed(false);
+    setLoading(true);
+    setRevision(value=>value+1);
+  }
+
+  function correctionUncertain(){
+    setInventory(null);
+    setConfirmed(false);
+    setUncertain(true);
+    setError(
+      'The operation result could not be confirmed. '+
+      'Refresh the coverage records before making another change.'
+    );
+  }
+
+  async function authorizeCoverage(){
+
+    if(!canAuthorize)return;
+
+    setBusy(true);
+    setMessage('');
+    setError('');
+
+    try{
+
+      const result=await api<CoverageInventory7158>(
+        'installation-manager-coverage/'+assignmentId+'/',
+        'POST',
+        {
+          employee_id:employee,
+          duties,
+          starts_at:new Date(starts).toISOString(),
+          ends_at:new Date(ends).toISOString(),
+          reason:reason.trim(),
+        }
+      );
+
+      if(
+        result.assignment_id!==assignmentId||
+        result.project_id!==projectId||
+        result.request_created!==true||
+        result.coverage_authorized!==true||
+        result.sandbox_only!==true||
+        result.installation_authorized!==false
+      ){
+        throw new Error('Authorization result requires review.');
+      }
+
+      validateCoverageReview7158({
+        ...result,
+        request_created:false,
+        coverage_authorized:false,
+      },assignmentId,projectId);
+
+      setEmployee('');
+      setDuties([]);
+      setStarts('');
+      setEnds('');
+      setReason('');
+      setConfirmed(false);
+      setMessage('Temporary development coverage recorded.');
+
+      reloadCoverage();
+
+    }catch{
+      correctionUncertain();
+    }finally{
+      setBusy(false);
+    }
+  }
+
+  async function revokeCoverage(){
+
+    if(
+      !inventory||busy||loading||uncertain||
+      !revokeReason.trim()||
+      !inventory.coverage_records.some(row=>
+        row.id===revokeId&&
+        ['APPROVED','REQUESTED'].includes(row.status)
+      )
+    )return;
+
+    setBusy(true);
+    setMessage('');
+    setError('');
+
+    try{
+
+      const result=await api<{
+        report_scope:string;
+        sandbox_only:boolean;
+        installation_authorized:boolean;
+      }>(
+        'installation-manager-coverage-revoke/'+revokeId+'/',
+        'POST',
+        {reason:revokeReason.trim()}
+      );
+
+      if(
+        result.report_scope!=='INSTALLATION_MANAGER_COVERAGE_REVOCATION'||
+        result.sandbox_only!==true||
+        result.installation_authorized!==false
+      ){
+        throw new Error('Revocation result requires review.');
+      }
+
+      setRevokeId('');
+      setRevokeReason('');
+      setMessage('Coverage change recorded. Checking retained records.');
+
+      reloadCoverage();
+
+    }catch{
+      correctionUncertain();
+    }finally{
+      setBusy(false);
+    }
+  }
+
+  useEffect(()=>{
+
+    if(!open)return;
+
+    let active=true;
+
+    setInventory(null);
+    setLoading(true);
+    setError('');
+
+    void api<CoverageInventory7158>(
+      'installation-manager-coverage/'+assignmentId+'/'
+    ).then(data=>{
+
+      const verified=validateCoverageReview7158(
+        data,assignmentId,projectId
+      );
+
+      if(active){
+        setInventory(verified);
+        setUncertain(false);
+      }
+
+    }).catch(()=>{
+
+      if(active)setError(
+        'Temporary coverage records could not be fully checked.'
+      );
+
+    }).finally(()=>{
+
+      if(active)setLoading(false);
+    });
+
+    return ()=>{active=false;};
+
+  },[api,assignmentId,projectId,open,revision]);
+
+  return <section
+    aria-label="Temporary Installation Manager coverage"
+    style={{
+      borderTop:'1px solid var(--veridian-silver)',
+      paddingTop:14,
+      marginTop:14,
+      color:'#142B3B',
+    }}>
+
+    <h3>Temporary Installation Manager coverage</h3>
+
+    <p>
+      Review retained temporary responsibilities without
+      changing the permanent manager assignment.
+    </p>
+
+    <button
+      type="button"
+      className="quiet"
+      aria-expanded={open}
+      disabled={busy}
+      onClick={()=>{
+        setInventory(null);
+        setError('');
+        setLoading(!open);
+        setOpen(value=>!value);
+      }}>
+      {open?'Hide temporary coverage':'View temporary coverage'}
+    </button>
+
+    {open&&<>
+
+      {loading&&<p role="status">
+        Checking authorized coverage records...
+      </p>}
+
+      {error&&<p role="alert">{error}</p>}
+
+      {inventory&&<>
+
+        <p>
+          Permanent Installation Manager:
+          {' '}<strong>{inventory.permanent_manager.name}</strong>
+        </p>
+
+        {inventory.coverage_records.length===0&&
+          <p>No retained temporary coverage records were identified.</p>}
+
+        {inventory.coverage_records.map(row=>
+          <article key={row.id} style={{
+            border:'1px solid var(--veridian-silver)',
+            padding:12,
+            marginTop:12,
+            borderRadius:6,
+            background:'#FFFFFF',
+          }}>
+
+            <strong>{row.employee.name}</strong>
+
+            <p>
+              Recorded status: {row.status}
+              {row.expired?' - Coverage period ended':''}
+            </p>
+
+            <p>
+              {displayDate(row.starts_at)}
+              {' to '}
+              {displayDate(row.ends_at)}
+            </p>
+
+            <p>Reason: {row.reason}</p>
+
+            <strong>Recorded duties</strong>
+
+            <ul>
+              {row.duties.map(duty=>
+                <li key={duty}>
+                  {inventory.permitted_duties.find(
+                    item=>item.value===duty
+                  )?.label||duty}
+                </li>
+              )}
+            </ul>
+
+          </article>
+        )}
+
+        {message&&<p role="status">{message}</p>}
+
+        <h4>Authorize temporary coverage</h4>
+
+        <p>
+          Select an eligible employee, the specific duties,
+          and the temporary coverage period.
+          The permanent manager assignment will not change.
+        </p>
+
+        <fieldset disabled={busy||loading||uncertain}>
+
+          <label>
+            Covering employee
+            <select value={employee}
+              onChange={event=>{
+                setEmployee(event.target.value);
+                setConfirmed(false);
+              }}>
+              <option value="">Select an eligible employee</option>
+              {inventory.eligible_employees.map(row=>
+                <option key={row.id} value={row.id}>
+                  {row.name}
+                </option>
+              )}
+            </select>
+          </label>
+
+          <p><strong>Authorized duties</strong></p>
+
+          {inventory.permitted_duties.map(row=>
+            <label key={row.value}>
+              <input type="checkbox"
+                checked={duties.includes(row.value)}
+                onChange={event=>{
+                  setDuties(previous=>
+                    event.target.checked
+                      ?[...previous,row.value]
+                      :previous.filter(value=>value!==row.value)
+                  );
+                  setConfirmed(false);
+                }}
+              />
+              {row.label}
+            </label>
+          )}
+
+          <label>
+            Coverage begins (local time)
+            <input type="datetime-local" value={starts}
+              onChange={event=>{
+                setStarts(event.target.value);
+                setConfirmed(false);
+              }}
+            />
+          </label>
+
+          <label>
+            Coverage ends (local time)
+            <input type="datetime-local" value={ends}
+              onChange={event=>{
+                setEnds(event.target.value);
+                setConfirmed(false);
+              }}
+            />
+          </label>
+
+          <label>
+            Reason temporary coverage is required
+            <textarea value={reason} maxLength={2000}
+              onChange={event=>{
+                setReason(event.target.value);
+                setConfirmed(false);
+              }}
+            />
+          </label>
+
+          <label>
+            <input type="checkbox" checked={confirmed}
+              onChange={event=>setConfirmed(event.target.checked)}
+            />
+            I reviewed the employee, duties and coverage period.
+            This is development coverage only.
+          </label>
+
+          <button type="button"
+            disabled={!canAuthorize}
+            onClick={()=>void authorizeCoverage()}>
+            {busy?'Recording coverage...':'Authorize temporary coverage'}
+          </button>
+
+        </fieldset>
+
+        {inventory.coverage_records.some(row=>
+          ['APPROVED','REQUESTED'].includes(row.status)
+        )&&<>
+
+          <h4>End temporary coverage</h4>
+
+          <fieldset disabled={busy||loading||uncertain}>
+
+            <label>
+              Coverage record
+              <select value={revokeId}
+                onChange={event=>{
+                  setRevokeId(event.target.value);
+                  setRevokeReason('');
+                }}>
+                <option value="">Select coverage to end</option>
+                {inventory.coverage_records.filter(row=>
+                  ['APPROVED','REQUESTED'].includes(row.status)
+                ).map(row=>
+                  <option key={row.id} value={row.id}>
+                    {row.employee.name}
+                    {' - '}
+                    {displayDate(row.starts_at)}
+                    {' to '}
+                    {displayDate(row.ends_at)}
+                  </option>
+                )}
+              </select>
+            </label>
+
+            <label>
+              Reason coverage is ending
+              <textarea value={revokeReason} maxLength={2000}
+                onChange={event=>setRevokeReason(event.target.value)}
+              />
+            </label>
+
+            <button type="button"
+              disabled={
+                !revokeId||!revokeReason.trim()||busy||
+                loading||uncertain
+              }
+              onClick={()=>void revokeCoverage()}>
+              End temporary coverage
+            </button>
+
+          </fieldset>
+
+        </>}
+
+        <p className="muted">
+          These are retained development coverage records.
+          The recorded status alone does not establish
+          current effective permission.
+        </p>
+
+      </>}
+
+      <button
+        type="button"
+        className="quiet"
+        disabled={loading||busy}
+        onClick={reloadCoverage}>
+        Refresh coverage records
+      </button>
+
+    </>}
+
+  </section>;
 }

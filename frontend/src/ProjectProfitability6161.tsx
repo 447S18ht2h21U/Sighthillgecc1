@@ -218,7 +218,7 @@ export function ProjectProfitability6161({
         {rows.map(row=><div key={row.category}
           style={{
             padding:'12px 0',
-            borderBottom:'1px solid #D7E3E7',
+            borderBottom:'1px solid #829DAA',
           }}>
           <strong>{row.label}</strong>
 

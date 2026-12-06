@@ -436,7 +436,7 @@ export function FictionalCertificateReview6504({
               width: '100%',
               height: 'min(78vh, 900px)',
               minHeight: '420px',
-              border: '1px solid #D7E3E7',
+              border: '1px solid #829DAA',
               borderRadius: '6px',
               background: '#F7F8F5',
             }}

@@ -33,7 +33,7 @@ function Line({ label, amount, total = false }: {
     justifyContent: 'space-between',
     gap: 12,
     padding: '6px 0',
-    borderBottom: total ? '2px solid #142B3B' : '1px solid #D7E3E7',
+    borderBottom: total ? '2px solid #142B3B' : '1px solid #829DAA',
     fontWeight: total ? 700 : 400,
   }}>
     <span>{label}</span>
@@ -86,7 +86,7 @@ export default function FictionalScenarioWorkspace5482({
 
   const cardStyle = {
     padding: 14,
-    border: '1px solid #D7E3E7',
+    border: '1px solid #829DAA',
     borderRadius: 8,
     background: '#fff',
     minWidth: 0,

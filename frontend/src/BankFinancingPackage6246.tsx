@@ -849,7 +849,7 @@ export function BankFinancingPackage6246({
           width:100%;
         }
         th,td {
-          border-bottom:1px solid #D7E3E7;
+          border-bottom:1px solid #829DAA;
           padding:7px;
           text-align:left;
         }
@@ -865,7 +865,7 @@ export function BankFinancingPackage6246({
         .vbp-source,
         .vbp-requirement {
           break-inside:avoid;
-          border-bottom:1px solid #D7E3E7;
+          border-bottom:1px solid #829DAA;
           margin:10px 0;
           padding:8px 0;
         }

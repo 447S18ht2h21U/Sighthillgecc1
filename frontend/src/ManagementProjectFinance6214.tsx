@@ -35,10 +35,12 @@ const acceptanceProjectCode=
 
 export function ManagementProjectFinance6214({
   api,workspace,initialProjectId='',
+  sharedProjectId,
 }:{
   api:API;
   workspace:Workspace;
   initialProjectId?:string;
+  sharedProjectId?:string;
 }){
   const [projects,setProjects]=useState<Project[]>([]);
   const [projectId,setProjectId]=useState(initialProjectId);
@@ -93,9 +95,15 @@ export function ManagementProjectFinance6214({
     return ()=>{active=false;};
   },[api,revision]);
 
-  const project=projects.find(
-    row=>row.id===projectId
-  );
+  const effectiveProjectId=
+    sharedProjectId===undefined
+      ?projectId:sharedProjectId;
+
+  const project=loading||error
+    ?undefined
+    :projects.find(
+      row=>row.id===effectiveProjectId
+    );
 
   const supported=Boolean(
     project&&
@@ -130,6 +138,13 @@ export function ManagementProjectFinance6214({
       remain subject to existing safeguards.
     </p>
 
+    {sharedProjectId!==undefined&&
+      <p className="ves6999-notice">
+        Project selection is shared with Project Financial Results above.
+        Operational eligibility is checked independently.
+      </p>
+    }
+
     <div style={{
       display:'flex',
       flexWrap:'wrap',
@@ -139,9 +154,13 @@ export function ManagementProjectFinance6214({
       <label style={{flex:'1 1 320px'}}>
         Select project
 
-        <select value={projectId}
-          disabled={loading||Boolean(error)}
-          onChange={event=>setProjectId(event.target.value)}>
+        <select value={effectiveProjectId}
+          disabled={loading||Boolean(error)||sharedProjectId!==undefined}
+          onChange={event=>{
+            if(sharedProjectId===undefined){
+              setProjectId(event.target.value);
+            }
+          }}>
           <option value="">Select project</option>
 
           {projects.map(row=>
@@ -178,7 +197,7 @@ export function ManagementProjectFinance6214({
         marginTop:16,
         marginBottom:16,
         background:'#F7F8F5',
-        border:'1px solid #D7E3E7',
+        border:'1px solid #829DAA',
         borderRadius:6,
       }}>
         <h2>{project.code}</h2>

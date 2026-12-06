@@ -101,7 +101,7 @@ export function OperationalWeeklyPayroll5465(): React.JSX.Element {
                   ].map(label => (
                     <th key={label} scope="col" style={{
                       padding: 8,
-                      borderBottom: '1px solid #D7E3E7',
+                      borderBottom: '1px solid #829DAA',
                     }}>{label}</th>
                   ))}
                 </tr>

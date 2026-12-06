@@ -32,7 +32,7 @@ function PaymentFields({
 }) {
   return <fieldset style={{
     marginBottom:'14px',padding:'12px',
-    border:'1px solid #D7E3E7'
+    border:'1px solid #829DAA'
   }}>
     <legend><strong>{title}</strong></legend>
     <p className="muted">

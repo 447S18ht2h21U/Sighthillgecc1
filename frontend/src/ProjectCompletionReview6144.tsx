@@ -215,9 +215,9 @@ export function ProjectCompletionReview6144({
           <tbody>
             {review.payment_rows.map(payment=>
               <tr key={payment.payment_id}>
-                <td style={{padding:"8px 12px",borderBottom:"1px solid #D7E3E7"}}>{localDate(payment.received_date)}</td>
-                <td style={{padding:"8px 12px",borderBottom:"1px solid #D7E3E7"}}>{payment.payment_method}</td>
-                <td style={{padding:"8px 12px",borderBottom:"1px solid #D7E3E7"}}>{money(payment.amount)}</td>
+                <td style={{padding:"8px 12px",borderBottom:"1px solid #829DAA"}}>{localDate(payment.received_date)}</td>
+                <td style={{padding:"8px 12px",borderBottom:"1px solid #829DAA"}}>{payment.payment_method}</td>
+                <td style={{padding:"8px 12px",borderBottom:"1px solid #829DAA"}}>{money(payment.amount)}</td>
               </tr>
             )}
             <tr>
@@ -244,9 +244,9 @@ export function ProjectCompletionReview6144({
           <tbody>
             {review.equipment_rows.map(unit=>
               <tr key={unit.serial_number}>
-                <td style={{padding:"8px 12px",borderBottom:"1px solid #D7E3E7"}}>{unit.quantity}</td>
-                <td style={{padding:"8px 12px",borderBottom:"1px solid #D7E3E7"}}>{unit.model_number}</td>
-                <td style={{padding:"8px 12px",borderBottom:"1px solid #D7E3E7"}}>{unit.serial_number}</td>
+                <td style={{padding:"8px 12px",borderBottom:"1px solid #829DAA"}}>{unit.quantity}</td>
+                <td style={{padding:"8px 12px",borderBottom:"1px solid #829DAA"}}>{unit.model_number}</td>
+                <td style={{padding:"8px 12px",borderBottom:"1px solid #829DAA"}}>{unit.serial_number}</td>
               </tr>
             )}
           </tbody>

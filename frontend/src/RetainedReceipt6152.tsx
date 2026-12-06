@@ -175,7 +175,7 @@ export function RetainedReceipt6152({
             style={{
               width:'100%',
               height:620,
-              border:'1px solid #D7E3E7',
+              border:'1px solid #829DAA',
             }}
           />
 

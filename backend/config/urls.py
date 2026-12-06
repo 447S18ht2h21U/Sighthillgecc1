@@ -860,3 +860,51 @@ urlpatterns += [
         name="shared-certificate-read-6745",
     ),
 ]
+
+# STEP 1907P-6993: Isolated shared financial reporting.
+from core.shared_financial_reporting_api_6993 import (
+    shared_financial_report,
+)
+
+urlpatterns += [
+    path(
+        "api/shared-financial-reporting/<str:report_kind>/",
+        shared_financial_report,
+        name="shared-financial-reporting-6993",
+    ),
+]
+
+
+# STEP 1907P-7047: Authenticated read-only employee Payroll history.
+from core.employee_payroll_history_api_7047 import employee_payroll_history
+
+urlpatterns.append(
+    path(
+        "api/employee-payroll/history/",
+        employee_payroll_history,
+        name="employee-payroll-history-7047",
+    )
+)
+
+
+
+# STEP 1907P-7140: Shared management deposit exception API.
+from core import shared_deposit_exception_api_7140
+
+urlpatterns.append(
+    path(
+        "api/shared-deposit-exceptions/",
+        shared_deposit_exception_api_7140.shared_deposit_exception_api_7140,
+        name="shared-deposit-exceptions-7140",
+    )
+)
+
+
+# STEP 1907P-7187: Read-only executive coverage assignment directory.
+urlpatterns.append(
+    path(
+        "api/installation-manager-coverage-assignments/",
+        installation_manager_coverage_admin_6442.coverage_assignments,
+        name="installation-manager-coverage-assignments-7187",
+    )
+)

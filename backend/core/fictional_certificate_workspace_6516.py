@@ -85,6 +85,69 @@ def workspace_state(*, actor, project_id):
         "blockers": [],
     }
 
+    # STEP 1907P-7059: retained historical completion is read-only.
+    # Existing transmission and provider retrieval gates remain unchanged.
+    from . import fictional_certificate_completed_read_6576 as completed
+    from .models import ProjectEvidence
+
+    if (
+        str(project.pk) == str(completed.PROJECT_ID)
+        and ProjectEvidence.objects.filter(
+            msr__project_id=project.pk,
+            kind=completed.KIND,
+        ).exists()
+    ):
+        # Never fall through to preparation or sending when completed
+        # evidence exists but cannot be independently validated.
+        try:
+            verified_actor, verified_project, verified_msr, context, expected = (
+                completed.source(
+                    actor,
+                    project.pk,
+                    retained_only=True,
+                )
+            )
+
+            record = completed.retained(verified_msr, context)
+
+            if (
+                record is None
+                or verified_actor.pk != actor.pk
+                or verified_project.pk != project.pk
+                or verified_msr.pk != msr.pk
+                or context.get("certificate_digest") != certificate.digest
+            ):
+                raise ValidationError(
+                    "Retained certificate identity requires review."
+                )
+
+        except (PermissionDenied, ValidationError):
+
+            response["status"] = (
+                "EXISTING_PROVIDER_REQUEST_REVIEW_REQUIRED"
+            )
+            response["blockers"].append(
+                "Retained signed certificate evidence requires review. "
+                "Do not prepare or send another certificate."
+            )
+            return response
+
+        response.update({
+            "status": "SANDBOX_COMPLETED_EVIDENCE_RETAINED",
+            "package_retained": True,
+            "reservation_retained": True,
+            "provider_metadata_verified": True,
+            "signed_documents_retained": True,
+            "provider_status_verified": True,
+            "provider_status": "completed",
+            "record_id": str(record.pk),
+            "envelope_id": context["envelope_id"],
+            "read_only": True,
+            "financial_posting_authorized": False,
+        })
+
+        return response
+
     if os.environ.get(SEND_FLAG) == "1":
 
         from . import fictional_certificate_send_6534 as send

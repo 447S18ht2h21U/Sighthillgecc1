@@ -429,7 +429,7 @@ export function SharedCertificateSigning6745({
   return <section style={{
     marginTop: 16,
     paddingTop: 16,
-    borderTop: '1px solid #B8CCD4',
+    borderTop: '1px solid #829DAA',
   }}>
     <h3>Completion Certificate signing</h3>
 
@@ -456,7 +456,7 @@ export function SharedCertificateSigning6745({
 
       {state?.status === 'ENVELOPE_ID_RETAINED' &&
         <div style={{
-          background: '#B8CCD4',
+          background: '#829DAA',
           color: '#142B3B',
           padding: 14,
           borderRadius: 6,

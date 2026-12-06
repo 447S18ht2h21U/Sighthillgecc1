@@ -40,7 +40,7 @@ export default function RestoreDraft5706A({
 
   return (
     <div style={{ marginTop: 12, padding: 12,
-      border: '1px solid #D7E3E7', borderRadius: 6 }}>
+      border: '1px solid #829DAA', borderRadius: 6 }}>
       {!open ? (
         <button type="button" className="quiet"
           disabled={disabled || working}

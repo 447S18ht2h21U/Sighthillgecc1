@@ -556,7 +556,7 @@ export function FictionalManagerInspection6490({
 
       if (report.inspection_status === 'CORRECTIVE_WORK_REQUIRED') {
         return <article key={report.id} style={{
-          border: '1px solid #D7E3E7',
+          border: '1px solid #829DAA',
           background: '#F7F8F5',
           borderRadius: '8px',
           padding: '16px',
@@ -585,7 +585,7 @@ export function FictionalManagerInspection6490({
           border: completed
             ? '2px solid #087F75'
             : awaiting
-              ? '1px solid #D7E3E7'
+              ? '1px solid #829DAA'
               : '2px solid #B77920',
           borderRadius: '8px',
           overflow: 'hidden',
@@ -595,7 +595,7 @@ export function FictionalManagerInspection6490({
             background: completed
               ? '#087F75'
               : awaiting
-                ? '#D7E3E7'
+                ? '#829DAA'
                 : '#E9B85C',
             color: completed ? '#FFFFFF' : '#142B3B',
             fontWeight: 700,
@@ -647,7 +647,7 @@ export function FictionalManagerInspection6490({
       {history.map(report =>
         <article key={report.id} style={{
           padding: '12px',
-          borderBottom: '1px solid #D7E3E7',
+          borderBottom: '1px solid #829DAA',
         }}>
           <strong>{report.technician_name}</strong>
           <p>{report.inspection_status === 'APPROVED'

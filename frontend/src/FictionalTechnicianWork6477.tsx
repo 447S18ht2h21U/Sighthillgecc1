@@ -341,7 +341,7 @@ export function FictionalTechnicianWork6477({
   }
 
   return <div ref={formRef} style={{
-    border: '1px solid #D7E3E7',
+    border: '1px solid #829DAA',
     borderRadius: '8px',
     padding: '18px',
     marginTop: '20px',

@@ -1,0 +1,124 @@
+# VERIDIAN - Architecture Reference
+
+## Application structure
+
+Backend: Python and Django.
+Frontend: React, TypeScript and Vite.
+
+The application uses shared backend services with
+role-specific employee workspaces.
+
+Important source locations:
+
+backend/core/
+backend/config/urls.py
+frontend/src/
+backend/core/migrations/
+backend/core/pdf_templates/
+
+The URL configuration establishes the current API routes.
+Frontend main.tsx integrates employee navigation and
+workspace components.
+
+Inspect actual imports and runtime routes before changing
+an existing business operation.
+
+## Business integration layers
+
+1. Customer and project identity.
+2. Approved MSR and commercial review.
+3. Commercial document preparation and signing.
+4. Installation Manager assignment and coverage.
+5. Scheduling and payment readiness.
+6. Technician work and manager inspection.
+7. Completion certificates.
+8. Receipt preparation and delivery.
+9. Expense and compensation obligations.
+10. Payroll and vendor settlement.
+11. Corporate accounting and reporting.
+
+Each layer consumes verified evidence from preceding
+business activities.
+
+## Shared reporting
+
+The shared financial reporting API consolidates established
+read-only reporting services.
+
+Shared reporting includes executive financial summary,
+corporate financial statements, project profitability,
+cash forecasts and bank/SBA financing information.
+
+Do not create separate arithmetic implementations for each
+employee workspace.
+
+## Payroll
+
+Employee Payroll presentation uses the shared history API.
+
+Manager visibility depends on established employee
+relationships and retained employee/account bindings.
+
+Historical unbound recipient records remain executive-only.
+
+## Document architecture
+
+Approved immutable MSR snapshots provide commercial values.
+
+Existing approved PDF templates provide document layout.
+
+Commercial pre-sign preparation invokes the shared renderer
+with the commercial review context.
+
+Provider-managed names, signatures and signing dates must
+not be duplicated in the unsigned commercial preparation.
+
+The prepared document fingerprint must remain bound to the
+authorized signing transaction.
+
+Actual provider results and retained signed documents
+require independent evidence and review.
+
+Never replace historical signed documents with regenerated
+copies.
+
+## Audit and accounting architecture
+
+Business operations preserve durable audit events and
+relevant outbox evidence.
+
+Accounting uses established shared journal and obligation
+services.
+
+Protected fictional transactions do not authorize real
+financial settlement.
+
+## Development environment
+
+Windows local development.
+
+Django and Vite development services use localhost.
+Isolated protected browser runtime has used port 8010.
+
+Acceptance exercises may restore existing fictional
+business records into disposable SQLite memory.
+
+Persistent development records must remain unchanged
+during isolated acceptance.
+
+## Production target
+
+Ubuntu 24.04.
+Nginx.
+Django application service.
+Self-managed PostgreSQL.
+
+Single-server initial deployment.
+Production configuration, security, migrations, backup
+and recovery are Batch 6 obligations.
+
+Existing infrastructure and recovery documents remain
+available under docs/.
+
+Where older architecture documents conflict with a later
+approved decision, reconcile the conflict explicitly.

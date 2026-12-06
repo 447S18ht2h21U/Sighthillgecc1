@@ -1,0 +1,440 @@
+.ves6999 {
+  --ves-navy:#142B3B;
+  --ves-teal:#087F75;
+  --ves-ivory:#F7F8F5;
+  --ves-silver:#829DAA;
+  color:var(--ves-navy);
+  display:grid;
+  gap:16px;
+  min-width:0;
+}
+
+.ves6999-heading {
+  padding:18px 20px;
+  border-radius:8px;
+  color:#FFFFFF;
+  background:var(--ves-navy);
+}
+
+.ves6999-heading h2 {
+  margin:0 0 6px;
+  color:inherit;
+}
+
+.ves6999-heading p {
+  margin:0;
+  color:var(--ves-ivory);
+}
+
+.ves6999-period {
+  display:flex;
+  align-items:flex-end;
+  flex-wrap:wrap;
+  gap:12px;
+}
+
+.ves6999-period label {
+  display:grid;
+  gap:5px;
+  font-weight:600;
+}
+
+.ves6999-period input {
+  min-height:38px;
+  max-width:100%;
+}
+
+.ves6999-period button {
+  min-height:38px;
+}
+
+.ves6999-notice {
+  margin:0;
+  padding:12px 14px;
+  border-left:4px solid var(--ves-silver);
+  background:var(--ves-ivory);
+  line-height:1.5;
+}
+
+.ves6999-dates {
+  font-weight:600;
+  margin:0;
+}
+
+.ves6999-metrics {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:12px;
+}
+
+.ves6999-metric {
+  display:grid;
+  gap:8px;
+  padding:16px;
+  background:white;
+  border:1px solid var(--ves-silver);
+  border-radius:8px;
+}
+
+.ves6999-metric span {
+  font-size:14px;
+  font-weight:600;
+}
+
+.ves6999-metric strong {
+  color:var(--ves-teal);
+  font-size:clamp(19px,2vw,26px);
+  font-variant-numeric:tabular-nums;
+}
+
+.ves6999-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));
+  gap:16px;
+}
+
+.ves6999-panel {
+  padding:16px;
+  background:white;
+  border:1px solid var(--ves-silver);
+  border-radius:8px;
+  min-width:0;
+}
+
+.ves6999-panel h3 {
+  margin:0 0 12px;
+}
+
+.ves6999-table {
+  width:100%;
+  border-collapse:collapse;
+}
+
+.ves6999-table th,
+.ves6999-table td {
+  padding:10px 4px;
+  border-bottom:1px solid var(--ves-silver);
+  vertical-align:top;
+}
+
+.ves6999-table th {
+  text-align:left;
+  font-weight:500;
+}
+
+.ves6999-table td {
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  font-weight:600;
+}
+
+.ves6999-table tr:last-child th,
+.ves6999-table tr:last-child td {
+  border-bottom:0;
+}
+
+.ves6999-reconciliation {
+  padding:12px;
+  color:var(--ves-navy);
+  background:var(--ves-ivory);
+  border-left:4px solid var(--ves-silver);
+  font-weight:600;
+}
+
+.ves6999-reconciliation[data-reconciled="true"] {
+  background:var(--ves-teal);
+  border-color:var(--ves-teal);
+  color:white;
+}
+
+.ves6999-limitations {
+  padding-left:20px;
+  line-height:1.6;
+}
+
+.ves6999-digest {
+  overflow-wrap:anywhere;
+  font-size:13px;
+}
+
+.ves6999-panel summary {
+  cursor:pointer;
+  font-weight:600;
+}
+
+@media(max-width:540px) {
+  .ves6999-period label,
+  .ves6999-period button {
+    width:100%;
+  }
+
+  .ves6999-table th,
+  .ves6999-table td {
+    font-size:13px;
+  }
+}
+
+/* VERIDIAN SHARED FINANCIAL FORMATTING - 1907P-7011 */
+
+.ves6999 {
+    --ves-navy: var(--veridian-navy, #142B3B);
+    --ves-teal: var(--veridian-teal, #087F75);
+    --ves-ivory: var(--veridian-ivory, #F7F8F5);
+    --ves-silver: var(--veridian-silver, #829DAA);
+    gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ves6999 .ves6999-heading {
+    background: var(--ves-navy);
+    color: white;
+    padding: 16px 18px;
+    border-radius: 8px;
+}
+
+.ves6999 .ves6999-heading h2,
+.ves6999 .ves6999-heading h3 {
+    color: #FFFFFF !important;
+    margin: 0 0 5px;
+    font-size: 21px;
+    line-height: 1.35;
+}
+
+.ves6999 .ves6999-heading p {
+    color: #FFFFFF;
+    margin: 0;
+}
+
+.ves6999 .ves6999-period {
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.ves6999 .ves6999-period > label {
+    margin: 0;
+}
+
+.ves6999 .ves6999-period input,
+.ves6999 .ves6999-period select,
+.ves6999 .ves6999-period button {
+    min-height: 42px;
+}
+
+.ves6999 .ves6999-period select {
+    min-width: 180px;
+    max-width: 100%;
+}
+
+.ves6999 .ves6999-metrics {
+    grid-template-columns:
+        repeat(auto-fit,minmax(min(100%,180px),1fr));
+    gap: 10px;
+}
+
+.ves6999 .ves6999-metric {
+    padding: 14px;
+    gap: 6px;
+    min-width: 0;
+    border-color: var(--ves-silver);
+}
+
+.ves6999 .ves6999-metric strong {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.ves6999 .ves6999-panel {
+    padding: 14px;
+    margin: 0;
+    border-color: var(--ves-silver);
+    min-width: 0;
+}
+
+.ves6999 .ves6999-panel h3 {
+    margin: 0 0 10px;
+    color: var(--ves-navy);
+    font-size: 17px;
+}
+
+.ves6999 .ves6999-panel p {
+    margin: 6px 0 10px;
+}
+
+.ves6999 .ves6999-grid {
+    gap: 12px;
+}
+
+.ves6999 .ves6999-notice {
+    border-left-color: var(--ves-silver);
+    margin: 0;
+    padding: 12px 14px;
+}
+
+.ves6999 .ves6999-table {
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+}
+
+.ves6999 .ves6999-table th,
+.ves6999 .ves6999-table td {
+    padding: 9px 8px;
+    border-bottom-color: var(--ves-silver);
+}
+
+.ves6999 .ves6999-table th {
+    text-align: left;
+}
+
+.ves6999 .ves6999-table td {
+    text-align: right;
+}
+
+.ves6999 .ves6999-table thead th {
+    font-weight: 700;
+    background: var(--ves-ivory);
+    color: var(--ves-navy);
+}
+
+.ves6999 .ves6999-table thead th:not(:first-child) {
+    text-align: right;
+}
+
+.ves6999 .ves6999-table tbody th {
+    text-align: left;
+}
+
+.ves6999 .ves6999-reconciliation {
+    border-radius: 5px;
+    margin: 0;
+}
+
+.ves6999 .ves6999-reconciliation[data-reconciled="true"] {
+    background: var(--ves-teal);
+    color: #FFFFFF;
+}
+
+/* A selected report tab is different from an ordinary action button. */
+
+.ves6999 nav.ves6999-period button[aria-pressed="true"]:not(:disabled) {
+    background-color: var(--ves-navy) !important;
+    color: #FFFFFF !important;
+    border-color: var(--ves-navy) !important;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.ves6999 nav.ves6999-period button[aria-pressed="false"]:not(:disabled) {
+    background-color: #FFFFFF !important;
+    color: var(--ves-navy) !important;
+    border-color: var(--ves-silver) !important;
+}
+
+.ves6999 nav.ves6999-period button[aria-pressed="false"]:hover:not(:disabled) {
+    background-color: var(--ves-ivory) !important;
+    color: var(--ves-navy) !important;
+    border-color: var(--ves-navy) !important;
+}
+
+.ves6999 details.ves6999-panel > summary {
+    color: var(--ves-navy);
+    line-height: 1.5;
+    padding: 2px 0;
+}
+
+.ves6999 .ves6999-panel details {
+    margin: 8px 0;
+    padding: 10px 12px;
+}
+
+@media(max-width:540px) {
+    .ves6999 .ves6999-panel,
+    .ves6999 .ves6999-metric {
+        padding: 12px;
+    }
+
+    .ves6999 .ves6999-grid {
+        grid-template-columns: minmax(0,1fr);
+    }
+
+    .ves6999 .ves6999-period > label,
+    .ves6999 .ves6999-period > button {
+        width: 100%;
+    }
+
+    .ves6999 .ves6999-table th,
+    .ves6999 .ves6999-table td {
+        font-size: 13px;
+    }
+}
+
+/* END VERIDIAN SHARED FINANCIAL FORMATTING - 1907P-7011 */
+
+
+/* STEP 1907P-7016B: FINANCIAL REPORT TAB CASCADE CONTROL.
+   Scoped to the two shared report navigation controls.
+   Ordinary action buttons retain their global appearance. */
+
+section.ves6999
+nav.ves6999-period:is(
+  [aria-label="Financial statement selection"],
+  [aria-label="Cash forecast horizon"]
+)
+> button[type="button"][aria-pressed="true"]:not(:disabled),
+section.ves6999
+nav.ves6999-period:is(
+  [aria-label="Financial statement selection"],
+  [aria-label="Cash forecast horizon"]
+)
+> button[type="button"][aria-pressed="true"]:not(:disabled):hover,
+section.ves6999
+nav.ves6999-period:is(
+  [aria-label="Financial statement selection"],
+  [aria-label="Cash forecast horizon"]
+)
+> button[type="button"][aria-pressed="true"]:not(:disabled):focus-visible {
+    background: #142B3B !important;
+    color: #FFFFFF !important;
+    border: 1px solid #142B3B !important;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+section.ves6999
+nav.ves6999-period:is(
+  [aria-label="Financial statement selection"],
+  [aria-label="Cash forecast horizon"]
+)
+> button[type="button"][aria-pressed="false"]:not(:disabled),
+section.ves6999
+nav.ves6999-period:is(
+  [aria-label="Financial statement selection"],
+  [aria-label="Cash forecast horizon"]
+)
+> button[type="button"][aria-pressed="false"]:not(:disabled):hover,
+section.ves6999
+nav.ves6999-period:is(
+  [aria-label="Financial statement selection"],
+  [aria-label="Cash forecast horizon"]
+)
+> button[type="button"][aria-pressed="false"]:not(:disabled):focus-visible {
+    background: #FFFFFF !important;
+    color: #142B3B !important;
+    border: 1px solid #829DAA !important;
+    text-decoration: none;
+}
+
+section.ves6999
+nav.ves6999-period:is(
+  [aria-label="Financial statement selection"],
+  [aria-label="Cash forecast horizon"]
+)
+> button[aria-pressed="false"]:not(:disabled):hover {
+    border-color: #142B3B !important;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+/* END STEP 1907P-7016B */

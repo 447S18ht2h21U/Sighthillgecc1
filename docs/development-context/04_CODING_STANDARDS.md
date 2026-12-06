@@ -1,0 +1,147 @@
+# VERIDIAN - Coding and Development Standards
+
+## Protected Batch Development
+
+Use one complete numbered PowerShell command per turn.
+
+The project owner is not required to manually modify code,
+replace fragments or repair previous commands.
+
+The development assistant owns command completeness.
+
+After successful results are returned, continue with the
+next appropriate command without waiting for another request.
+
+Stop on a failed command. Diagnose and correct safely.
+
+After two failed attempts, reassess the approach against
+actual source contracts and the development objective.
+
+## Accelerated Protected Batch Development
+
+Group related changes.
+Reuse existing architecture and tested services.
+Use focused regression exercises.
+Consolidate browser exercises.
+Avoid unnecessary repetitive setup.
+
+Prioritize functional development over repeated testing
+of previously accepted components.
+
+The owner has directed that the extensive existing test
+inventory must not be recreated without a genuine need.
+
+Existing tests may be rerun when required by a material
+change, uncertainty or an identified regression.
+
+Repair obsolete or broken acceptance tooling when justified.
+Do not confuse acceptance-script defects with application
+defects.
+
+## Seven Development Rules
+
+1. Follow the actual business process.
+2. Resolve blockers before advancing dependent functionality.
+3. Define each step's objective and exit criteria.
+4. Reassess after two failed attempts.
+5. Reuse proven existing code.
+6. Never trade business integrity for speed.
+7. Never declare unverified acceptance.
+
+## The Five Rules for employee workspaces
+
+1. Put information in the order employees need it.
+   Project identity first, task second, action third.
+
+2. Keep related information together.
+   Approval warnings belong beside the actions that require
+   approval.
+
+3. Don't make employees search for the next button.
+   Put Save and Continue at predictable locations.
+
+4. Show only what matters now.
+   Documents and signing should not interrupt someone
+   entering customer details or pricing.
+
+5. Keep the same pattern across employee roles.
+   Sales Managers, Installation Managers, and Technicians
+   should benefit from the same familiar layout.
+
+## Technical continuity
+
+Before writing new code:
+
+- Read the current Development Context.
+- Locate the authoritative existing implementation.
+- Verify exact function signatures and data contracts.
+- Inspect the current source rather than relying on memory.
+- Reuse established helpers.
+- Consult prior accepted evidence.
+- Identify the smallest justified change.
+
+Update the Reusable Code Register whenever a reusable
+contract changes.
+
+## Command construction
+
+Use explicit paths and exact source anchors.
+Check reserved PowerShell variable names.
+Avoid JavaScript local variable collisions.
+Verify generated command and source syntax.
+Wait for actual browser readiness rather than using
+premature locator counts.
+
+Do not declare success when expected inventories are empty.
+
+Prefer reusable checked scripts over repeatedly reconstructing
+large commands from conversation history.
+
+## Data isolation and recovery
+
+Preserve existing database fingerprints.
+Use disposable memory for isolated acceptance where required.
+No unauthorized persistent migrations.
+No real provider transmissions during offline testing.
+No actual payment or financial posting authority in fixtures.
+
+Create verified recovery backups before modifying protected
+application files.
+
+No secrets, credentials or database contents in Git.
+
+## Git approval gate
+
+Prepare exact file inventory and fingerprints.
+Review selected and excluded changes.
+Inspect sensitive information and patch integrity.
+Create recovery backups.
+
+Obtain explicit owner authorization before staging,
+committing or pushing the proposed milestone.
+
+Never interpret an unrelated approval as Git authorization.
+
+Verify the resulting local and remote milestone.
+
+## Presentation standards
+
+Midnight Navy: #142B3B
+Veridian Teal: #087F75
+Soft Ivory: #F7F8F5
+Warm Gold: #C39A58
+Preferred Silver Steel: #829DAA
+
+Inter is the approved interface font.
+
+Action Required: strong amber.
+Awaiting Others: silver.
+Completed: teal.
+
+Verify contrast and browser presentation.
+Avoid weak pastel treatment.
+
+Use exact visible labels in employee instructions.
+Use plain language and predictable Home navigation.
+Defer optional cosmetic refinements until functionality
+is complete.

@@ -474,7 +474,9 @@ export function AccountsPayableSummary6225({
 
       {tab==='approvals'&&<>
 
-        <h3>Approvals requiring your attention</h3>
+        <h3 className="veridian-notification--action-required">
+          Action Required - Approvals requiring your attention
+        </h3>
 
         {!report.approval_inventory_complete&&<p role="status">
           Some approval sources require review.
@@ -489,7 +491,7 @@ export function AccountsPayableSummary6225({
         {report.pending_approvals.map(item=>
           <div key={item.kind+':'+item.record_id}
             style={{
-              borderBottom:'1px solid #D7E3E7',
+              borderBottom:'1px solid #829DAA',
               padding:'12px 0',
             }}>
 
@@ -509,7 +511,9 @@ export function AccountsPayableSummary6225({
           </div>
         )}
 
-        <h3>Awaiting another reviewer</h3>
+        <h3 className="veridian-notification--awaiting-others">
+          Awaiting Others - Independent reviewer
+        </h3>
 
         <p>
           {report.awaiting_other_reviewer_count}
@@ -527,6 +531,15 @@ export function AccountsPayableSummary6225({
       </>}
 
       {(tab==='balances'||tab==='history')&&<>
+
+        {tab==='history'&&<div
+          className="veridian-notification--completed">
+          <strong>Completed - Fictional vendor settlements</strong>
+          <p>
+            These are retained fictional settlement records,
+            not actual bank disbursements.
+          </p>
+        </div>}
 
         <div className="management-table-6113">
           <table>

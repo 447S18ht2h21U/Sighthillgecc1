@@ -134,7 +134,7 @@ export function ReceiptDelivery6155({
   return <section style={{
     marginTop:16,
     paddingTop:12,
-    borderTop:'1px solid #D7E3E7',
+    borderTop:'1px solid #829DAA',
   }}>
     <h3>Receipt Delivery</h3>
 
@@ -160,7 +160,7 @@ export function ReceiptDelivery6155({
     {data&&<>
       <div style={{
         background:'#F7F8F5',
-        border:'1px solid #D7E3E7',
+        border:'1px solid #829DAA',
         borderRadius:6,
         padding:12,
         marginBottom:12,

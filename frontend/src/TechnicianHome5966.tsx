@@ -30,8 +30,8 @@ export function TechnicianHome5966({
       action: onInstallation,
     },
     {
-      title: 'My payroll',
-      detail: 'Open your personal payroll workspace preview.',
+      title: 'Payroll',
+      detail: 'Review your personal Payroll records.',
       action: onPayroll,
     },
   ];
@@ -39,15 +39,21 @@ export function TechnicianHome5966({
   return (
     <section
       className="sales-home-5960b technician-home-5966"
-      aria-label="Technician Home">
+      aria-label="Technician Home" data-workspace-layout="technician-7112">
 
-      <TechnicianJobs6475
-        key={actorId}
-        api={api}
-        actorId={actorId}
-        summary
-        onOpenJobs={onAssignedJobs}
-      />
+      <div
+        className="veridian-notification--action-required technician-responsibility-7130"
+        aria-label="Assigned Technician responsibilities">
+
+        <TechnicianJobs6475
+          key={actorId}
+          api={api}
+          actorId={actorId}
+          summary
+          onOpenJobs={onAssignedJobs}
+        />
+
+      </div>
 
       <h2>What would you like to do?</h2>
 

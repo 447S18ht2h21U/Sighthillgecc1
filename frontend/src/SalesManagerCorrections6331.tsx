@@ -142,11 +142,12 @@ function checkConfirmation(
 
 
 export function SalesManagerCorrectionActions6331({
-  api,actorId,onOpenProject,
+  api,actorId,onOpenProject,embedded7130=false,
 }:{
   api:API;
   actorId:string;
   onOpenProject:(id:string)=>void;
+  embedded7130?:boolean;
 }){
 
   const [actions,setActions]=
@@ -187,12 +188,21 @@ export function SalesManagerCorrectionActions6331({
   },[api,actorId,revision]);
 
 
-  return <section className="sandbox-package"
+  return <section
+    className={embedded7130 ? undefined : 'sandbox-package'}
     aria-label="Outstanding commercial corrections">
 
     <div className="actions">
 
-      <h2>Action Required</h2>
+      {embedded7130
+        ? <h3>Commercial document corrections</h3>
+        : <h2 style={{
+      borderLeft:'6px solid var(--veridian-action-amber, #D97706)',
+      background:'#FFFFFF',
+      color:'#142B3B',
+      padding:'10px 12px',
+      borderRadius:6,
+    }}>Action Required</h2>}
 
       <button type="button"
         className="quiet"

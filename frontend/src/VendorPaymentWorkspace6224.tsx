@@ -689,7 +689,7 @@ export function VendorPaymentWorkspace6224({
 
         return <section key={item.preparation_id}
           style={{
-            border:'1px solid #D7E3E7',
+            border:'1px solid #829DAA',
             borderRadius:8,
             marginTop:14,
             padding:16,
@@ -707,7 +707,34 @@ export function VendorPaymentWorkspace6224({
             {' | Proposed date: '+item.proposed_payment_date}
           </p>
 
-          <p>Prepared by {item.preparer_role}.</p>
+          <div
+          className={
+            transaction?.settlement
+              ?'veridian-notification--completed'
+              :item.approval_available||
+                row.transaction_recording_available||
+                transaction?.settlement_confirmation_available
+                ?'veridian-notification--action-required'
+                :'veridian-notification--awaiting-others'
+          }>
+          <strong>{
+            transaction?.settlement
+              ?'Completed - Fictional settlement confirmed'
+              :item.approval_available
+                ?'Action Required - Review payment preparation'
+                :row.transaction_recording_available
+                  ?'Action Required - Record payment transaction'
+                  :transaction?.settlement_confirmation_available
+                    ?'Action Required - Review bank settlement'
+                    :!item.approval
+                      ?'Awaiting Others - Independent payment approval'
+                      :transaction
+                        ?'Awaiting Others - Independent settlement confirmation'
+                        :'Awaiting Others - Authorized transaction recording'
+          }</strong>
+        </div>
+
+        <p>Prepared by {item.preparer_role}.</p>
           <p>{item.explanation}</p>
 
           {item.approval

@@ -1,3 +1,4 @@
+import {ExecutivePayrollHistory7076} from './ExecutivePayrollHistory7076';
 import {ManagementWeeklyPayroll6248} from './ManagementWeeklyPayroll6248';
 import {ManagementProcessPayroll6262} from './ManagementProcessPayroll6262';
 import { ManagementPayrollForecast6201 } from './ManagementPayrollForecast6201';
@@ -74,6 +75,7 @@ type Period=
   'Custom dates';
 
 type Tab=
+  'Payroll History'|
   'Period Summary'|
   'Project Schedule'|
   'Payroll Forecast'|
@@ -325,7 +327,7 @@ const headerStyle={
 
 const cellStyle={
   padding:10,
-  borderBottom:'1px solid #D7E3E7',
+  borderBottom:'1px solid #829DAA',
 };
 
 const amountStyle={
@@ -344,7 +346,12 @@ export function ManagementProjectPayroll6193({
   const [loading,setLoading]=useState(true);
   const [revision,setRevision]=useState(0);
 
-  const [tab,setTab]=useState<Tab>('Period Summary');
+  const [tab,setTab]=useState<Tab>('Payroll History');
+
+  const legacyReportRequired7162=
+    tab==='Period Summary'||
+    tab==='Project Schedule'||
+    tab==='Payroll Forecast';
 
   const [period,setPeriod]=
     useState<Period>('This month');
@@ -361,6 +368,14 @@ export function ManagementProjectPayroll6193({
     useState<string|null>(null);
 
   useEffect(()=>{
+
+    if(!legacyReportRequired7162){
+      setLoading(false);
+      setData(null);
+      setError('');
+      return;
+    }
+
     let active=true;
 
     setLoading(true);
@@ -378,7 +393,7 @@ export function ManagementProjectPayroll6193({
     });
 
     return ()=>{active=false;};
-  },[api,revision]);
+  },[api,revision,legacyReportRequired7162]);
 
   const range=periodRange(
     period,customStart,customEnd
@@ -445,6 +460,7 @@ export function ManagementProjectPayroll6193({
   }
 
   const tabs:Tab[]=[
+    'Payroll History',
     'Period Summary',
     'Project Schedule',
     'Payroll Forecast',
@@ -454,7 +470,7 @@ export function ManagementProjectPayroll6193({
 
   return <section style={{
     padding:18,
-    border:'1px solid #D7E3E7',
+    border:'1px solid #829DAA',
     borderRadius:6,
     background:'#FFFFFF',
   }}>
@@ -478,6 +494,8 @@ export function ManagementProjectPayroll6193({
         </button>
       )}
     </nav>
+
+    {tab==='Payroll History'&&<ExecutivePayrollHistory7076 api={api}/>}
 
     {(tab==='Period Summary'||
       tab==='Project Schedule')&&<>
@@ -784,7 +802,7 @@ export function ManagementProjectPayroll6193({
       <ManagementPayrollForecast6201 api={api}/>
 
       <details style={{
-        border:'1px solid #D7E3E7',
+        border:'1px solid #829DAA',
         borderRadius:6,
         padding:14,
       }}>

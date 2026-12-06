@@ -876,7 +876,7 @@ export function ExecutiveCommercialReview6335({
               ]).map(([label,amount])=>
 
                 <tr key={label} style={{
-                  borderTop:'1px solid #D7E3E7',
+                  borderTop:'1px solid #829DAA',
                   fontWeight:label==='Total price'?700:400,
                 }}>
 
@@ -958,7 +958,7 @@ export function ExecutiveCommercialReview6335({
             flexWrap:'wrap',
             gap:12,
             padding:'14px 0',
-            borderBottom:'1px solid #D7E3E7',
+            borderBottom:'1px solid #829DAA',
           }}>
 
             <strong>{label}</strong>
@@ -1100,7 +1100,7 @@ export function ExecutiveCommercialReview6335({
 
           {current.package.decisions.map((decision,index)=>
             <div key={index} style={{
-              borderTop:'1px solid #D7E3E7',
+              borderTop:'1px solid #829DAA',
               padding:'10px 0',
             }}>
 

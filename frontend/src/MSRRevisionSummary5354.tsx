@@ -150,7 +150,7 @@ export default function MSRRevisionSummary5354({
     ? date.toLocaleString():'Not available';
 
   return <section aria-label="What Changed" style={{
-    background:'#fff',border:'1px solid #D7E3E7',
+    background:'#fff',border:'1px solid #829DAA',
     borderRadius:8,padding:16,margin:'12px 0 18px'
   }}>
     <strong style={{fontSize:'1.1rem'}}>What Changed</strong>

@@ -2261,6 +2261,67 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
             status=status.HTTP_201_CREATED,
         )
 
+    @action(
+        detail=False,
+        methods=["get", "post"],
+        url_path="discrepancy-review",
+    )
+    def discrepancy_review_7156(self, request):
+
+        from .payment_discrepancy_resolution_7156 import (
+            payment_discrepancy_review,
+            reject_pending_discrepancy,
+        )
+
+        require_payment_verifier(request.user)
+
+        if request.method == "GET":
+
+            payment_id = serializers.UUIDField().run_validation(
+                request.query_params.get("payment")
+            )
+
+            return Response(
+                payment_discrepancy_review(
+                    request.user, payment_id
+                )
+            )
+
+        class ResolutionInput(serializers.Serializer):
+
+            payment_id = serializers.UUIDField()
+            project_id = serializers.UUIDField()
+            review_digest = serializers.RegexField(
+                regex=r"^[a-f0-9]{64}$"
+            )
+            evidence_reference = serializers.CharField(
+                max_length=250
+            )
+            explanation = serializers.CharField(
+                max_length=2000
+            )
+            reviewed = serializers.BooleanField()
+            fictional_confirmed = serializers.BooleanField()
+
+        if (
+            request.data.get("reviewed") is not True
+            or request.data.get("fictional_confirmed") is not True
+        ):
+            raise ValidationError(
+                "Explicit review and fictional confirmation are required."
+            )
+
+        fields = ResolutionInput(data=request.data)
+        fields.is_valid(raise_exception=True)
+
+        return Response(
+            reject_pending_discrepancy(
+                actor=request.user,
+                **fields.validated_data,
+            ),
+            status=201,
+        )
+
     @action(detail=True, methods=["post"], url_path="verify")
     def verify(self, request, pk=None):
         require_payment_verifier(request.user)

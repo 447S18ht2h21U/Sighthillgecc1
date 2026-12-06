@@ -289,7 +289,7 @@ export function CompensationPlans6170({
 
             {rows.map((row,index)=>
               <div key={index} style={{
-                border:'1px solid #D7E3E7',
+                border:'1px solid #829DAA',
                 borderRadius:6,
                 padding:12,
                 marginTop:12,
@@ -396,7 +396,7 @@ export function CompensationPlans6170({
             <div style={{
               padding:12,
               background:'#F7F8F5',
-              border:'1px solid #D7E3E7',
+              border:'1px solid #829DAA',
               borderRadius:6,
               marginTop:12,
             }}>
@@ -494,7 +494,7 @@ export function CompensationPlans6170({
                 <tbody>
                   {item.terms.rows.map((row,index)=>
                     <tr key={index}
-                      style={{borderBottom:'1px solid #D7E3E7'}}>
+                      style={{borderBottom:'1px solid #829DAA'}}>
                       <td style={{padding:8}}>
                         {row.recipient_name}
                       </td>
@@ -521,7 +521,7 @@ export function CompensationPlans6170({
               <div style={{
                 padding:12,
                 background:'#F7F8F5',
-                border:'1px solid #D7E3E7',
+                border:'1px solid #829DAA',
                 marginTop:12,
               }}>
                 <p><strong>Reason for correction</strong></p>
@@ -606,7 +606,7 @@ export function CompensationPlans6170({
               (item.withdrawal_available||item.return_available)&&
               <div style={{
                 marginTop:12,
-                borderTop:'1px solid #D7E3E7',
+                borderTop:'1px solid #829DAA',
                 paddingTop:12,
               }}>
                 <h4>Correct submitted arrangement</h4>

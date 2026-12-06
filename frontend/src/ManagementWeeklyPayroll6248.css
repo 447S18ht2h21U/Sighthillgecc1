@@ -24,7 +24,7 @@
 .vwp-controls input {
   min-height:40px;
   padding:8px;
-  border:1px solid #D7E3E7;
+  border:1px solid #829DAA;
   border-radius:5px;
   color:#142B3B;
   background:#FFFFFF;
@@ -82,7 +82,7 @@
   flex-direction:column;
   gap:12px;
   padding:16px;
-  border:1px solid #D7E3E7;
+  border:1px solid #829DAA;
   border-radius:6px;
   background:#FFFFFF;
 }
@@ -121,7 +121,7 @@
 
 .vwp-table th,
 .vwp-table td {
-  border-bottom:1px solid #D7E3E7;
+  border-bottom:1px solid #829DAA;
   padding:12px 10px;
   text-align:left;
   vertical-align:top;
@@ -162,7 +162,7 @@
 
 .vwp-project {
   padding:10px;
-  border:1px solid #D7E3E7;
+  border:1px solid #829DAA;
   border-radius:5px;
   margin:8px 0;
   font-size:12px;
@@ -191,7 +191,7 @@
 }
 
 .vwp-document-footer {
-  border-top:1px solid #D7E3E7;
+  border-top:1px solid #829DAA;
   padding-top:12px;
   color:#52656E;
   font-size:11px;
@@ -203,7 +203,7 @@
 
 .vwp-operational {
   margin-top:24px;
-  border:1px solid #D7E3E7;
+  border:1px solid #829DAA;
   border-radius:6px;
   padding:14px;
 }

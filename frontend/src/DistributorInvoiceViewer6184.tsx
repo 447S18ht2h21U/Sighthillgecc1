@@ -193,7 +193,7 @@ export function DistributorInvoiceViewer6184({
     marginTop:14,
     marginBottom:14,
     padding:12,
-    border:'1px solid #D7E3E7',
+    border:'1px solid #829DAA',
     borderRadius:6,
     background:'#F7F8F5',
   }}>
@@ -214,7 +214,7 @@ export function DistributorInvoiceViewer6184({
 
     {sources.map(source=>
       <div key={source.allocation_id} style={{
-        borderBottom:'1px solid #D7E3E7',
+        borderBottom:'1px solid #829DAA',
         padding:'10px 0',
       }}>
         <p><strong>Invoice {source.invoice_number}</strong></p>
@@ -278,7 +278,7 @@ export function DistributorInvoiceViewer6184({
                   style={{
                     width:'100%',
                     height:650,
-                    border:'1px solid #D7E3E7',
+                    border:'1px solid #829DAA',
                   }}
                 />
                 :<img

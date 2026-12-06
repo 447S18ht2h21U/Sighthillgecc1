@@ -73,7 +73,7 @@ function scopeLabel(role: PayrollRole4325): string {
 
 const panel: React.CSSProperties = {
   backgroundColor: '#F7F8F5',
-  border: '1px solid #D7E3E7',
+  border: '1px solid #829DAA',
   borderRadius: 12,
   padding: 20,
 };
@@ -113,7 +113,7 @@ function FictionalTable(): React.JSX.Element {
                   style={{
                     textAlign: 'left',
                     padding: 12,
-                    borderBottom: '1px solid #D7E3E7',
+                    borderBottom: '1px solid #829DAA',
                   }}
                 >
                   {label}
@@ -198,7 +198,7 @@ export function PayrollWorkspacePreview4325({
             style={{
               padding: '10px 14px',
               borderRadius: 8,
-              border: '1px solid #D7E3E7',
+              border: '1px solid #829DAA',
               backgroundColor: activeTab === tab ? '#087F75' : 'white',
               color: activeTab === tab ? 'white' : '#142B3B',
               cursor: 'pointer',

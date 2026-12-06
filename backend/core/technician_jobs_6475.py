@@ -191,6 +191,15 @@ def job_identity(project):
     }
 
 
+class AssignmentReadinessBlocked7043(ValidationError):
+    """A verified appointment is not currently eligible for work."""
+
+    def __init__(self, project_id, project_code):
+        super().__init__("The fictional assignment requires reconciliation.")
+        self.project_id = project_id
+        self.project_code = project_code
+
+
 def fictional_job(actor, project_id=PROJECT_ID):
 
     try:
@@ -280,8 +289,17 @@ def fictional_job(actor, project_id=PROJECT_ID):
         or appointment["installation_authorized"] is not False
         or appointment["operational_schedule_created"] is not False
         or appointment["operational_technicians_assigned"] is not False
-        or state["readiness"]["fictional_scheduling_candidate"] is not True
     ):
+        raise ValidationError(
+            "The fictional assignment requires reconciliation."
+        )
+
+    if state["readiness"]["fictional_scheduling_candidate"] is not True:
+        if (
+            state["readiness"]["fictional_scheduling_candidate"] is False
+            and state["readiness"].get("payment_ready") is False
+        ):
+            raise AssignmentReadinessBlocked7043(str(project.pk), project.code)
         raise ValidationError(
             "The fictional assignment requires reconciliation."
         )
@@ -301,7 +319,7 @@ def fictional_job(actor, project_id=PROJECT_ID):
     }
 
 
-def fictional_jobs(actor):
+def fictional_jobs(actor, *, blocked_assignments=None):
     actor = require_technician(actor)
 
     try:
@@ -328,7 +346,20 @@ def fictional_jobs(actor):
     jobs = []
 
     for project_id in sorted(candidates, key=str):
-        job = fictional_job(actor, project_id)
+        try:
+            job = fictional_job(actor, project_id)
+        except AssignmentReadinessBlocked7043 as error:
+            if blocked_assignments is None:
+                raise
+            blocked_assignments.append({
+                "project_id": error.project_id,
+                "project_code": error.project_code,
+                "status": "AWAITING_INSTALLATION_READINESS",
+                "action_required": False,
+                "installation_authorized": False,
+                "work_submission_available": False,
+            })
+            continue
 
         if job is not None:
             jobs.append(job)
@@ -407,8 +438,11 @@ def assigned_jobs(actor):
     actor = require_technician(actor)
 
     jobs = operational_jobs(actor)
+    blocked_assignments = []
 
-    for fictional in fictional_jobs(actor):
+    for fictional in fictional_jobs(
+        actor, blocked_assignments=blocked_assignments
+    ):
         from .fictional_technician_work_6476 import (
             work_state,
         )
@@ -465,6 +499,7 @@ def assigned_jobs(actor):
         "report_scope": "TECHNICIAN_ASSIGNED_JOBS",
         "technician_id": str(actor.pk),
         "jobs": jobs,
+        "blocked_assignments": blocked_assignments,
         "action_required_count": sum(
             1 for job in jobs if job["action_required"]
         ),

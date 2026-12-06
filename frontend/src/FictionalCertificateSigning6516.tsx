@@ -17,6 +17,13 @@ type Workspace = {
   connect_available: boolean;
   envelope_id: string | null;
   status: string;
+  signed_documents_retained?: boolean;
+  provider_status_verified?: boolean;
+  provider_metadata_verified?: boolean;
+  provider_status?: string;
+  record_id?: string;
+  read_only?: boolean;
+  financial_posting_authorized?: boolean;
   blockers: string[];
   sending_authorized: boolean;
   completion_authorized: boolean;
@@ -36,6 +43,8 @@ type DraftStatus = {
 
 function heading(status: string) {
   switch (status) {
+    case 'SANDBOX_COMPLETED_EVIDENCE_RETAINED':
+      return 'COMPLETION CERTIFICATE - SIGNED DOCUMENTS RETAINED';
     case 'SIGNING_PREPARATION_REQUIRED':
       return 'COMPLETION CERTIFICATE SIGNING PREPARATION REQUIRED';
     case 'LOCAL_SIGNING_PREPARED':
@@ -122,6 +131,28 @@ export function FictionalCertificateSigning6516({
       }
 
       if (!active) return;
+
+      if (value.status === 'SANDBOX_COMPLETED_EVIDENCE_RETAINED' &&
+        (
+          value.signed_documents_retained !== true ||
+          value.provider_status_verified !== true ||
+          value.provider_metadata_verified !== true ||
+          value.provider_status !== 'completed' ||
+          value.read_only !== true ||
+          value.financial_posting_authorized !== false ||
+          value.package_retained !== true ||
+          value.reservation_retained !== true ||
+          value.prepare_available !== false ||
+          value.connect_available !== false ||
+          !value.record_id ||
+          !value.envelope_id ||
+          value.blockers.length !== 0
+        )
+      ) {
+        throw new Error(
+          'Retained signed certificate evidence requires review.'
+        );
+      }
 
       setState(value);
       onHeading?.(heading(value.status));
@@ -349,7 +380,7 @@ export function FictionalCertificateSigning6516({
   return <section style={{
     marginTop: '16px',
     paddingTop: '16px',
-    borderTop: '1px solid #D7E3E7',
+    borderTop: '1px solid #829DAA',
   }}>
 
     {loading && <p role="status">
@@ -364,7 +395,24 @@ export function FictionalCertificateSigning6516({
 
       <p><strong>Customer email:</strong> {state.recipient}</p>
 
-      {state.reservation_retained && <p style={{
+      {state.status === 'SANDBOX_COMPLETED_EVIDENCE_RETAINED' &&
+        <div style={{
+          background: '#EAF4EF',
+          color: '#087F75',
+          border: '1px solid #087F75',
+          borderRadius: 6,
+          padding: 14,
+          marginBottom: 14,
+        }}>
+          <strong>Completed - Customer signature evidence retained</strong>
+          <p>Both completed sandbox documents are retained in VERIDIAN.</p>
+          <p>Management can review the retained signed documents in
+            Project Completion Review.</p>
+          <p>Payment and administrative project completion remain separate.</p>
+        </div>}
+
+      {state.reservation_retained &&
+        state.status !== 'SANDBOX_COMPLETED_EVIDENCE_RETAINED' && <p style={{
         color: '#087F75',
         fontWeight: 700,
       }}>
@@ -400,7 +448,8 @@ export function FictionalCertificateSigning6516({
 
       </div> : <>
 
-        {state.envelope_id && <p>
+        {state.envelope_id &&
+          state.status !== 'SANDBOX_COMPLETED_EVIDENCE_RETAINED' && <p>
           An existing DocuSign draft is retained.
           Do not create another copy.
         </p>}
@@ -413,7 +462,8 @@ export function FictionalCertificateSigning6516({
 
       </>}
 
-      {(state.prepare_available || state.connect_available) &&
+      {state.status !== 'SANDBOX_COMPLETED_EVIDENCE_RETAINED' &&
+        (state.prepare_available || state.connect_available) &&
         <fieldset
           disabled={busy || uncertain}
           style={{

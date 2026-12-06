@@ -352,7 +352,7 @@ export function ExecutiveFinancialReports6227({
                 style={subtotal
                   ?{
                     fontWeight:700,
-                    borderTop:'2px solid #D7E3E7',
+                    borderTop:'2px solid #829DAA',
                   }
                   :undefined}>
 

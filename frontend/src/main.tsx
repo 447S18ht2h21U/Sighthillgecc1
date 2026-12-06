@@ -1,3 +1,5 @@
+import {EmployeePayroll7048} from './EmployeePayroll7048';
+import {SharedProjectProfitability7002} from './SharedProjectProfitability7002';
 import { TechnicianJobs6475 } from './TechnicianJobs6475';
 import { ExecutiveCommercialReview6335 } from './ExecutiveCommercialReview6335';
 import { ManagementAccountsPayable6218 } from './ManagementAccountsPayable6218';
@@ -26,6 +28,8 @@ import { MaterialsChecklist5333 } from './MaterialsChecklist5333';
 import './style.css';
 import { SigningReview } from './SigningReview';
 import { FictionalPaymentException5928 } from './FictionalPaymentException5928';
+import {HistoricalPaymentException7083} from './HistoricalPaymentException7083';
+
 import { SyntheticSignerAuthorization5415 } from './SyntheticSignerAuthorization5415';
 import { DocusignSetup } from './DocusignSetup';
 import { CompletionEnvelopeInspection } from './CompletionEnvelopeInspection';
@@ -657,11 +661,25 @@ function App(){
           {error}
         </div>}
 
+        {panel==='projectProfitability'&&
+          <SharedProjectProfitability7002
+            key={user.id+':profitability'}
+            api={api}
+            initialProjectId={evidenceProjectId}
+            onProjectChange={setEvidenceProjectId}
+          />
+        }
+
         <ManagementProjectFinance6214
-          key={user.id+':'+panel}
+          key={user.id+':'+panel+':'+
+            (panel==='projectProfitability'?evidenceProjectId:'')}
           api={api}
           workspace={panel}
           initialProjectId={evidenceProjectId}
+          sharedProjectId={
+            panel==='projectProfitability'
+              ?evidenceProjectId:undefined
+          }
         />
 
         <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
@@ -945,14 +963,14 @@ function App(){
       panel==='technicianAssignments'?'Technician assignments':
       panel==='dashboard'?'Project Status Dashboard':
       panel==='productCatalog'?'Manage Equipment Catalog':
-      panel==='payrollPreview'?'Payroll - Preview':
+      panel==='payrollPreview'?'Payroll':
       panel==='visibleMsrs'?'Commercial records':
       'Installation management'
       :user.role==='TECHNICIAN'?
       panel==='technicianHome'?'Technician Home':
       panel==='dashboard'?'My assigned jobs':
       panel==='installation'?'Installation and work completion':
-      panel==='payrollPreview'?'My payroll - Preview':
+      panel==='payrollPreview'?'Payroll':
       panel==='visibleMsrs'?'Commercial records':
       'Technician workspace'
       :user.role==='SALES_MANAGER'?
@@ -963,7 +981,7 @@ function App(){
       panel==='customers'?'Manage customers':
       panel==='dashboard'?'Project Status Dashboard':
       panel==='productCatalog'?'Manage Equipment Catalog':
-      panel==='payrollPreview'?'Payroll - Preview':
+      panel==='payrollPreview'?'Payroll':
       panel==='salesHistory'?'Sales history':
       panel==='visibleMsrs'?'Commercial records':
       panel==='installation'?'Installation Scheduling':'Sales management'
@@ -974,11 +992,11 @@ function App(){
       panel==='projects'?(selected?'Your sale':'My projects'):
       panel==='customers'?'Manage customers':
       panel==='dashboard'?'Project Status Dashboard':
-      panel==='payrollPreview'?'My payroll - Preview':
+      panel==='payrollPreview'?'Payroll':
       panel==='salesHistory'?'Sales history':
       panel==='visibleMsrs'?'Commercial records':
       panel==='installation'?'Installation Scheduling':'Sales'
-      :panel==='salesWorkspace'?'Sales Home':panel==='payrollPreview'?(['CEO','COMPTROLLER'].includes(user.role)?'Payroll':'Payroll - Design Preview'):panel==='financialReports'?'Corporate Financial Reports':panel==='customerPayments'?'Customer Payments':panel==='productCatalog'?'Product Catalog':panel==='contractorDirectory'?'Contractor Directory':panel==='technicianAssignments'?'Technician Assignments':panel==='installation'?'Installation Scheduling':panel==='dashboard'?'Project Status Dashboard':panel==='visibleMsrs'?'Commercial Records':panel==='salesHistory'?'Sales Opportunity History':'Customers & projects'}</h1></div><div className="actions">{panel!=='salesWorkspace'&&panel!=='contractorDirectory'&&panel!=='visibleMsrs'&&panel!=='productCatalog'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<button className="quiet" onClick={()=>void run(()=>refresh(selected?.id))} disabled={busy}>Refresh</button>}{panel!=='payrollPreview'&&panel!=='salesWorkspace'&&panel!=='contractorDirectory'&&panel!=='visibleMsrs'&&panel!=='productCatalog'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<><button onClick={()=>setPanel('customer')}>Add customer</button><button disabled={busy} onClick={()=>void run(async()=>{await load();setProjectCustomerId('');setPanel('project');})}>Create project</button></>}</div></div>
+      :panel==='salesWorkspace'?'Sales Home':panel==='payrollPreview'?(['CEO','COMPTROLLER'].includes(user.role)?'Payroll':'Payroll'):panel==='financialReports'?'Corporate Financial Reports':panel==='customerPayments'?'Customer Payments':panel==='productCatalog'?'Product Catalog':panel==='contractorDirectory'?'Contractor Directory':panel==='technicianAssignments'?'Technician Assignments':panel==='installation'?'Installation Scheduling':panel==='dashboard'?'Project Status Dashboard':panel==='visibleMsrs'?'Commercial Records':panel==='salesHistory'?'Sales Opportunity History':'Customers & projects'}</h1></div><div className="actions">{panel!=='salesWorkspace'&&panel!=='contractorDirectory'&&panel!=='visibleMsrs'&&panel!=='productCatalog'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<button className="quiet" onClick={()=>void run(()=>refresh(selected?.id))} disabled={busy}>Refresh</button>}{panel!=='payrollPreview'&&panel!=='salesWorkspace'&&panel!=='contractorDirectory'&&panel!=='visibleMsrs'&&panel!=='productCatalog'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<><button onClick={()=>setPanel('customer')}>Add customer</button><button disabled={busy} onClick={()=>void run(async()=>{await load();setProjectCustomerId('');setPanel('project');})}>Create project</button></>}</div></div>
  {error&&<div role="alert" className="error">{error}</div>}
 
 {user.role==='INSTALLATION_MANAGER'?
@@ -1152,10 +1170,10 @@ function App(){
         }}>Add customer</button>}
   </nav>
   :
-<div className="veridian-navigation-row" style={{display:"flex",flexWrap:["CEO","COMPTROLLER"].includes(user.role)?"wrap":"nowrap",overflowX:["CEO","COMPTROLLER"].includes(user.role)?"visible":"auto",gap:"8px",alignItems:"center",whiteSpace:"nowrap",paddingBottom:"6px"}}><button type="button" disabled={busy} onClick={returnHome5726} aria-label="Home" style={{background:"#087F75",color:"#FFFFFF",border:"1px solid #087F75",borderRadius:4,padding:"10px 14px",fontWeight:700,display:"inline-flex",alignItems:"center",gap:8,cursor:busy?"not-allowed":"pointer"}}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg>Home</button><button className="quiet" type="button" onClick={()=>setPanel('dashboard')}>Project Status Dashboard</button><button className="quiet" type="button" onClick={()=>setPanel('salesHistory')}>Sales Opportunity History</button><button className="quiet" type="button" onClick={()=>{setInstallationFocusId(null);setPanel('installation');}}>Installation Scheduling</button>{['INSTALLATION_MANAGER','CEO','COMPTROLLER'].includes(user.role)&&<button className="quiet" type="button" onClick={()=>setPanel('technicianAssignments')}>Technician Assignments</button>}{['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<button className="quiet" type="button" onClick={()=>setPanel('payrollPreview')}>Payroll</button>}{user.role==='COMPTROLLER'&&<button className="quiet" type="button" onClick={()=>{
+<div className="veridian-navigation-row veridian-primary-navigation-7112" style={{display:"flex",flexWrap:["CEO","COMPTROLLER"].includes(user.role)?"wrap":"nowrap",overflowX:["CEO","COMPTROLLER"].includes(user.role)?"visible":"auto",gap:"8px",alignItems:"center",whiteSpace:"nowrap",paddingBottom:"6px"}}><button type="button" className="quiet" disabled={busy} onClick={returnHome5726} aria-label="Home" style={{background:"#142B3B",color:"#FFFFFF",border:"1px solid #142B3B",borderRadius:4,padding:"10px 14px",fontWeight:700,display:"inline-flex",alignItems:"center",gap:8,cursor:busy?"not-allowed":"pointer"}}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg>Home</button><button aria-current={panel==='dashboard'?'page':undefined} style={panel==='dashboard'?{background:'#087F75',color:'#FFFFFF',borderColor:'#087F75'}:undefined} className="quiet" type="button" onClick={()=>setPanel('dashboard')}>Project Status Dashboard</button><button aria-current={panel==='salesHistory'?'page':undefined} style={panel==='salesHistory'?{background:'#087F75',color:'#FFFFFF',borderColor:'#087F75'}:undefined} className="quiet" type="button" onClick={()=>setPanel('salesHistory')}>Sales Opportunity History</button><button aria-current={panel==='installation'?'page':undefined} style={panel==='installation'?{background:'#087F75',color:'#FFFFFF',borderColor:'#087F75'}:undefined} className="quiet" type="button" onClick={()=>{setInstallationFocusId(null);setPanel('installation');}}>Installation Scheduling</button>{['INSTALLATION_MANAGER','CEO','COMPTROLLER'].includes(user.role)&&<button aria-current={panel==='technicianAssignments'?'page':undefined} style={panel==='technicianAssignments'?{background:'#087F75',color:'#FFFFFF',borderColor:'#087F75'}:undefined} className="quiet" type="button" onClick={()=>setPanel('technicianAssignments')}>Technician Assignments</button>}{['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<button className="quiet" type="button" aria-current={panel==='payrollPreview'?'page':undefined} style={panel==='payrollPreview'?{background:'#087F75',color:'#FFFFFF',borderColor:'#087F75'}:undefined} onClick={()=>setPanel('payrollPreview')}>Payroll</button>}{user.role==='COMPTROLLER'&&<button aria-current={panel==='financialReports'?'page':undefined} style={panel==='financialReports'?{background:'#087F75',color:'#FFFFFF',borderColor:'#087F75'}:undefined} className="quiet" type="button" onClick={()=>{
   setEvidenceProjectId('');
   setPanel('financialReports');
-}}>Corporate Financial Reports</button>}{user.role==='COMPTROLLER'&&<button className="quiet" type="button" onClick={()=>setPanel('customerPayments')}>Customer Payments</button>}{['customers','accounts','audit','completionInspection','installation','technicianAssignments','contractorDirectory','visibleMsrs','productCatalog','salesHistory'].includes(panel)&&<button className="quiet veridian-return-button" type="button" onClick={()=>setPanel('projects')}>Return to Customers &amp; Projects</button>}{['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<button className="quiet veridian-secondary-nav-button" type="button" onClick={()=>setPanel('visibleMsrs')}>Commercial Records</button>}{panel!=='contractorDirectory'&&panel!=='productCatalog'&&panel!=='salesHistory'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<button className="quiet veridian-secondary-nav-button" onClick={()=>setPanel('customers')}>Manage customers</button>}
+}}>Corporate Financial Reports</button>}{user.role==='COMPTROLLER'&&<button aria-current={panel==='customerPayments'?'page':undefined} style={panel==='customerPayments'?{background:'#087F75',color:'#FFFFFF',borderColor:'#087F75'}:undefined} className="quiet" type="button" onClick={()=>setPanel('customerPayments')}>Customer Payments</button>}{['customers','accounts','audit','completionInspection','installation','technicianAssignments','contractorDirectory','visibleMsrs','productCatalog','salesHistory'].includes(panel)&&<button className="quiet veridian-return-button" type="button" onClick={()=>setPanel('projects')}>Return to Customers &amp; Projects</button>}{['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<button aria-current={panel==='visibleMsrs'?'page':undefined} style={panel==='visibleMsrs'?{background:'#087F75',color:'#FFFFFF',borderColor:'#087F75'}:undefined} className="quiet veridian-secondary-nav-button" type="button" onClick={()=>setPanel('visibleMsrs')}>Commercial Records</button>}{panel!=='contractorDirectory'&&panel!=='productCatalog'&&panel!=='salesHistory'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<button className="quiet veridian-secondary-nav-button" onClick={()=>setPanel('customers')}>Manage customers</button>}
     {panel==='salesWorkspace'&&
       <button className="quiet" type="button"
         aria-expanded={showSalesInstructions5723}
@@ -1166,7 +1184,7 @@ function App(){
 
 {panel==='salesWorkspace'&&showSalesInstructions5723&&
   <section aria-label="Sales Home instructions"
-    style={{border:'1px solid #D7E3E7',borderRadius:8,
+    style={{border:'1px solid #829DAA',borderRadius:8,
       padding:'16px 20px',margin:'12px 0 18px'}}>
     <h2>Sales Home instructions</h2>
     <p className="muted">
@@ -1225,10 +1243,10 @@ function App(){
       weeklyRegister={<OperationalWeeklyPayroll5465/>}
     />}
 
-{panel==='payrollPreview'&&['SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<PayrollWorkspacePreview4325 role={user.role as PayrollRole4325}/>} {panel==='financialReports'&&user.role==='COMPTROLLER'&&<FictionalScenarioWorkspace5482 workspace='financial' />}
+{panel==='payrollPreview'&&['SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<EmployeePayroll7048 key={user.id} api={api} actorRole={user.role}/>} {panel==='financialReports'&&user.role==='COMPTROLLER'&&<FictionalScenarioWorkspace5482 workspace='financial' />}
 {panel==='financialReports'&&user.role==='COMPTROLLER'&&<CorporateFinancialReports5457 api={api}/>} {panel==='marketingMsrs'&&user.role==='MARKETING'&&<MarketingMSRDirectory api={api}/>}
   {panel==='salesHistory'&&<CustomerSalesHistory5005 projectId={selected?.id??''} actorRole={user.role} onRecordStatus={async (id, status, reason) => {await api(`projects/${id}/sales-status/`, 'POST', {sales_status: status, reason});}} />}{panel==='visibleMsrs'&&['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<VisibleMSRDirectory api={api}/>}
-{panel==='dashboard' && user.role==='CEO' && <FictionalPaymentException5928 key={user.id} api={api} actorRole={user.role}/>}
+{panel==='dashboard' && user.role==='CEO' && <HistoricalPaymentException7083 key={user.id} api={api} actorRole={user.role}/>}
 {panel==='dashboard'&&user.role==='TECHNICIAN'&&
     <TechnicianJobs6475
       key={user.id}
@@ -1391,13 +1409,13 @@ function App(){
 
 
 {panel==='customers'&&['SALES_ASSOCIATE','SALES_MANAGER','COMPTROLLER'].includes(user.role)&&<CustomerManagement api={api} onChanged={load} onBack={()=>setPanel('projects')} onCreateProject={id=>{setProjectCustomerId(id);setPanel('project');}}/>}
- {panel!=='contractorDirectory'&&panel!=='salesHistory'&&user.role==='COMPTROLLER'&&<button className="quiet veridian-secondary-nav-button" onClick={()=>setPanel('accounts')}>User management</button>}
- {panel!=='contractorDirectory'&&panel!=='salesHistory'&&user.role==='COMPTROLLER'&&<button className="quiet veridian-secondary-nav-button" onClick={()=>setPanel('audit')}>Audit history</button>}
-  {panel!=='contractorDirectory'&&panel!=='salesHistory'&&user.role==='COMPTROLLER'&&<button className="quiet veridian-secondary-nav-button" onClick={()=>setPanel('completionInspection')}>Completion Envelope Inspection</button>}
+
+
+
  {user.role==='COMPTROLLER'&&panel==='audit'&&<AuditHistory api={api} onBack={()=>setPanel('projects')}/>}
   {user.role==='COMPTROLLER'&&panel==='completionInspection'&&<CompletionEnvelopeInspection api={api}/>}
  {user.role==='COMPTROLLER'&&panel==='accounts'&&<AccountManagement actorId={user.id} api={api} onChanged={load} onBack={()=>setPanel('projects')}/>}
- {user.role==='COMPTROLLER'&&!['accounts','customers','audit','dashboard','installation','completionInspection','technicianAssignments','contractorDirectory','visibleMsrs','salesHistory'].includes(panel)&&<DocusignSetup api={api} run={run} busy={busy}/>}
+ {user.role==='COMPTROLLER'&&panel==='completionInspection'&&<DocusignSetup api={api} run={run} busy={busy}/>}
  {panel==='installationManagerHome'&&
     user.role==='INSTALLATION_MANAGER'&&
     <InstallationManagerHome5968 api={api}
@@ -1506,7 +1524,7 @@ function App(){
             onClick={()=>setPanel('customers')}>
             Search existing customers
           </button>
-        </div>}<details className="veridian-customer-instructions"><summary style={{display:"inline-block",cursor:"pointer",padding:"10px 14px",background:"#142B3B",color:"#FFFFFF",borderRadius:"4px",fontWeight:600,marginBottom:"12px"}}>Instructions</summary><div className="veridian-guide-banner veridian-guide-banner--info"><strong>Step 1 - Enter customer information</strong><p>Enter the customer's legal name and billing address. Add their email and phone number if available. Check the information before saving.</p></div><div className="veridian-guide-banner veridian-guide-banner--info"><strong>Step 2 - Check for an existing customer</strong><p>Before creating a new customer, select Manage customers and check whether the customer is already listed. Look for the customer's legal name and billing address. If the customer already exists, use that record instead of making another one. If a separate record is needed, explain why in the box labeled Why do you need another customer record?</p></div><p className="muted"><strong>Before leaving this screen:</strong> Select Save customer to save your information or Close to exit without saving.</p></details><fieldset style={{border:"1px solid #D7E3E7",borderRadius:"6px",padding:"14px",marginBottom:"16px"}}><legend style={{fontWeight:700}}>Customer type</legend><div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:"14px"}}><label style={{display:"inline-flex",alignItems:"center",gap:"12px",width:"auto",cursor:"pointer"}}><input type="radio" name="customer_path_105" value="new" style={{width:"18px",height:"18px",flex:"0 0 auto",margin:0}} checked={customerPath==="new"} onChange={()=>setCustomerPath("new")}/><strong style={{fontSize:"1.125rem",whiteSpace:"nowrap"}}>New customer</strong></label><label style={{display:"inline-flex",alignItems:"center",gap:"12px",width:"auto",cursor:"pointer"}}><input type="radio" name="customer_path_105" value="existing" style={{width:"18px",height:"18px",flex:"0 0 auto",margin:0}} checked={customerPath==="existing"} onChange={()=>setCustomerPath("existing")}/><strong style={{fontSize:"1.125rem",whiteSpace:"nowrap"}}>Existing customer with new project</strong></label></div></fieldset>{customerPath==="new"?<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(async()=>{const created=await api<Customer>('customers/','POST',Object.fromEntries(f));await load();setProjectCustomerId(created.id);setPanel('project');});}}><div className="grid"><label>Legal name<input name="legal_name" required value={customerDraftName5669} onChange={e=>{setCustomerDraftName5669(e.target.value);setCustomerDuplicateReason5669('');}}/></label>
+        </div>}<details className="veridian-customer-instructions"><summary style={{display:"inline-block",cursor:"pointer",padding:"10px 14px",background:"#142B3B",color:"#FFFFFF",borderRadius:"4px",fontWeight:600,marginBottom:"12px"}}>Instructions</summary><div className="veridian-guide-banner veridian-guide-banner--info"><strong>Step 1 - Enter customer information</strong><p>Enter the customer's legal name and billing address. Add their email and phone number if available. Check the information before saving.</p></div><div className="veridian-guide-banner veridian-guide-banner--info"><strong>Step 2 - Check for an existing customer</strong><p>Before creating a new customer, select Manage customers and check whether the customer is already listed. Look for the customer's legal name and billing address. If the customer already exists, use that record instead of making another one. If a separate record is needed, explain why in the box labeled Why do you need another customer record?</p></div><p className="muted"><strong>Before leaving this screen:</strong> Select Save customer to save your information or Close to exit without saving.</p></details><fieldset style={{border:"1px solid #829DAA",borderRadius:"6px",padding:"14px",marginBottom:"16px"}}><legend style={{fontWeight:700}}>Customer type</legend><div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:"14px"}}><label style={{display:"inline-flex",alignItems:"center",gap:"12px",width:"auto",cursor:"pointer"}}><input type="radio" name="customer_path_105" value="new" style={{width:"18px",height:"18px",flex:"0 0 auto",margin:0}} checked={customerPath==="new"} onChange={()=>setCustomerPath("new")}/><strong style={{fontSize:"1.125rem",whiteSpace:"nowrap"}}>New customer</strong></label><label style={{display:"inline-flex",alignItems:"center",gap:"12px",width:"auto",cursor:"pointer"}}><input type="radio" name="customer_path_105" value="existing" style={{width:"18px",height:"18px",flex:"0 0 auto",margin:0}} checked={customerPath==="existing"} onChange={()=>setCustomerPath("existing")}/><strong style={{fontSize:"1.125rem",whiteSpace:"nowrap"}}>Existing customer with new project</strong></label></div></fieldset>{customerPath==="new"?<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void run(async()=>{const created=await api<Customer>('customers/','POST',Object.fromEntries(f));await load();setProjectCustomerId(created.id);setPanel('project');});}}><div className="grid"><label>Legal name<input name="legal_name" required value={customerDraftName5669} onChange={e=>{setCustomerDraftName5669(e.target.value);setCustomerDuplicateReason5669('');}}/></label>
 <div style={{gridColumn:"1 / -1"}}>
   {customerDraftName5669.trim().length>=2&&
    !customerDuplicateReady5669&&
@@ -1767,7 +1785,7 @@ function App(){
   <div style={{
     margin:'16px 0',
     padding:'14px',
-    border:'1px solid #D7E3E7',
+    border:'1px solid #829DAA',
     borderRadius:8
   }}>
     <div aria-label="Master Sales Record steps"
@@ -1813,7 +1831,7 @@ function App(){
     flexWrap:'wrap',
     marginBottom:16,
     padding:12,
-    border:'1px solid #D7E3E7',
+    border:'1px solid #829DAA',
     borderRadius:8
   }}>
     <div>
@@ -2081,7 +2099,7 @@ function App(){
 
 </>}
 {user.role==='SALES_ASSOCIATE'&&msrStep5696D==='review'&&snapshot&&
- <section style={{padding:18,border:'1px solid #D7E3E7',
+ <section style={{padding:18,border:'1px solid #829DAA',
                    borderRadius:8,margin:'16px 0'}}>
   <h3 style={{fontSize:'1.2rem',marginBottom:6}}>
       Review Your Sale - Master Sales Record (MSR)
@@ -2288,7 +2306,7 @@ function App(){
     </p>
     <InspectionDraftWorkflow5189 api={api} projectId={selected.id} actorRole={user.role}/><ApprovedMSRSource4530 api={api} projectId={selected.id}/><FictionalDocumentPreviews4525/>{user.role==='SALES_ASSOCIATE'
  ? <section style={{
-     border:'1px solid #D7E3E7',
+     border:'1px solid #829DAA',
      borderRadius:8,
      padding:18,
      margin:'18px 0',
@@ -2433,7 +2451,7 @@ function CommercialReview6795({data}:{data:Snapshot}){
 
   const cellStyle:React.CSSProperties={
     padding:10,
-    borderBottom:'1px solid #D7E3E7',
+    borderBottom:'1px solid #829DAA',
     verticalAlign:'top'
   };
 
@@ -2501,7 +2519,7 @@ function CommercialReview6795({data}:{data:Snapshot}){
 
     <h3 style={{marginTop:24}}>Selling Price and Payment Information</h3>
     <div style={{
-      border:'1px solid #D7E3E7',
+      border:'1px solid #829DAA',
       borderRadius:8,
       padding:16,
       background:'#F7F8F5'

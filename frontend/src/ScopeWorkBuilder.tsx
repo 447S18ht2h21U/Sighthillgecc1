@@ -93,7 +93,7 @@ export function ScopeWorkBuilder({
       aria-label="Scope of Work Builder"
       style={{
         gridColumn: '1 / -1',
-        border: '1px solid #D7E3E7',
+        border: '1px solid #829DAA',
         borderRadius: 8,
         padding: 16,
       }}

@@ -47,7 +47,7 @@ function calculateTotal(
 }
 
 const panelStyle = {
-  border: '1px solid #D7E3E7',
+  border: '1px solid #829DAA',
   borderRadius: 8,
   padding: 16,
   minWidth: 0,
@@ -119,7 +119,7 @@ export function SalesPricing5762<T extends PricingData>({
           ))}
           <div style={{
             background: '#F7F8F5',
-            border: '1px solid #D7E3E7',
+            border: '1px solid #829DAA',
             borderRadius: 6,
             padding: 14,
           }}>

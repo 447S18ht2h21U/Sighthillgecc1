@@ -110,7 +110,7 @@ export function ApprovedProjectCompensation6182({
   return <section style={{
     marginTop:16,
     padding:14,
-    border:'1px solid #D7E3E7',
+    border:'1px solid #829DAA',
     borderRadius:6,
   }}>
     <h3>Approved Arrangement Calculation</h3>
@@ -178,7 +178,7 @@ export function ApprovedProjectCompensation6182({
           <tbody>
             {data.allocations.map(row=>
               <tr key={row.identity_type+':'+row.identity_id}
-                style={{borderBottom:'1px solid #D7E3E7'}}>
+                style={{borderBottom:'1px solid #829DAA'}}>
                 <td style={{padding:8}}>{row.recipient_name}</td>
                 <td style={{padding:8}}>
                   {row.identity_type==='EMPLOYEE'

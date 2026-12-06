@@ -203,7 +203,7 @@ export default function FictionalProjectJourney5519({
       <div style={{ marginTop: 14 }}>
         {stages.map(stage => (
           <div key={stage.title} style={{
-            border: '1px solid #D7E3E7',
+            border: '1px solid #829DAA',
             borderRadius: 7,
             background: '#fff',
             padding: 12,
@@ -218,7 +218,7 @@ export default function FictionalProjectJourney5519({
             }}>
               <strong>{stage.title}</strong>
               <span style={{
-                border: '1px solid #D7E3E7',
+                border: '1px solid #829DAA',
                 borderRadius: 5,
                 padding: '4px 8px',
                 fontWeight: 700,

@@ -30,7 +30,7 @@
 .vbp-controls input {
   min-height:38px;
   padding:7px;
-  border:1px solid #D7E3E7;
+  border:1px solid #829DAA;
   border-radius:5px;
 }
 
@@ -45,7 +45,7 @@
 .vbp-document {
   padding:24px;
   background:#FFFFFF;
-  border:1px solid #D7E3E7;
+  border:1px solid #829DAA;
   border-radius:8px;
 }
 
@@ -63,7 +63,7 @@
 
 .vbp-section {
   padding:18px 0;
-  border-bottom:1px solid #D7E3E7;
+  border-bottom:1px solid #829DAA;
 }
 
 .vbp-section h3 {
@@ -78,7 +78,7 @@
 
 .vbp-table th,
 .vbp-table td {
-  border-bottom:1px solid #D7E3E7;
+  border-bottom:1px solid #829DAA;
   padding:10px 7px;
   text-align:left;
   overflow-wrap:anywhere;
@@ -101,7 +101,7 @@
 .vbp-source,
 .vbp-explanation,
 .vbp-requirement {
-  border-bottom:1px solid #D7E3E7;
+  border-bottom:1px solid #829DAA;
   padding:10px 0;
 }
 

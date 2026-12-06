@@ -3,7 +3,7 @@
   --veridian-navy: #142B3B;
   --veridian-teal: #087F75;
   --veridian-ivory: #F7F8F5;
-  --veridian-mist: #D7E3E7;
+  --veridian-mist: var(--veridian-silver);
   --veridian-gold: #C39A58;
   --veridian-text: #142B3B;
   --veridian-muted: #526675;
@@ -472,7 +472,7 @@ section, aside {
   gap: 0.55rem;
   min-width: 0;
   padding: 1rem;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 0.65rem;
   background: #fff;
   line-height: 1.55;
@@ -499,7 +499,7 @@ section, aside {
 .project-status-dashboard .dashboard-selected-projects {
   margin-top: 1.2rem;
   padding: 1.25rem;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 0.65rem;
   background: #F7F8F5;
 }
@@ -524,7 +524,7 @@ section, aside {
   gap: 1.25rem;
   padding: 1rem;
   background: #fff;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 0.6rem;
 }
 
@@ -591,7 +591,7 @@ section, aside {
 }
 .login .login-credit-bar {
   width: 100%;
-  border-top: 1px solid #D7E3E7;
+  border-top: 1px solid #829DAA;
   padding-top: 1rem;
   text-align: center;
   font-size: 0.8rem;
@@ -753,7 +753,7 @@ button.msr-add-equipment-primary:disabled {
 /* Step 1907P-4709: Compact installation readiness and action feedback. */
 .installation-readiness-summary {
   background: #f7f8f5;
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-left: 4px solid #087f75;
   border-radius: 7px;
   padding: 12px 16px;
@@ -766,7 +766,7 @@ button.msr-add-equipment-primary:disabled {
   padding-left: 22px;
 }
 .installation-evidence-guidance {
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-radius: 7px;
   padding: 12px 16px;
   margin: 12px 0;
@@ -778,7 +778,7 @@ button.msr-add-equipment-primary:disabled {
 .installation-readiness-details {
   margin: 12px 0;
   padding: 12px 16px;
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-radius: 7px;
 }
 .installation-readiness-details > summary {
@@ -822,11 +822,11 @@ button.msr-add-equipment-primary:disabled {
 }
 .customer-payments-workspace form {
   padding: 16px; margin: 14px 0;
-  border: 1px solid #d7e3e7; border-radius: 8px;
+  border: 1px solid #829DAA; border-radius: 8px;
 }
 .customer-payment-entry {
   padding: 14px 16px; margin: 12px 0;
-  border: 1px solid #d7e3e7; border-radius: 8px;
+  border: 1px solid #829DAA; border-radius: 8px;
   overflow-wrap: anywhere;
 }
 .customer-payment-actions {
@@ -857,7 +857,7 @@ button.msr-add-equipment-primary:disabled {
 
 /* Step 1907P-4727A: Installation evidence navigation */
 .installation-evidence-navigation {
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-left: 4px solid #087f75;
   border-radius: 8px;
   padding: 12px 16px;
@@ -896,7 +896,7 @@ button.msr-add-equipment-primary:disabled {
 }
 
 .veridian-project-evidence-button:disabled {
-    background: #D7E3E7;
+    background: #829DAA;
     color: #405565;
     border: 1px solid #AABDC5;
     font-weight: 700;
@@ -948,7 +948,7 @@ button.quiet:not(:disabled):hover {
 /* Disabled controls remain visibly disabled, but readable. */
 button:disabled,
 button[class]:disabled {
-  background-color: #D7E3E7 !important;
+  background-color: #829DAA !important;
   border: 2px solid #142B3B !important;
   color: #142B3B !important;
   font-weight: 700 !important;
@@ -1083,7 +1083,7 @@ section[aria-label="MSR equipment catalog selection"]
   gap: 12px;
   padding: 12px 0;
   margin-bottom: 24px;
-  border-bottom: 1px solid #D7E3E7;
+  border-bottom: 1px solid #829DAA;
 }
 
 .sales-nav-5960b button {
@@ -1126,7 +1126,7 @@ section[aria-label="MSR equipment catalog selection"]
   white-space: normal;
   color: #142B3B;
   background: #FFFFFF;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
 }
 
@@ -1176,7 +1176,7 @@ section[aria-label="MSR equipment catalog selection"]
 
 .sales-recent-project-5960b {
   padding: 18px 0;
-  border-top: 1px solid #D7E3E7;
+  border-top: 1px solid #829DAA;
 }
 
 .sales-recent-project-5960b h3 {
@@ -1212,7 +1212,7 @@ section[aria-label="MSR equipment catalog selection"]
 button.sales-home-card-5960b:not(.primary) {
   background: #FFFFFF !important;
   color: #142B3B !important;
-  border: 1px solid #D7E3E7 !important;
+  border: 1px solid #829DAA !important;
 }
 
 .sales-workspace-5960b
@@ -1234,7 +1234,7 @@ button.sales-home-card-5960b.primary:hover {
 
 .sales-customer-search-5962 {
   background: #F7F8F5;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-left: 4px solid #087F75;
   border-radius: 6px;
   padding: 16px;
@@ -1380,7 +1380,7 @@ button.sales-home-card-5960b:hover {
 
 .technician-work-guide-5966 {
   padding: 14px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
 }
 
@@ -1522,7 +1522,7 @@ button[aria-pressed="true"] {
 
 .installation-certification-5971 {
   margin-top: 24px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
 }
 
@@ -1568,7 +1568,7 @@ button[aria-pressed="true"] {
   gap: 6px;
   max-width: 360px;
   padding: 18px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   margin: 16px 0;
 }
@@ -1584,7 +1584,7 @@ button[aria-pressed="true"] {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
-  border-top: 1px solid #D7E3E7;
+  border-top: 1px solid #829DAA;
   padding: 18px 0;
 }
 
@@ -1602,7 +1602,7 @@ button[aria-pressed="true"] {
 }
 
 .installation-assignment-5971 {
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   padding: 18px;
   margin: 22px 0;
@@ -1670,7 +1670,7 @@ button[aria-pressed="true"] {
 }
 
 .unified-technicians-5979 {
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   padding: 16px;
   margin: 20px 0;
@@ -1708,7 +1708,7 @@ button[aria-pressed="true"] {
   grid-template-columns: 2fr 1fr 1.4fr;
   gap: 18px;
   padding: 18px 0;
-  border-top: 1px solid #D7E3E7;
+  border-top: 1px solid #829DAA;
 }
 
 .unified-schedule-record-5979 p {
@@ -1719,7 +1719,7 @@ button[aria-pressed="true"] {
 .unified-history-5979 {
   margin-top: 18px;
   padding: 14px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
 }
 
@@ -1780,7 +1780,7 @@ button.readiness-summary-card-5981 {
   white-space: normal;
   background: #FFFFFF;
   color: #142B3B;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
 }
 
@@ -1832,7 +1832,7 @@ button.readiness-summary-blocked-5981 {
 .readiness-work-item-5981 {
   padding: 22px;
   margin: 16px 0;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   background: #FFFFFF;
   min-width: 0;
@@ -1867,7 +1867,7 @@ button.readiness-summary-blocked-5981 {
   grid-template-columns: 2fr 1fr;
   gap: 16px;
   padding: 14px 0;
-  border-top: 1px solid #D7E3E7;
+  border-top: 1px solid #829DAA;
 }
 
 .readiness-history-row-5981 p {
@@ -1892,7 +1892,7 @@ button.readiness-summary-blocked-5981 {
   grid-column: 1 / -1;
   padding: 18px;
   margin: 8px 0 14px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   background: #F7F8F5;
 }
@@ -1957,7 +1957,7 @@ button.readiness-summary-card-5981.selected {
 .installation-date-requirements-5988 {
   padding: 18px;
   margin: 14px 0;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-left: 4px solid #C39A58;
   border-radius: 6px;
   background: #F7F8F5;
@@ -1991,7 +1991,7 @@ button.readiness-summary-card-5981.selected {
   gap: 8px;
   margin: 18px 0;
   padding: 16px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #FFFFFF;
 }
@@ -2015,7 +2015,7 @@ button.readiness-summary-card-5981.selected {
 
 .installation-date-options-5988 > div {
   padding: 14px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #FFFFFF;
 }
@@ -2041,7 +2041,7 @@ button.readiness-summary-card-5981.selected {
 .integrated-installation-inspection-5994 {
   margin: 20px 0;
   padding: 22px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   background: #FFFFFF;
   min-width: 0;
@@ -2059,7 +2059,7 @@ button.readiness-summary-card-5981.selected {
 .inspection-step-5994 {
   margin: 22px 0 0;
   padding-top: 20px;
-  border-top: 1px solid #D7E3E7;
+  border-top: 1px solid #829DAA;
   min-width: 0;
 }
 
@@ -2112,7 +2112,7 @@ button.readiness-summary-card-5981.selected {
 .inspection-certification-step-5994 {
   margin-top: 20px;
   padding: 20px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   background: #FFFFFF;
 }
@@ -2172,7 +2172,7 @@ button.readiness-summary-card-5981.selected {
 
 .invoice-record-6007,
 .invoice-upload-6007 {
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   padding: 18px;
   margin: 16px 0;
@@ -2211,7 +2211,7 @@ button.readiness-summary-card-5981.selected {
 .invoice-review-6007 {
   margin-top: 20px;
   padding: 16px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
 }
 
@@ -2246,7 +2246,7 @@ button.readiness-summary-card-5981.selected {
 
 .invoice-upload-options-6007 label {
   padding: 14px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   font-weight: 700;
   min-width: 0;
@@ -2290,7 +2290,7 @@ button.readiness-summary-card-5981.selected {
 .inspection-invoices-6008 {
   margin: 20px 0;
   padding-top: 18px;
-  border-top: 1px solid #D7E3E7;
+  border-top: 1px solid #829DAA;
 }
 
 .inspection-invoices-6008 > h3 {
@@ -2311,7 +2311,7 @@ button.readiness-summary-card-5981.selected {
 .inspection-invoices-6008 .invoice-project-6007 {
   background: #F7F8F5;
   color: #142B3B;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
 }
 
 /* STEP 1907P-6012: Approved invoice readability refinements. */
@@ -2337,7 +2337,7 @@ button.readiness-summary-card-5981.selected {
 .invoice-extraction-review-6013 {
   padding: 14px;
   margin: 16px 0;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #F7F8F5;
 }
@@ -2350,7 +2350,7 @@ button.readiness-summary-card-5981.selected {
 .invoice-extraction-review-6013 th,
 .invoice-extraction-review-6013 td {
   padding: 10px;
-  border-bottom: 1px solid #D7E3E7;
+  border-bottom: 1px solid #829DAA;
   text-align: left;
 }
 
@@ -2390,7 +2390,7 @@ button.readiness-summary-card-5981.selected {
 .equipment-comparison-6026 {
   margin: 14px 0;
   padding: 16px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #F7F8F5;
   color: #142B3B;
@@ -2409,7 +2409,7 @@ button.readiness-summary-card-5981.selected {
 
 .equipment-totals-6026 > div {
   padding: 10px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 5px;
   background: #FFFFFF;
 }
@@ -2433,7 +2433,7 @@ button.readiness-summary-card-5981.selected {
 
 .equipment-comparison-table-6026 th,
 .equipment-comparison-table-6026 td {
-  border-bottom: 1px solid #D7E3E7;
+  border-bottom: 1px solid #829DAA;
   padding: 10px 6px;
   text-align: right;
   vertical-align: top;
@@ -2469,7 +2469,7 @@ button.readiness-summary-card-5981.selected {
 }
 
 .equipment-review-6026 {
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 5px;
   padding: 12px;
   margin-top: 14px;
@@ -2497,7 +2497,7 @@ button.readiness-summary-card-5981.selected {
 .integrated-inspection-6041 {
   margin-top: 20px;
   padding: 20px;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   background: #F7F8F5;
   color: #142B3B;
@@ -2538,7 +2538,7 @@ button.readiness-summary-card-5981.selected {
 }
 
 .inspection-section-6041 {
-  border-top: 1px solid #D7E3E7;
+  border-top: 1px solid #829DAA;
   padding: 20px 0;
 }
 
@@ -2557,7 +2557,7 @@ button.readiness-summary-card-5981.selected {
   gap: 8px;
   padding: 14px;
   margin: 10px 0;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #FFFFFF;
   overflow-wrap: anywhere;
@@ -2596,7 +2596,7 @@ button.readiness-summary-card-5981.selected {
 .inspection-warning-6041 {
   padding: 14px;
   margin: 12px 0;
-  border: 1px solid #D7E3E7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #FFFFFF;
 }
@@ -2631,7 +2631,7 @@ button.readiness-summary-card-5981.selected {
 }
 
 .inspection-invoice-summary-6041 {
-  border-top: 1px solid #D7E3E7;
+  border-top: 1px solid #829DAA;
   padding: 12px 0;
   margin-top: 8px;
 }
@@ -2730,7 +2730,7 @@ button.readiness-summary-card-5981.selected {
   flex-direction: column;
   gap: 6px;
   padding: 13px;
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #ffffff;
 }
@@ -2773,7 +2773,7 @@ button.readiness-summary-card-5981.selected {
   align-items: center;
   padding: 8px 0 16px;
   margin-bottom: 20px;
-  border-bottom: 1px solid #d7e3e7;
+  border-bottom: 1px solid #829DAA;
 }
 
 .financial-page-6104 .customer-payments-workspace {
@@ -2818,7 +2818,7 @@ button.readiness-summary-card-5981.selected {
   flex-direction: column;
   gap: 5px;
   padding: 12px 15px;
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #f7f8f5;
   margin: 14px 0;
@@ -2857,7 +2857,7 @@ button.readiness-summary-card-5981.selected {
 .management-section-6113 {
   padding: 18px;
   margin: 16px 0;
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   background: #ffffff;
 }
@@ -2881,7 +2881,7 @@ button.readiness-summary-card-5981.selected {
 .management-table-6113 th,
 .management-table-6113 td {
   padding: 10px 12px;
-  border-bottom: 1px solid #d7e3e7;
+  border-bottom: 1px solid #829DAA;
   text-align: left;
   vertical-align: middle;
 }
@@ -2973,7 +2973,7 @@ button.readiness-summary-card-5981.selected {
   gap: 9px;
   min-width: 0;
   padding: 12px;
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #fff;
 }
@@ -3074,7 +3074,7 @@ button.readiness-summary-card-5981.selected {
 .historical-review-workspace-6131 {
   margin: 16px 0;
   padding: 15px;
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-radius: 8px;
   background: #ffffff;
 }
@@ -3088,7 +3088,7 @@ button.readiness-summary-card-5981.selected {
 .historical-review-card-6131 {
   padding: 14px;
   margin: 12px 0;
-  border: 1px solid #d7e3e7;
+  border: 1px solid #829DAA;
   border-radius: 6px;
   background: #f7f8f5;
 }
@@ -3125,4 +3125,283 @@ label:not(.customer-payment-confirm) {
   border-left: 4px solid #087f75;
   background: #ffffff;
   overflow-wrap: anywhere;
+}
+
+
+/* VERIDIAN SHARED FORMATTING STANDARD - 1907P-7011 */
+
+:root {
+    --veridian-silver: #829DAA;
+    --veridian-surface: #FFFFFF;
+    --veridian-action-amber: #D97706;
+    --veridian-urgent: #B91C1C;
+    --veridian-focus: #142B3B;
+    --veridian-radius: 8px;
+    --veridian-space-small: 8px;
+    --veridian-space-normal: 12px;
+    --veridian-space-large: 18px;
+}
+
+/* Preserve readable global typography and existing role layouts. */
+
+main {
+    max-width: 1440px;
+    min-width: 0;
+}
+
+main > section,
+main > aside {
+    border-color: var(--veridian-silver);
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+    border-color: var(--veridian-silver);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+    outline: 2px solid var(--veridian-focus);
+    outline-offset: 3px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--veridian-teal);
+}
+
+/* Preserve actual disabled attributes and make them visually obvious. */
+
+button:disabled,
+button[class]:disabled {
+    background-color: var(--veridian-silver) !important;
+    border-color: var(--veridian-navy) !important;
+    color: var(--veridian-navy) !important;
+    opacity: 1 !important;
+    cursor: not-allowed !important;
+}
+
+button:focus-visible {
+    outline: 3px solid var(--veridian-navy) !important;
+    outline-offset: 3px !important;
+    box-shadow: 0 0 0 2px white !important;
+}
+
+header button:focus-visible {
+    outline-color: white !important;
+    box-shadow: 0 0 0 2px var(--veridian-navy) !important;
+}
+
+/* Shared navigation. Do not change navigation behavior or destinations. */
+
+.veridian-navigation-row {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--veridian-space-small);
+    overflow-x: visible;
+}
+
+.veridian-navigation-row > button,
+.veridian-navigation-row > button.veridian-secondary-nav-button {
+    min-height: 42px;
+    white-space: normal;
+}
+
+.sales-home-grid-5960b {
+    gap: var(--veridian-space-normal);
+    align-items: stretch;
+    margin-bottom: var(--veridian-space-large);
+}
+
+.sales-home-card-5960b {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.financial-management-6113 .sales-home-card-5960b {
+    min-height: 88px;
+    padding: 14px 18px;
+}
+
+.management-section-6113 {
+    border-color: var(--veridian-silver);
+    padding: 16px;
+    margin: 12px 0;
+}
+
+.management-summary-6117A > div {
+    border-color: var(--veridian-silver);
+}
+
+/* Reusable notification semantics for subsequent workspace integration. */
+
+.veridian-notification--action-required {
+    border: 1px solid var(--veridian-action-amber);
+    border-left: 6px solid var(--veridian-action-amber);
+    border-radius: var(--veridian-radius);
+    padding: 14px;
+    background: var(--veridian-surface);
+    color: var(--veridian-navy);
+}
+
+.veridian-notification--awaiting-others {
+    border: 1px solid var(--veridian-silver);
+    border-left: 6px solid var(--veridian-silver);
+    border-radius: var(--veridian-radius);
+    padding: 14px;
+    background: var(--veridian-surface);
+    color: var(--veridian-navy);
+}
+
+.veridian-notification--completed {
+    border: 1px solid var(--veridian-teal);
+    border-left: 6px solid var(--veridian-teal);
+    border-radius: var(--veridian-radius);
+    padding: 14px;
+    background: var(--veridian-surface);
+    color: var(--veridian-navy);
+}
+
+.veridian-notification--urgent {
+    border: 1px solid var(--veridian-urgent);
+    border-left: 6px solid var(--veridian-urgent);
+    border-radius: var(--veridian-radius);
+    padding: 14px;
+    background: var(--veridian-surface);
+    color: var(--veridian-navy);
+}
+
+@media(max-width:700px) {
+    main {
+        padding: 16px;
+    }
+
+    .management-section-6113 {
+        padding: 12px;
+    }
+
+    .veridian-navigation-row > button {
+        max-width: 100%;
+    }
+}
+
+/* END VERIDIAN SHARED FORMATTING STANDARD - 1907P-7011 */
+
+/* VERIDIAN shared workspace presentation 7112 */
+.veridian-primary-navigation-7112 > button {
+  background: #142B3B !important;
+  border-color: #142B3B !important;
+  color: #FFFFFF !important;
+}
+
+.veridian-primary-navigation-7112 > button[aria-current="page"] {
+  background: #087F75 !important;
+  border-color: #087F75 !important;
+  color: #FFFFFF !important;
+}
+
+.veridian-primary-navigation-7112 > button:focus-visible {
+  outline: 3px solid #C39A58;
+  outline-offset: 2px;
+}
+
+[data-workspace-layout="technician-7112"] {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0;
+}
+
+/* VERIDIAN executive workspace organization 7113 */
+section.historical-payment-review-7113 {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+button.historical-payment-link-7113 {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: #142B3B !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 32px;
+}
+
+button.historical-payment-link-7113:hover {
+  background: #F7F8F5 !important;
+  border-color: #829DAA !important;
+}
+
+button.historical-payment-link-7113:focus-visible {
+  outline: 3px solid #C39A58;
+  outline-offset: 2px;
+}
+
+/* VERIDIAN Executive Navigation 7128
+   Only the current primary destination receives teal.
+   Standalone employee Home return buttons are unaffected. */
+
+.veridian-primary-navigation-7112
+button:not([aria-current="page"]) {
+  background: #142B3B !important;
+  background-color: #142B3B !important;
+  border-color: #142B3B !important;
+  color: #FFFFFF !important;
+}
+
+.veridian-primary-navigation-7112
+button[aria-current="page"] {
+  background: #087F75 !important;
+  background-color: #087F75 !important;
+  border-color: #087F75 !important;
+  color: #FFFFFF !important;
+}
+
+.veridian-primary-navigation-7112
+button:focus-visible {
+  outline: 3px solid #C39A58 !important;
+  outline-offset: 2px;
+}
+
+/* VERIDIAN Grouped Home Refinements 7130 */
+
+.completed-sales-history-7130,
+.stable-inspection-details-7130 {
+  margin-top: 10px;
+}
+
+.completed-sales-history-7130 > summary,
+.stable-inspection-details-7130 > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #142B3B;
+  background: #F7F8F5;
+  padding: 12px;
+  border: 1px solid #829DAA;
+  border-radius: 6px;
+}
+
+.completed-sales-history-7130 > summary:focus-visible,
+.stable-inspection-details-7130 > summary:focus-visible {
+  outline: 3px solid #C39A58;
+  outline-offset: 2px;
+}
+
+.stable-inspection-details-7130[open] > summary {
+  margin-bottom: 12px;
+}
+
+.technician-responsibility-7130
+> section[aria-label="Action Required"] {
+  border: 0 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent;
 }

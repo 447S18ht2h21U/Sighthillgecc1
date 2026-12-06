@@ -59,6 +59,7 @@ def operational_project_scope(user):
         revoked_at__isnull=True,
         closed_at__isnull=True,
         approved_by__is_active=True,
+        temporary_duty__authorization_scope="GENERAL",
         temporary_duty__status="APPROVED",
         temporary_duty__starts_at__lte=now,
         temporary_duty__ends_at__gt=now,

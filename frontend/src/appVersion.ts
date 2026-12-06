@@ -8,7 +8,11 @@
 export const APP_VERSION = '0.1.0-dev';
 
 export const APP_ENVIRONMENT =
-  import.meta.env.PROD ? 'Production Build' : 'Local Development';
+  APP_VERSION.includes('-dev')
+    ? 'Development Build'
+    : import.meta.env.PROD
+      ? 'Release Build'
+      : 'Local Development';
 
 export const APP_VERSION_LABEL =
   `Version ${APP_VERSION} | ${APP_ENVIRONMENT}`;

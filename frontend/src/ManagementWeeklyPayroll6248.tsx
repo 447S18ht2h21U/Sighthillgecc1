@@ -783,7 +783,7 @@ export function ManagementWeeklyPayroll6248({
         }
 
         .vwp-totals > div {
-          border: 1px solid #D7E3E7;
+          border: 1px solid #829DAA;
           padding: 6px;
         }
 
@@ -809,7 +809,7 @@ export function ManagementWeeklyPayroll6248({
 
         th,td {
           padding: 4px 5px;
-          border-bottom: 1px solid #D7E3E7;
+          border-bottom: 1px solid #829DAA;
           text-align: left;
           vertical-align: top;
         }
@@ -843,7 +843,7 @@ export function ManagementWeeklyPayroll6248({
         .vwp-document-footer {
           font-size: 7.5pt;
           text-align: center;
-          border-top: 1px solid #D7E3E7;
+          border-top: 1px solid #829DAA;
           margin-top: 8px;
           padding-top: 5px;
         }

@@ -43,8 +43,6 @@ from .signed_commercial_review_6354 import private
 
 from .temporary_duty_services import (
     AUTHORIZED_APPROVERS,
-    approve_temporary_duty,
-    request_temporary_duty,
     revoke_temporary_duty,
     validate_temporary_duty_period,
 )
@@ -342,18 +340,68 @@ def authorize_coverage(actor, assignment_id, data):
             "and assignment. Review the existing authorization."
         )
 
-    duty = request_temporary_duty(
+    # Dedicated coverage is not a general temporary role.
+    # The existing executive, employee, assignment, period
+    # and selected-duty checks above remain mandatory.
+
+    duty = TemporaryDutyAuthorization.objects.create(
         employee=employee,
+        permanent_role=employee.role,
         temporary_role=Role.INSTALLATION_MANAGER,
+        authorization_scope=(
+            TemporaryDutyAuthorization.Scope.INSTALLATION_COVERAGE
+        ),
         requested_by=actor,
         reason=reason,
         starts_at=starts_at,
         ends_at=ends_at,
+        status=TemporaryDutyAuthorization.Status.REQUESTED,
     )
 
-    duty = approve_temporary_duty(
-        authorization_id=duty.pk,
-        approver=actor,
+    audit(
+        actor,
+        "TEMPORARY_DUTY_REQUESTED",
+        duty.pk,
+        {
+            "employee_id": str(employee.pk),
+            "permanent_role": employee.role,
+            "temporary_role": Role.INSTALLATION_MANAGER,
+            "authorization_scope": duty.authorization_scope,
+            "assignment_id": str(assignment.pk),
+            "project_id": str(assignment.project_id),
+            "starts_at": starts_at.isoformat(),
+            "ends_at": ends_at.isoformat(),
+            "reason": reason,
+        },
+    )
+
+    duty.approved_by = actor
+    duty.decided_at = timezone.now()
+    duty.status = TemporaryDutyAuthorization.Status.APPROVED
+
+    duty.save(
+        update_fields=[
+            "approved_by",
+            "decided_at",
+            "status",
+        ]
+    )
+
+    audit(
+        actor,
+        "TEMPORARY_DUTY_APPROVED",
+        duty.pk,
+        {
+            "employee_id": str(employee.pk),
+            "permanent_role": employee.role,
+            "temporary_role": Role.INSTALLATION_MANAGER,
+            "authorization_scope": duty.authorization_scope,
+            "assignment_id": str(assignment.pk),
+            "project_id": str(assignment.project_id),
+            "starts_at": starts_at.isoformat(),
+            "ends_at": ends_at.isoformat(),
+            "decided_at": duty.decided_at.isoformat(),
+        },
     )
 
     # STEP 1907P-6443: Explicit executive-initiated coverage.
@@ -563,6 +611,7 @@ def coverage(request, assignment_id):
 
     records = TemporaryProjectAccessAuthorization.objects.filter(
         installation_coverage_permissions__assignment=assignment,
+        temporary_duty__authorization_scope="INSTALLATION_COVERAGE",
     ).select_related(
         "employee",
         "project",
@@ -718,6 +767,81 @@ def revoke(request, access_id):
         "report_scope": "INSTALLATION_MANAGER_COVERAGE_REVOCATION",
         "coverage": coverage_description(access),
         "revoked": True,
+        "sandbox_only": True,
+        "installation_authorized": False,
+    }))
+
+
+# STEP 1907P-7187: Direct executive access to current assignments.
+# Existing coverage services remain the authorization boundary.
+
+@never_cache
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def coverage_assignments(request):
+
+    actor = executive(request.user)
+
+    if not INSTALLATION_MANAGER_COVERAGE_ENABLED:
+
+        return private(Response({
+            "report_scope": "TEMPORARY_COVERAGE_ASSIGNMENTS",
+            "actor_role": actor.role,
+            "available": False,
+            "assignments": [],
+            "review_required_count": 0,
+            "read_only": True,
+            "sandbox_only": True,
+            "installation_authorized": False,
+        }))
+
+    records = []
+
+    review_required = 0
+
+    candidates = InstallationManagerAssignment.objects.filter(
+        ended_at__isnull=True,
+        ended_by__isnull=True,
+        end_reason="",
+        sandbox_only=True,
+    ).select_related(
+        "project",
+        "project__customer",
+        "installation_manager",
+    ).order_by(
+        "project__code",
+        "pk",
+    )
+
+    for candidate in candidates:
+
+        try:
+
+            assignment = current_assignment(candidate.pk)
+
+        except (PermissionDenied, ValidationError):
+
+            review_required += 1
+
+            continue
+
+        records.append({
+            "assignment_id": str(assignment.pk),
+            "project_id": str(assignment.project_id),
+            "project_code": assignment.project.code,
+            "customer_name": assignment.project.customer.legal_name,
+            "permanent_manager": manager_description(
+                assignment.installation_manager
+            ),
+        })
+
+    return private(Response({
+        "report_scope": "TEMPORARY_COVERAGE_ASSIGNMENTS",
+        "actor_role": actor.role,
+        "available": True,
+        "assignments": records,
+        "review_required_count": review_required,
+        "read_only": True,
         "sandbox_only": True,
         "installation_authorized": False,
     }))

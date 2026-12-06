@@ -5,7 +5,7 @@ type API=<T>(
 )=>Promise<T>;
 
 
-type PaymentAction={
+export type PaymentAction={
   payment_id:string;
   project_id:string;
   project_code:string;
@@ -175,84 +175,26 @@ export async function customerPaymentSource6311(
   }));
 
 
-  // A successfully identified discrepancy is an action,
-  // not a failed source check.
-  const reviewGroups=new Map<string,PaymentAction[]>();
+  const reviewRows=data.review_required.map(item=>({
 
-  for(const item of data.review_required){
+    id:'payment-review:'+item.payment_id,
 
-    const existing=reviewGroups.get(item.project_id);
+    label:'Review payment discrepancy - '+item.customer_name,
 
-    if(existing){
+    detail:
+      item.project_code+' | '+
+      item.payment_type+' | $'+item.amount+
+      ' | '+item.reason,
 
-      if(
-        existing[0].project_code!==item.project_code||
-        existing[0].customer_name!==item.customer_name||
-        existing[0].navigation_available!==item.navigation_available
-      ){
-        throw new Error(
-          'Payment review project identity requires reconciliation.'
-        );
-      }
+    destination:'paymentDiscrepancies' as const,
 
-      existing.push(item);
+    projectId:item.project_id,
 
-    }else{
+    paymentId:item.payment_id,
 
-      reviewGroups.set(item.project_id,[item]);
-
-    }
-
-  }
-
-
-  const reviewRows=[...reviewGroups.values()]
-    .filter(group=>group[0].navigation_available)
-    .map(group=>{
-
-      const project=group[0];
-
-      const reasons=[...new Set(
-        group.map(item=>item.reason)
-      )];
-
-      return {
-
-        id:'payment-review:'+project.project_id,
-
-        label:'Review payment records - '+project.customer_name,
-
-        detail:
-          project.project_code+' | '+
-          group.length+
-          (group.length===1
-            ?' payment record requires reconciliation. '
-            :' payment records require reconciliation. ')+
-          reasons.join(' '),
-
-        destination:'customerPayments' as const,
-
-        projectId:project.project_id,
-
-      };
-
-    });
-
-
-  // Preserve unresolved exceptions when the existing
-  // payment workspace cannot open the affected project.
-  const unavailableGroups=[...reviewGroups.values()]
-    .filter(group=>!group[0].navigation_available);
-
-  const reviewNotes=unavailableGroups.map(group=>
-    group[0].project_code+': '+
-    [...new Set(group.map(item=>item.reason))].join(' ')+
-    ' Direct project review is unavailable.'
-  );
-
+  }));
 
   const notes=[
-    ...reviewNotes,
     ...(data.awaiting_other_reviewer_count>0
       ?[
         data.awaiting_other_reviewer_count+
@@ -268,7 +210,9 @@ export async function customerPaymentSource6311(
 
     rows:[...reviewRows,...rows],
 
-    unavailable:unavailableGroups.length>0,
+    unavailable:false,
+
+    paymentDiscrepancies7153:data.review_required,
 
     note:notes.length>0
       ?notes.join(' ')

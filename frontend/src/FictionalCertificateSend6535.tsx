@@ -456,7 +456,7 @@ export function FictionalCertificateSend6535({
   return <section style={{
     marginTop: 16,
     paddingTop: 16,
-    borderTop: '1px solid #D7E3E7',
+    borderTop: '1px solid #829DAA',
   }}>
 
     <h3>{state?.completed_read
@@ -541,7 +541,7 @@ export function FictionalCertificateSend6535({
 
       {state.status === 'DIRECT_SEND_ID_RETAINED' &&
         state.completed_read && <div style={{
-          background: '#D7E3E7',
+          background: '#829DAA',
           color: '#142B3B',
           borderRadius: 6,
           padding: 16,
@@ -634,7 +634,7 @@ export function FictionalCertificateSend6535({
           background:
             state.provider_status === 'completed'
               ? '#FFF3D6'
-              : '#D7E3E7',
+              : '#829DAA',
           color: '#142B3B',
           borderRadius: 6,
           padding: 14,

@@ -23,6 +23,14 @@ type Source={
   rows:ApprovalRow[];
   unavailable:boolean;
   note?:string;
+
+  sharedProjectResponsibility?:{
+    waitingProjects:{
+      projectId:string;
+      projectCode:string;
+    }[];
+    completedCount:number;
+  };
 };
 
 type RecordData=Record<string,unknown>;
@@ -244,7 +252,12 @@ async function historicalProjectSource(
 export async function projectSource(
   api:API,
   kind:'expense'|'payroll',
+  actorRole:string,
 ):Promise<Source>{
+
+  if(!['CEO','COMPTROLLER'].includes(actorRole)){
+    throw new Error('Management approval access required.');
+  }
 
   const name=kind==='expense'
     ?'Project expense statements'
@@ -252,6 +265,9 @@ export async function projectSource(
 
   const rows:ApprovalRow[]=[];
   const notes:string[]=[];
+  let sharedProjectResponsibility:
+    Source['sharedProjectResponsibility'];
+
   let unavailable=false;
 
   const [historical,shared]=await Promise.allSettled([
@@ -294,7 +310,7 @@ export async function projectSource(
 
       if(
         data.approval_kind!==kind||
-        !['CEO','COMPTROLLER'].includes(String(data.actor_role))||
+        data.actor_role!==actorRole||
         data.payroll_authorized!==false||
         data.financial_posting_authorized!==false||
         data.payment_release_authorized!==false||
@@ -375,6 +391,15 @@ export async function projectSource(
         }
       }
 
+
+      sharedProjectResponsibility={
+        waitingProjects:waiting.map(item=>({
+          projectId:requiredString(item.project_id),
+          projectCode:requiredString(item.project_code),
+        })),
+        completedCount:completed,
+      };
+
       rows.push(...discovered);
 
       if(waiting.length){
@@ -406,6 +431,8 @@ export async function projectSource(
     name,
     rows,
     unavailable,
+    sharedProjectResponsibility:
+      unavailable ? undefined : sharedProjectResponsibility,
     note:notes.length?notes.join(' '):undefined,
   };
 }
@@ -552,11 +579,11 @@ export function ManagementPendingApprovals6216({
       ],
       [
         'Project expense statements',
-        projectSource(api,'expense'),
+        projectSource(api,'expense',actorRole),
       ],
       [
         'Project payroll preparation',
-        projectSource(api,'payroll'),
+        projectSource(api,'payroll',actorRole),
       ],
       [
         'Accounts Payable',
@@ -599,7 +626,7 @@ export function ManagementPendingApprovals6216({
   return <section
     aria-label="Pending Approvals"
     style={{
-      border:'1px solid #D7E3E7',
+      border:'1px solid var(--veridian-silver)',
       borderLeft:'5px solid #087F75',
       borderRadius:8,
       padding:16,
@@ -677,7 +704,7 @@ export function ManagementPendingApprovals6216({
       {sources.map(source=>
         <section key={source.name} style={{
           background:'#FFFFFF',
-          border:'1px solid #D7E3E7',
+          border:'1px solid var(--veridian-silver)',
           borderRadius:6,
           padding:12,
           marginBottom:10,
@@ -700,7 +727,7 @@ export function ManagementPendingApprovals6216({
 
           {source.rows.map(row=>
             <div key={row.id} style={{
-              borderTop:'1px solid #D7E3E7',
+              borderTop:'1px solid var(--veridian-silver)',
               padding:'12px 0',
             }}>
 

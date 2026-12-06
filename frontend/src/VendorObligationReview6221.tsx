@@ -478,6 +478,34 @@ export function VendorObligationReview6221({
 
     <h3>Vendor financial review</h3>
 
+      {directory&&!loading&&!error&&<div
+        className={
+          retainedIssue||!bindingMatches||!sourceReady
+            ?'veridian-notification--action-required'
+            :obligation?.approval
+              ?'veridian-notification--completed'
+              :canPrepare||canApprove
+                ?'veridian-notification--action-required'
+                :'veridian-notification--awaiting-others'
+        }
+        style={{margin:'12px 0'}}>
+        <strong>{
+          retainedIssue||!bindingMatches||!sourceReady
+            ?'Review Required - Reconcile vendor evidence'
+            :obligation?.approval
+              ?'Completed - Fictional obligation approval'
+              :canPrepare
+                ?'Action Required - Prepare vendor obligation'
+                :canApprove
+                  ?'Action Required - Approve vendor obligation'
+                  :'Awaiting Others - Independent obligation reviewer'
+        }</strong>
+        <p>
+          Obligation approval is separate from payment
+          preparation and settlement confirmation.
+        </p>
+      </div>}
+
     <p>
       <strong>{invoice.distributor_name}</strong>
       {' - Invoice '+invoice.invoice_number}
@@ -518,7 +546,7 @@ export function VendorObligationReview6221({
           style={{
             width:'100%',
             height:540,
-            border:'1px solid #D7E3E7',
+            border:'1px solid #829DAA',
           }}
         />
         :<img

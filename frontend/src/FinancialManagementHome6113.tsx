@@ -1,4 +1,7 @@
 import {ProcessingBanner6279} from './ProcessingBanner6279';
+import {ExecutiveInstallationOversight7118}
+  from './ExecutiveInstallationOversight7118';
+import {SharedCashForecasts7003} from './SharedCashForecasts7003';
 import { ManagementActionRequired6307 } from './ManagementActionRequired6307';
 import { ManagementVendorCashRequirements6226 } from './ManagementVendorCashRequirements6226';
 import { useEffect, useState } from 'react';
@@ -200,8 +203,7 @@ export function FinancialManagementHome6113({
   const [vendorCashOpen6287,setVendorCashOpen6287]=useState(false);
   const [managementReportsOpen6287,setManagementReportsOpen6287]=useState(false);
 
-  const [cashPeriod,setCashPeriod] =
-    useState<'7'|'30'|'60'|'90'>('30');
+  const [cashForecastOpen7081,setCashForecastOpen7081]=useState(false);
 
   useEffect(()=>{
     if(!managementReportsOpen6287)return;
@@ -357,8 +359,12 @@ export function FinancialManagementHome6113({
     destination:Destination;
   }[] = [
     {
-      title:'Sales and projects',
-      description:'Review customers and project records.',
+      title:comptroller
+        ?'Sales and projects'
+        :'Project Status Dashboard',
+      description:comptroller
+        ?'Review customers and project records.'
+        :'Review project progress and outstanding requirements.',
       destination:comptroller?'projects':'dashboard',
     },
     {
@@ -398,6 +404,14 @@ export function FinancialManagementHome6113({
     },
   ];
 
+  if(comptroller){
+    actions.splice(1,0,{
+      title:'Project Status Dashboard',
+      description:'Review project progress and outstanding requirements.',
+      destination:'dashboard',
+    });
+  }
+
   actions.push({
     title:'Corporate Financial Reports',
     description:'Review available corporate financial reports.',
@@ -435,43 +449,22 @@ export function FinancialManagementHome6113({
     />
 
     <section className="management-section-6113">
-      {!vendorCashOpen6287&&
-        <div className="management-period-heading-6117A">
-          <div>
-            <h2>Vendor cash requirements</h2>
-            <p className="muted">
-              Review upcoming vendor payments when needed.
-            </p>
-          </div>
-          <button type="button"
-            className="quiet"
-            aria-expanded={false}
-            onClick={()=>setVendorCashOpen6287(true)}>
-            View vendor cash requirements
-          </button>
-        </div>
-      }
-
-      {vendorCashOpen6287&&<>
-        <button type="button"
-          className="quiet"
-          aria-expanded={true}
-          onClick={()=>setVendorCashOpen6287(false)}>
-          Hide vendor cash requirements
-        </button>
-
-        <ManagementVendorCashRequirements6226
-          api={api}
-          actorRole={actorRole}
-          revision={revision}
-          onOpen={()=>onNavigate('accountsPayable')}
-        />
-      </>}
-    </section>
-
-
-    <section className="management-section-6113">
       <h2>What would you like to do?</h2>
+
+      <h3>Business Operations</h3>
+      <div className="sales-home-grid-5960b">
+        {actions.filter(action=>["projects", "dashboard", "customerPayments", "installation", "projectCompletionReview"].includes(action.destination)).map(action=>
+          <button type="button"
+            key={action.destination}
+            className="sales-home-card-5960b"
+            onClick={()=>onNavigate(action.destination)}>
+            <strong>{action.title}</strong>
+            <span>{action.description}</span>
+          </button>
+        )}
+      </div>
+
+      <h3>Financial Management</h3>
       <div className="sales-home-grid-5960b">
         <button type="button"
           className="sales-home-card-5960b"
@@ -482,16 +475,7 @@ export function FinancialManagementHome6113({
           <span>Manage accounting periods and journal entries.</span>
         </button>
 
-        <button type="button"
-          className="sales-home-card-5960b"
-          onClick={()=>onNavigate(
-            'financialReports','financing'
-          )}>
-          <strong>Bank &amp; SBA Financing Center</strong>
-          <span>Review financial readiness for financing.</span>
-        </button>
-
-        {actions.map(action=>
+        {actions.filter(action=>["projectProfitability", "accountsPayable", "payrollPreview", "compensationPlans"].includes(action.destination)).map(action=>
           <button type="button"
             key={action.destination}
             className="sales-home-card-5960b"
@@ -501,7 +485,38 @@ export function FinancialManagementHome6113({
           </button>
         )}
       </div>
+
+      <h3>Reports and Planning</h3>
+      <div className="sales-home-grid-5960b">
+        {actions.filter(action=>["financialReports"].includes(action.destination)).map(action=>
+          <button type="button"
+            key={action.destination}
+            className="sales-home-card-5960b"
+            onClick={()=>onNavigate(action.destination)}>
+            <strong>{action.title}</strong>
+            <span>{action.description}</span>
+          </button>
+        )}
+        <button type="button"
+          className="sales-home-card-5960b"
+          onClick={()=>onNavigate(
+            'financialReports','financing'
+          )}>
+          <strong>Bank &amp; SBA Financing Center</strong>
+          <span>Review financial readiness for financing.</span>
+        </button>
+
+      </div>
     </section>
+
+    <ExecutiveInstallationOversight7118
+      api={api}
+      actorRole={actorRole}
+      revision={revision}
+      onDashboard={()=>onNavigate('dashboard')}
+      onInstallation={()=>onNavigate('installation')}
+      onCompletionReview={()=>onNavigate('projectCompletionReview')}
+    />
 
     <section className="management-section-6113">
       <div className="management-period-heading-6117A">
@@ -932,58 +947,80 @@ export function FinancialManagementHome6113({
     </section>
     </>}
 
-    <section className="management-section-6113">
-      <div className="management-period-heading-6117A">
-        <h2>Upcoming cash requirements</h2>
+    <section className="management-section-6113"
+      aria-label="Upcoming cash requirements">
 
-        <label>
-          <span>Forecast period</span>
+      {!cashForecastOpen7081&&
+        <div className="management-period-heading-6117A">
+          <div>
+            <h2>Upcoming cash requirements</h2>
+            <p className="muted">
+              Review expected customer collections, vendor payments
+              and compensation requirements using the shared
+              13-week and 12-month cash forecasts.
+            </p>
+          </div>
 
-          <select
-            value={cashPeriod}
-            onChange={event=>setCashPeriod(
-              event.target.value as '7'|'30'|'60'|'90'
-            )}>
-            <option value="7">Next 7 days</option>
-            <option value="30">Next 30 days</option>
-            <option value="60">Next 60 days</option>
-            <option value="90">Next 90 days</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="management-summary-6117A management-cash-summary-6117A">
-        <div>
-          <span>Expected in</span>
-          <strong>Not available</strong>
+          <button type="button"
+            aria-expanded={false}
+            onClick={()=>setCashForecastOpen7081(true)}>
+            View cash forecasts
+          </button>
         </div>
+      }
 
-        <div>
-          <span>Expected out</span>
-          <strong>Not available</strong>
-        </div>
+      {cashForecastOpen7081&&
+        <SharedCashForecasts7003
+          key={actorRole+':'+revision}
+          api={api}
+          embedded={true}
+          onBack={()=>setCashForecastOpen7081(false)}
+        />
+      }
 
-        <div>
-          <span>Net expected cash</span>
-          <strong>Not available</strong>
-        </div>
-      </div>
-
-      <p className="muted">
-        Next {cashPeriod} days.
-        {' '}Cash forecasts are not yet available.
-      </p>
     </section>
 
+
+
+    <section className="management-section-6113">
+      {!vendorCashOpen6287&&
+        <div className="management-period-heading-6117A">
+          <div>
+            <h2>Vendor cash requirements</h2>
+            <p className="muted">
+              Review upcoming vendor payments when needed.
+            </p>
+          </div>
+          <button type="button"
+            className="quiet"
+            aria-expanded={false}
+            onClick={()=>setVendorCashOpen6287(true)}>
+            View vendor cash requirements
+          </button>
+        </div>
+      }
+
+      {vendorCashOpen6287&&<>
+        <button type="button"
+          className="quiet"
+          aria-expanded={true}
+          onClick={()=>setVendorCashOpen6287(false)}>
+          Hide vendor cash requirements
+        </button>
+
+        <ManagementVendorCashRequirements6226
+          api={api}
+          actorRole={actorRole}
+          revision={revision}
+          onOpen={()=>onNavigate('accountsPayable')}
+        />
+      </>}
+    </section>
 
 
     <details className="management-section-6113">
       <summary>More options</summary>
       <div className="management-options-6113">
-        <button type="button" className="quiet"
-          onClick={()=>onNavigate('dashboard')}>
-          Project Status Dashboard
-        </button>
         <button type="button" className="quiet"
           onClick={()=>onNavigate('visibleMsrs')}>
           Commercial records

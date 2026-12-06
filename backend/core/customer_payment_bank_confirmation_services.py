@@ -85,6 +85,15 @@ def confirm_customer_payment_bank_availability(
             "The payment, project, and Master Sales Record must match."
         )
 
+    if (
+        project.state == "CANCELLED"
+        or project.current_approved_id != payment.msr_id
+    ):
+        raise ValidationError(
+            "Bank confirmation requires the current approved agreement "
+            "of an active project."
+        )
+
     if msr.status != "APPROVED":
         raise ValidationError(
             "The payment must reference an approved Master Sales Record."
@@ -99,6 +108,7 @@ def confirm_customer_payment_bank_availability(
         payment.amount <= Decimal("0.00")
         or payment.verified_at is None
         or payment.verified_by_id is None
+        or payment.verified_by_id == payment.recorded_by_id
     ):
         raise ValidationError(
             "The payment must have a valid amount and verification."
@@ -106,10 +116,27 @@ def confirm_customer_payment_bank_availability(
 
     # A repeated reference makes bank-evidence attribution ambiguous.
     # Preserve historical records; require controlled reconciliation.
-    if CustomerPayment.objects.filter(
+    reference = payment.payment_reference.strip().casefold()
+
+    if not reference:
+        raise ValidationError(
+            "A payment reference is required before "
+            "bank availability can be confirmed."
+        )
+
+    peer_references = CustomerPayment.objects.filter(
         project_id=payment.project_id,
-        payment_reference=payment.payment_reference,
-    ).exclude(pk=payment.pk).exists():
+    ).exclude(
+        status=CustomerPayment.Status.REJECTED,
+    ).exclude(pk=payment.pk).values_list(
+        "payment_reference", flat=True,
+    )
+
+    if any(
+        isinstance(value, str)
+        and value.strip().casefold() == reference
+        for value in peer_references
+    ):
         raise ValidationError(
             "Duplicate payment reference requires review before "
             "bank availability can be confirmed."

@@ -13,12 +13,12 @@ from .installation_manager_scope_6440 import (
 from .models import (
     AuditEvent,
     InstallationManagerCoveragePermission,
+    TemporaryDutyAuthorization,
     Role,
     User,
 )
 from .temporary_duty_services import (
     AUTHORIZED_APPROVERS,
-    is_temporary_duty_active,
 )
 
 
@@ -36,6 +36,65 @@ ALLOWED_RECIPIENTS = {
     Role.COMPTROLLER,
     Role.CEO,
 }
+
+
+def dedicated_duty_active(authorization, employee, *, now):
+
+    if authorization.authorization_scope != (
+        TemporaryDutyAuthorization.Scope.INSTALLATION_COVERAGE
+    ):
+        return False
+
+    if authorization.employee_id != employee.pk:
+        return False
+
+    if authorization.permanent_role != employee.role:
+        return False
+
+    if authorization.temporary_role != Role.INSTALLATION_MANAGER:
+        return False
+
+    if authorization.status != "APPROVED":
+        return False
+
+    if authorization.approved_by_id in (None, employee.pk):
+        return False
+
+    if authorization.requested_by_id != authorization.approved_by_id:
+        return False
+
+    if authorization.decided_at is None:
+        return False
+
+    if authorization.decided_at > now:
+        return False
+
+    if not (
+        authorization.starts_at <= now < authorization.ends_at
+    ):
+        return False
+
+    if authorization.revoked_at is not None:
+        return False
+
+    if authorization.closed_at is not None:
+        return False
+
+    if not User.objects.filter(
+        pk=employee.pk,
+        role=employee.role,
+        is_active=True,
+    ).exists():
+        return False
+
+    return User.objects.filter(
+        pk=authorization.approved_by_id,
+        is_active=True,
+        role__in=AUTHORIZED_APPROVERS.get(
+            employee.role,
+            frozenset(),
+        ),
+    ).exists()
 
 
 def effective_coverage_permissions(actor, duty):
@@ -122,6 +181,9 @@ def effective_coverage_permissions(actor, duty):
         project_access__temporary_duty__temporary_role=(
             Role.INSTALLATION_MANAGER
         ),
+        project_access__temporary_duty__authorization_scope=(
+            TemporaryDutyAuthorization.Scope.INSTALLATION_COVERAGE
+        ),
         project_access__temporary_duty__status="APPROVED",
         project_access__temporary_duty__starts_at__lte=now,
         project_access__temporary_duty__ends_at__gt=now,
@@ -157,7 +219,7 @@ def effective_coverage_permissions(actor, duty):
 
         authorization = row.project_access.temporary_duty
 
-        if not is_temporary_duty_active(
+        if not dedicated_duty_active(
             authorization,
             current,
             now=now,
@@ -165,6 +227,9 @@ def effective_coverage_permissions(actor, duty):
             continue
 
         access = row.project_access
+
+        if access.requested_by_id != access.approved_by_id:
+            continue
 
         if access.requested_by_id == access.approved_by_id:
 
@@ -207,6 +272,12 @@ def effective_coverage_permissions(actor, duty):
             )
 
             if not permissions:
+                continue
+
+            if not any(
+                item.duty == model.Duty.VIEW_PROJECT
+                for item in permissions
+            ):
                 continue
 
             if any(

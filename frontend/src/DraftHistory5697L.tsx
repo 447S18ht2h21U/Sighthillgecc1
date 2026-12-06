@@ -137,7 +137,7 @@ export default function DraftHistory5697L({  projectId,
           style={{
             marginTop: 12,
             padding: 16,
-            border: '1px solid #D7E3E7',
+            border: '1px solid #829DAA',
             borderRadius: 8,
           }}
         >
@@ -179,7 +179,7 @@ export default function DraftHistory5697L({  projectId,
                   <details
                     key={entry.id}
                     style={{
-                      borderTop: '1px solid #D7E3E7',
+                      borderTop: '1px solid #829DAA',
                       padding: '12px 0',
                     }}
                   >
@@ -207,7 +207,7 @@ export default function DraftHistory5697L({  projectId,
                             <div
                               key={field}
                               style={{
-                                borderBottom: '1px solid #D7E3E7',
+                                borderBottom: '1px solid #829DAA',
                                 padding: '8px 0',
                               }}
                             >

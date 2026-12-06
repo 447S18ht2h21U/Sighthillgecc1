@@ -55,7 +55,7 @@ export function InstallationManagerHome5968({
     {
       id: 'payroll',
       title: 'Payroll',
-      detail: 'Open personal and assigned technician payroll previews.',
+      detail: 'Review your Payroll and assigned Technician Payroll records.',
     },
   ];
 

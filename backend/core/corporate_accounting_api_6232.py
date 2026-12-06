@@ -1,6 +1,7 @@
 """Protected fictional corporate accounting workspace API."""
 
 from .verified_pdf_extraction_6300 import pdf_extraction_scope
+from .accounting_validation_reuse_6983 import accounting_validation_scope
 
 from django.db import transaction
 from django.views.decorators.cache import never_cache
@@ -746,8 +747,9 @@ def accounting_approval_summary_6291(actor):
 
     current=require_actor(actor)
 
-    periods=period_directory(current)
-    journals=journal_directory(current)
+    with accounting_validation_scope():
+        periods=period_directory(current)
+        journals=journal_directory(current)
 
     for item in (periods,journals):
 

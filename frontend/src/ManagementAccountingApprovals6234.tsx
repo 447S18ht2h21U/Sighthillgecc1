@@ -178,7 +178,7 @@ export function ManagementAccountingApprovals6234({
           style={{
             marginTop:12,
             padding:12,
-            border:'1px solid #D7E3E7',
+            border:'1px solid #829DAA',
             borderRadius:6,
           }}>
 

@@ -462,6 +462,193 @@ def project_history(reader, project_id):
     return output
 
 
+
+def historical_executive_rows(reader, project_id):
+    """Read original validated settlement evidence.
+
+    Historical recipient identities are retained, but account
+    attribution is not inferred. This reader is executive-only.
+    """
+
+    current = current_account(reader)
+
+    if current.role not in EXECUTIVES:
+        raise PermissionDenied(
+            "Executive historical Payroll access required."
+        )
+
+    current = require_management_financial_reader(current)
+
+    require(
+        str(project_id) in ACCEPTANCE_PROJECTS,
+        "Historical Payroll project identity differs.",
+    )
+
+    gross = obligation_review(
+        current,
+        project_id=project_id,
+    )
+
+    payment = payroll_payment_review(
+        current,
+        project_id=project_id,
+    )
+
+    require(
+        gross["status"] == "APPROVED_FICTIONAL_GROSS_OBLIGATION"
+        and gross["development_only"] is True
+        and gross["actual_payroll_authorized"] is False
+        and gross["financial_posting_authorized"] is False
+        and payment["development_only"] is True
+        and payment["lifecycle_complete"] is True
+        and payment["next_action_available"] is False
+        and payment["actual_payment_authorized"] is False
+        and payment["actual_bank_settlement_verified"] is False
+        and payment["financial_posting_authorized"] is False,
+        "Historical Payroll settlement requires review.",
+    )
+
+    gross_source = gross["source"]
+    source = payment["source"]
+
+    require(
+        isinstance(source, dict)
+        and canonical_hash(source) == payment["source_digest"]
+        and canonical_hash(gross_source) == gross["source_digest"]
+        and source["project_id"] == str(project_id)
+        and gross_source["project_id"] == str(project_id)
+        and source["msr_id"] == gross_source["msr_id"],
+        "Historical Payroll source binding differs.",
+    )
+
+    obligations = {
+        row["source_reference"]: row
+        for row in gross_source["obligations"]
+    }
+
+    confirmation = payment["completed_stages"]["CONFIRM"]
+    settlement_rows = confirmation["content"]["rows"]
+
+    settled = {
+        row["source_reference"]: row
+        for row in settlement_rows
+    }
+
+    require(
+        len(obligations) == gross_source["obligation_count"]
+        and len(obligations) == len(gross_source["obligations"])
+        and len(settled) == len(settlement_rows)
+        and len(settled) == len(source["rows"])
+        and len(source["rows"]) == len(obligations),
+        "Historical Payroll recipient inventory differs.",
+    )
+
+    rows = []
+    seen = set()
+    identities = set()
+
+    for item in source["rows"]:
+
+        reference = item["source_reference"]
+
+        require(
+            reference not in seen
+            and reference in obligations
+            and reference in settled,
+            "Historical Payroll recipient reference differs.",
+        )
+
+        seen.add(reference)
+
+        obligation = obligations[reference]
+        binding = obligation["source_binding"]
+        settlement = settled[reference]
+
+        identity = (
+            binding["identity_type"],
+            binding["identity_id"],
+        )
+
+        require(
+            identity not in identities
+            and identity[0] in (
+                "EMPLOYEE",
+                "CONTRACTOR_ENGAGEMENT",
+            )
+            and bool(identity[1])
+            and canonical_hash(binding) == obligation["source_digest"]
+            and item["source_digest"] == obligation["source_digest"]
+            and settlement["source_digest"] == item["source_digest"]
+            and binding["project_id"] == str(project_id)
+            and binding["msr_id"] == source["msr_id"]
+            and binding["project_code"] == gross_source["project_code"]
+            and binding["reporting_week_is_approval_based"] is True
+            and item["identity_type"] == identity[0]
+            and item["identity_id"] == identity[1]
+            and settlement["identity_type"] == identity[0]
+            and settlement["identity_id"] == identity[1]
+            and item["recipient_name"] == binding["recipient_name"]
+            and item["category"] == binding["category"]
+            and item["gross_amount"] == obligation["gross_amount"]
+            and item["gross_amount"] == binding["gross_compensation"]
+            and item["net_amount"] == settlement["settled_amount"],
+            "Historical Payroll recipient binding differs.",
+        )
+
+        identities.add(identity)
+
+        gross_amount = exact_money(item["gross_amount"])
+        deduction = exact_money(item["deduction_amount"])
+        net_amount = exact_money(item["net_amount"])
+
+        require(
+            gross_amount == deduction + net_amount,
+            "Historical Payroll amounts do not reconcile.",
+        )
+
+        rows.append({
+            "project_code": binding["project_code"],
+            "recipient_name": item["recipient_name"],
+            "category": item["category"],
+            "expense_categories": [],
+            "period_start": binding["reporting_week_start"],
+            "period_end": binding["reporting_week_end"],
+            "reporting_period_is_approval_based": True,
+            "gross_amount": item["gross_amount"],
+            "deduction_amount": item["deduction_amount"],
+            "net_amount": item["net_amount"],
+            "fictional_settled_amount": item["net_amount"],
+            "fictional_outstanding_amount": "0.00",
+            "status": "FICTIONAL_SETTLEMENT_CONFIRMED",
+            "actual_earnings_date": None,
+            "actual_paid_date": None,
+            "actual_bank_settlement_verified": False,
+            "development_only": True,
+            "historical_record": True,
+            "historical_account_binding_verified": False,
+        })
+
+    for field,expected in (
+        ("gross_amount",source["gross_total"]),
+        ("deduction_amount",source["deduction_total"]),
+        ("net_amount",source["net_total"]),
+        (
+            "fictional_settled_amount",
+            payment["confirmed_fictional_settlement_total"],
+        ),
+    ):
+
+        require(
+            sum(
+                (exact_money(row[field]) for row in rows),
+                Decimal("0.00"),
+            ) == exact_money(expected),
+            "Historical Payroll totals do not reconcile.",
+        )
+
+    return rows
+
+
 @pdf_extraction_scope
 @transaction.atomic
 def integrated_history(
@@ -505,6 +692,27 @@ def integrated_history(
         ):
 
             if str(project_id) in ACCEPTANCE_PROJECTS:
+
+                # STEP 1907P-7067: verified historical financial
+                # history is available only to executive readers.
+                # Personal and subordinate account attribution
+                # remains default-deny.
+                if executive:
+
+                    for row in historical_executive_rows(
+                        reader,
+                        project_id,
+                    ):
+
+                        if (
+                            date.fromisoformat(row["period_end"])
+                                < start_date
+                            or date.fromisoformat(row["period_start"])
+                                > end_date
+                        ):
+                            continue
+
+                        rows.append(row)
 
                 continue
 
@@ -590,7 +798,10 @@ def integrated_history(
         "totals": totals,
         "development_only": True,
         "read_only": True,
-        "historical_records_included": False,
+        "historical_records_included": any(
+            row.get("historical_record") is True
+            for row in rows
+        ),
         "manager_subordinate_access_enabled": False,
         "actual_payroll_authorized": False,
         "actual_payment_authorized": False,

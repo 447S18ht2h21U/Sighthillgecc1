@@ -28,6 +28,7 @@ from .fictional_installation_readiness_6465 import (
 from .fictional_installation_appointment_6466 import (
     existing_appointment,
     future_appointment_payment,
+    verify_appointment_readiness,
 )
 
 
@@ -102,6 +103,60 @@ def scheduling_queue(actor):
             appointment = existing_appointment(project)
 
             if appointment is not None:
+                # STEP 1907P-7061: an existing appointment does
+                # not establish current installation readiness.
+                # Reuse immutable appointment and readiness validation.
+                try:
+                    current = assess(
+                        actor=actor,
+                        project_id=project.pk,
+                    )
+
+                    if (
+                        current["project_id"] != str(project.pk)
+                        or current["msr_id"] != str(project.current_approved_id)
+                        or current["installation_manager_assignment_id"]
+                            != str(assignment.pk)
+                        or current["installation_manager_id"] != str(actor.pk)
+                        or current["fictional_acceptance_only"] is not True
+                        or current["installation_authorized"] is not False
+                    ):
+                        raise ValidationError(
+                            "Current assigned readiness could not be verified."
+                        )
+
+                    verify_appointment_readiness(appointment, current)
+
+                except (ValidationError, PermissionDenied):
+                    item.update({
+                        "status": "SCHEDULED_REVIEW_REQUIRED",
+                        "message": (
+                            "The existing installation appointment requires "
+                            "review. Do not begin installation or create "
+                            "another appointment."
+                        ),
+                    })
+                    tasks.append(item)
+                    continue
+
+                if (
+                    current["payment_ready"] is False
+                    and current["fictional_scheduling_candidate"] is False
+                ):
+                    item.update({
+                        "status": "AWAITING_OTHERS",
+                        "payment_ready": False,
+                        "message": (
+                            "Installation appointment retained. "
+                            "Customer payment requirements remain outstanding. "
+                            "Do not begin installation until the outstanding "
+                            "requirements are satisfied."
+                        ),
+                    })
+                    tasks.append(item)
+
+                # An eligible retained appointment remains outside
+                # the new-project scheduling worklist.
                 continue
 
             if InstallationSchedule.objects.filter(

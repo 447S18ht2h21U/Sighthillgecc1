@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import type {
   TechnicianApi6475,
 } from './TechnicianJobs6475';
@@ -10,7 +11,11 @@ type Task = {
   location: string;
   assignment_id: string;
   classification: 'FICTIONAL_ACCEPTANCE_ONLY';
-  status: 'ACTION_REQUIRED' | 'REVIEW_REQUIRED';
+  status:
+    | 'ACTION_REQUIRED'
+    | 'REVIEW_REQUIRED'
+    | 'AWAITING_OTHERS'
+    | 'SCHEDULED_REVIEW_REQUIRED';
   message: string;
   earliest_installation_date: string | null;
   payment_ready: boolean | null;
@@ -27,9 +32,15 @@ type Queue = {
 export function InstallationManagerSchedulingQueue6815({
   api,
   onSchedule,
+  actionContent,
+  awaitingContent,
+  completedContent,
 }: {
   api: TechnicianApi6475;
   onSchedule: (projectId: string) => void;
+  actionContent?: ReactNode;
+  awaitingContent?: ReactNode;
+  completedContent?: ReactNode;
 }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,8 +68,20 @@ export function InstallationManagerSchedulingQueue6815({
           task.installation_authorized !== false ||
           !task.project_id ||
           !task.assignment_id ||
-          !['ACTION_REQUIRED', 'REVIEW_REQUIRED'].includes(
-            task.status
+          ![
+            'ACTION_REQUIRED',
+            'REVIEW_REQUIRED',
+            'AWAITING_OTHERS',
+            'SCHEDULED_REVIEW_REQUIRED',
+          ].includes(task.status) ||
+          (
+            ['AWAITING_OTHERS', 'SCHEDULED_REVIEW_REQUIRED']
+              .includes(task.status) &&
+            task.scheduling_available !== false
+          ) ||
+          (
+            task.status === 'AWAITING_OTHERS' &&
+            task.payment_ready !== false
           )
         ) ||
         new Set(
@@ -83,7 +106,26 @@ export function InstallationManagerSchedulingQueue6815({
 
   }, [api, revision]);
 
-  return <section aria-label="Assigned installation projects">
+  const schedulingTasks = tasks.filter(task =>
+    task.status === 'ACTION_REQUIRED' ||
+    task.status === 'REVIEW_REQUIRED'
+  );
+
+  const scheduledReviewTasks = tasks.filter(task =>
+    task.status === 'SCHEDULED_REVIEW_REQUIRED'
+  );
+
+  const waitingTasks = tasks.filter(task =>
+    task.status === 'AWAITING_OTHERS'
+  );
+
+  return <div aria-label="Assigned installation projects"
+    style={{display:'grid',gap:12}}>
+
+    <section aria-label="Action Required"
+      className="veridian-notification--action-required">
+
+      <h2>Action Required</h2>
 
     <h3>Assigned projects awaiting scheduling</h3>
 
@@ -99,10 +141,10 @@ export function InstallationManagerSchedulingQueue6815({
         </button>
       </div>}
 
-    {!loading && !error && tasks.length === 0 &&
+    {!loading && !error && schedulingTasks.length === 0 &&
       <p>No newly assigned fictional projects await scheduling.</p>}
 
-    {!loading && !error && tasks.map(task =>
+    {!loading && !error && schedulingTasks.map(task =>
       <article key={task.assignment_id}
         style={{
           border: '1px solid #C39A58',
@@ -167,5 +209,91 @@ export function InstallationManagerSchedulingQueue6815({
       </article>
     )}
 
-  </section>;
+    {!loading && !error && scheduledReviewTasks.length > 0 &&
+      <section aria-label="Scheduled installation review">
+
+        <h3>Scheduled installation review</h3>
+
+        {scheduledReviewTasks.map(task =>
+          <article key={task.assignment_id} style={{
+            background: '#FFFFFF',
+            color: '#142B3B',
+            border: '1px solid #C39A58',
+            borderLeft: '6px solid #D97706',
+            borderRadius: 7,
+            padding: 16,
+            margin: '12px 0',
+          }}>
+            <strong>Scheduled installation requires review</strong>
+            <p>{task.customer_name}</p>
+            <p className="muted">{task.project_code}</p>
+            <p>{task.message}</p>
+            <p className="muted">
+              Installation is not authorized.
+            </p>
+          </article>
+        )}
+      </section>}
+
+
+      {actionContent}
+    </section>
+
+    <section aria-label="Awaiting Others"
+      className="veridian-notification--awaiting-others">
+
+      <h2>Awaiting Others</h2>
+
+      {loading &&
+        <p role="status">Checking waiting installation tasks...</p>}
+
+      {error &&
+        <p>Waiting installation tasks could not be fully checked.</p>}
+
+      {!loading && !error && waitingTasks.length === 0 &&
+        <p>No assigned installation projects are awaiting others.</p>}
+
+      {!loading && !error && <>
+        {waitingTasks.map(task =>
+          <article key={task.assignment_id} style={{
+            background: '#FFFFFF',
+            color: '#142B3B',
+            border: '1px solid #829DAA',
+            borderLeft: '6px solid #829DAA',
+            borderRadius: 7,
+            padding: 16,
+            margin: '12px 0',
+          }}>
+            <strong>Installation readiness outstanding</strong>
+            <p>{task.customer_name}</p>
+            <p className="muted">{task.project_code}</p>
+            <p>{task.location}</p>
+            <p>{task.message}</p>
+            <p className="muted">
+              Fictional development acceptance only.
+              Installation is not authorized.
+            </p>
+          </article>
+        )}
+      </>}
+
+      {awaitingContent}
+    </section>
+
+    {completedContent != null &&
+      <section aria-label="Completed"
+        className="veridian-notification--completed">
+
+        <h2>Completed</h2>
+        {completedContent}
+      </section>}
+
+    {!loading && !error &&
+      (waitingTasks.length > 0 || scheduledReviewTasks.length > 0) &&
+      <button type="button" className="quiet"
+        onClick={() => setRevision(value => value + 1)}>
+        Refresh assigned projects
+      </button>}
+
+  </div>;
 }

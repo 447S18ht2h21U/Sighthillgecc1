@@ -230,7 +230,7 @@ function validate(report:Report){
 
 const cell={
   padding:9,
-  borderBottom:'1px solid #D7E3E7',
+  borderBottom:'1px solid #829DAA',
 };
 
 export function ManagementPayrollForecast6201({
@@ -273,7 +273,7 @@ export function ManagementPayrollForecast6201({
   ){
     return <details open={expanded||undefined}
       style={{
-        border:'1px solid #D7E3E7',
+        border:'1px solid #829DAA',
         borderRadius:6,
         padding:14,
         marginTop:12,
@@ -289,7 +289,7 @@ export function ManagementPayrollForecast6201({
           style={{
             padding:12,
             marginTop:8,
-            borderBottom:'1px solid #D7E3E7',
+            borderBottom:'1px solid #829DAA',
           }}>
           <summary>
             <strong>{row.project_code}</strong>

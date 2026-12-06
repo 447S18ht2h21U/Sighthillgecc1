@@ -35,7 +35,7 @@ const outer: React.CSSProperties = {
   fontFamily: 'Inter, Arial, sans-serif',
 };
 const card: React.CSSProperties = {
-  border: '1px solid #D7E3E7',
+  border: '1px solid #829DAA',
   borderRadius: 12,
   backgroundColor: '#FFFFFF',
   padding: 22,
@@ -49,7 +49,7 @@ const table: React.CSSProperties = {
 const cell: React.CSSProperties = {
   textAlign: 'left',
   padding: 10,
-  borderBottom: '1px solid #D7E3E7',
+  borderBottom: '1px solid #829DAA',
 };
 
 export function PayrollDesignPreview4281(): React.JSX.Element {

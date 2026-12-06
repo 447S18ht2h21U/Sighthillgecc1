@@ -50,6 +50,52 @@ function money(value:string){
   });
 }
 
+
+function payrollResponsibility7030(
+  data:Pick<Review,
+    'current_sources_match_retained'|
+    'fictional_payroll_review_approved'|
+    'retained_approval'|
+    'approval_available'
+  >
+){
+  if(
+    data.current_sources_match_retained!==true ||
+    typeof data.approval_available!=='boolean' ||
+    typeof data.fictional_payroll_review_approved!=='boolean' ||
+    data.fictional_payroll_review_approved!==
+      Boolean(data.retained_approval) ||
+    (data.approval_available && data.retained_approval)
+  ){
+    return {
+      className:'veridian-notification--action-required',
+      label:'Review Required - Payroll evidence requires reconciliation',
+    };
+  }
+
+  if(
+    data.fictional_payroll_review_approved===true &&
+    data.retained_approval
+  ){
+    return {
+      className:'veridian-notification--completed',
+      label:'Completed - Fictional independent payroll review',
+    };
+  }
+
+  if(data.approval_available===true){
+    return {
+      className:'veridian-notification--action-required',
+      label:'Action Required - Review prepared project payroll',
+    };
+  }
+
+  return {
+    className:'veridian-notification--awaiting-others',
+    label:'Awaiting Others - Independent payroll reviewer',
+  };
+}
+
 export function IndependentPayrollApproval6191({
   api,projectId,msrId,preparationId,
 }:{
@@ -165,9 +211,25 @@ export function IndependentPayrollApproval6191({
     marginTop:16,
     padding:14,
     background:'#FFFFFF',
-    border:'1px solid #D7E3E7',
+    border:'1px solid #829DAA',
     borderRadius:6,
   }}>
+    {data&&!error&&(()=>{
+      const responsibility=payrollResponsibility7030(data);
+
+      return <div
+        aria-label="Payroll review responsibility"
+        className={responsibility.className}
+        style={{margin:'12px 0'}}>
+        <strong>{responsibility.label}</strong>
+        <p style={{margin:'6px 0 0'}}>
+          This status describes fictional payroll review only.
+          It does not authorize payroll payment or financial posting.
+        </p>
+      </div>;
+    })()}
+
+
     <ActionConfirmation6191
       message={message}
       onDismiss={()=>setMessage(null)}

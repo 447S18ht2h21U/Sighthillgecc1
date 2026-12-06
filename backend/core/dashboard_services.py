@@ -1,4 +1,4 @@
-﻿"""Evidence-based project status dashboard."""
+"""Evidence-based project status dashboard."""
 
 from decimal import Decimal
 
@@ -129,7 +129,7 @@ def get_dashboard_projects(actor):
     """Group visible projects by each independently earned stage."""
     dashboard = {key: [] for key in DASHBOARD_STAGES}
 
-    projects = operational_project_scope(actor).select_related(
+    projects = dashboard_read_scope_7046(actor).select_related(
         'pending',
         'current_approved',
     )
@@ -140,3 +140,27 @@ def get_dashboard_projects(actor):
 
     return dashboard
 
+
+def dashboard_read_scope_7046(actor):
+    """Executive oversight only; never a mutation authority."""
+    from .models import Project, User, Role
+    from .operational_visibility import operational_project_scope
+
+    if (
+        actor is None
+        or not getattr(actor, "is_authenticated", False)
+        or not getattr(actor, "pk", None)
+    ):
+        return Project.objects.none()
+
+    current = User.objects.filter(
+        pk=actor.pk, is_active=True
+    ).first()
+
+    if current is None:
+        return Project.objects.none()
+
+    if current.role == Role.CEO:
+        return Project.objects.all()
+
+    return operational_project_scope(current)

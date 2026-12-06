@@ -93,7 +93,20 @@ def project_dashboard(request):
 
     for item in attention:
         item['workflow_evidence'] = evidence_by_id[str(item['id'])]
-    response = Response({'stages': stages, 'needs_attention': attention})
+    from .shared_dashboard_lifecycle_7098 import (
+        dashboard_lifecycle_projection,
+    )
+
+    development_lifecycle = dashboard_lifecycle_projection(
+        request.user,
+        visible.values(),
+    )
+
+    response = Response({
+        'stages': stages,
+        'needs_attention': attention,
+        'development_lifecycle': development_lifecycle,
+    })
     response['Cache-Control'] = 'no-store'
     response['X-Content-Type-Options'] = 'nosniff'
     return response

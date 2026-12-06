@@ -488,7 +488,7 @@ export function ForecastEstimateManagement6200({
             <tbody>
               {categories.map(([key,label])=>
                 <tr key={key}
-                  style={{borderBottom:'1px solid #D7E3E7'}}>
+                  style={{borderBottom:'1px solid #829DAA'}}>
                   <td style={{padding:10}}>{label}</td>
                   <td style={{padding:10}}>
                     {latest.expenses[key].reference}
@@ -570,7 +570,7 @@ export function ForecastEstimateManagement6200({
         <section style={{
           marginTop:16,
           padding:16,
-          border:'1px solid #D7E3E7',
+          border:'1px solid #829DAA',
           borderRadius:6,
         }}>
           <h3>
@@ -592,7 +592,7 @@ export function ForecastEstimateManagement6200({
           }}>
             {categories.map(([key,label])=>
               <fieldset key={key} style={{
-                border:'1px solid #D7E3E7',
+                border:'1px solid #829DAA',
                 padding:12,
                 borderRadius:5,
               }}>
@@ -691,7 +691,7 @@ export function ForecastEstimateManagement6200({
 
           {data.history.map(item=>
             <div key={item.estimate_id} style={{
-              borderBottom:'1px solid #D7E3E7',
+              borderBottom:'1px solid #829DAA',
               padding:12,
             }}>
               <strong>Version {item.version}</strong>

@@ -130,7 +130,7 @@ export function RetainedProjectCompensation6187({
   return <section style={{
     marginTop:16,
     padding:14,
-    border:'1px solid #D7E3E7',
+    border:'1px solid #829DAA',
     borderRadius:6,
   }}>
     <h3>Retain Project Compensation Calculation</h3>

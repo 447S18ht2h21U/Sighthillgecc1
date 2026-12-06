@@ -87,6 +87,13 @@ def approve_temporary_duty(*, authorization_id, approver):
         if authorization.status != TemporaryDutyAuthorization.Status.REQUESTED:
             raise ValidationError("Only requested temporary duties may be approved.")
 
+        if authorization.authorization_scope != (
+            TemporaryDutyAuthorization.Scope.GENERAL
+        ):
+            raise PermissionDenied(
+                "Dedicated coverage requires its own authorization workflow."
+            )
+
         employee = authorization.employee
 
         if not employee.is_active:
@@ -349,6 +356,12 @@ def is_temporary_duty_active(authorization, employee, *, now=None):
     authorization = TemporaryDutyAuthorization.objects.filter(pk=authorization.pk).first()
     if authorization is None or authorization.status != TemporaryDutyAuthorization.Status.APPROVED:
         return False
+
+    if authorization.authorization_scope != (
+        TemporaryDutyAuthorization.Scope.GENERAL
+    ):
+        return False
+
 
     if not employee.is_active:
         return False

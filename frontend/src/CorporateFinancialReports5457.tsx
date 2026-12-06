@@ -1,7 +1,8 @@
-import { IntegratedFinancialStatements6244 } from './IntegratedFinancialStatements6244';
-import { BankFinancingCenter6234 } from './BankFinancingCenter6234';
+import {SharedCashForecasts7003} from './SharedCashForecasts7003';
+import { SharedCorporateFinancialStatements7001 } from './SharedCorporateFinancialStatements7001';
+import { SharedFinancingCenter7004 } from './SharedFinancingCenter7004';
 import { CorporateAccountingWorkspace6233 } from './CorporateAccountingWorkspace6233';
-import { ExecutiveFinancialReports6227 } from './ExecutiveFinancialReports6227';
+import { SharedExecutiveFinancialSummary6999 } from './SharedExecutiveFinancialSummary6999';
 import React, { useEffect, useState } from 'react';
 
 type FinancialReport = {
@@ -31,6 +32,7 @@ export function CorporateFinancialReports5457({
   api: <T>(path: string,method?: string,data?: unknown) => Promise<T>;
 }): React.JSX.Element {
   const [statementsOpen,setStatementsOpen]=useState(false);
+  const [cashForecastsOpen,setCashForecastsOpen]=useState(false);
   const [accountingOpen,setAccountingOpen]=useState(
     initialTarget==='accounting'||
     initialTarget.startsWith('accounting:')
@@ -56,6 +58,8 @@ export function CorporateFinancialReports5457({
     if(
       !savedReportsOpen||
       statementsOpen||
+      cashForecastsOpen||
+      executiveSummaryOpen||
       accountingOpen||
       financingOpen
     )return;
@@ -88,15 +92,46 @@ export function CorporateFinancialReports5457({
     api,
     savedReportsOpen,
     statementsOpen,
+    cashForecastsOpen,
+    executiveSummaryOpen,
     accountingOpen,
     financingOpen,
   ]);
 
   const selected = reports.find(item => item.id === selectedId);
 
+  if(executiveSummaryOpen){
+
+    return <section className="management-section-6113">
+
+      <div className="veridian-navigation-row"
+        style={{marginBottom:12}}>
+
+        <button type="button"
+          className="quiet"
+          onClick={()=>setExecutiveSummaryOpen(false)}>
+
+          Back to financial reports
+
+        </button>
+
+      </div>
+
+      <SharedExecutiveFinancialSummary6999 api={api}/>
+
+    </section>;
+  }
+
+  if(cashForecastsOpen){
+    return <SharedCashForecasts7003
+      api={api}
+      onBack={()=>setCashForecastsOpen(false)}
+    />;
+  }
+
   if(statementsOpen){
 
-    return <IntegratedFinancialStatements6244
+    return <SharedCorporateFinancialStatements7001
       api={api}
       onBack={()=>setStatementsOpen(false)}
     />;
@@ -116,7 +151,7 @@ export function CorporateFinancialReports5457({
 
   if(financingOpen){
 
-    return <BankFinancingCenter6234
+    return <SharedFinancingCenter7004
       api={api}
       onBack={()=>setFinancingOpen(false)}
       onAccounting={()=>{
@@ -143,6 +178,15 @@ export function CorporateFinancialReports5457({
       </button>
       <button type="button"
         className="sales-home-card-5960b"
+        onClick={()=>setCashForecastsOpen(true)}>
+        <strong>Cash Forecasts</strong>
+        <span>
+          Review expected collections, cash requirements,
+          and 13-week and 12-month cash forecasts.
+        </span>
+      </button>
+      <button type="button"
+        className="sales-home-card-5960b"
         onClick={()=>setFinancingOpen(true)}>
         <strong>Bank &amp; SBA Financing Center</strong>
         <span>Review financial readiness for future financing.</span>
@@ -151,47 +195,41 @@ export function CorporateFinancialReports5457({
     </section>
     <section className="management-section-6113">
       <h2>Financial Statements and Reconciliation</h2>
-      <button type="button"
-        className="sales-home-card-5960b"
-        onClick={()=>setStatementsOpen(true)}>
-        <strong>Financial Statements</strong>
-        <span>
-          Income Statement, Balance Sheet, Statement of Cash
-          Flows, GECC Internal Statement and explanations of
-          financial differences.
-        </span>
-      </button>
+
+      <div className="sales-home-grid-5960b">
+        <button type="button"
+          className="sales-home-card-5960b"
+          onClick={()=>setStatementsOpen(true)}>
+          <strong>Financial Statements</strong>
+          <span>
+            Income Statement, Balance Sheet, Statement of Cash
+            Flows, supporting account details and reconciliation.
+          </span>
+        </button>
+      </div>
     </section>
     <section className="management-section-6113">
-      {!executiveSummaryOpen&&
-        <div className="management-period-heading-6117A">
-          <div>
-            <h2>Executive Financial Summary</h2>
-            <p className="muted">
-              Review the management financial summary when needed.
-            </p>
-          </div>
+      <h2>Executive Financial Summary</h2>
 
-          <button type="button"
-            className="quiet"
-            aria-expanded={false}
-            onClick={()=>setExecutiveSummaryOpen(true)}>
-            View executive financial summary
-          </button>
-        </div>
-      }
+      <div className="sales-home-grid-5960b">
 
-      {executiveSummaryOpen&&<>
         <button type="button"
-          className="quiet"
-          aria-expanded={true}
-          onClick={()=>setExecutiveSummaryOpen(false)}>
-          Close executive financial summary
+          className="sales-home-card-5960b"
+          aria-label="View executive financial summary"
+          onClick={()=>setExecutiveSummaryOpen(true)}>
+
+          <strong>Executive Financial Summary</strong>
+
+          <span>
+            Review revenue, profit, financial position,
+            cash movement and accounting reconciliation.
+          </span>
+
         </button>
 
-        <ExecutiveFinancialReports6227 api={api}/>
-      </>}
+      </div>
     </section>
+
     <details
       style={{marginTop:20}}
       open={savedReportsOpen}
@@ -205,7 +243,7 @@ export function CorporateFinancialReports5457({
         marginTop: 16,
         padding: 20,
         background: '#F7F8F5',
-        border: '1px solid #D7E3E7',
+        border: '1px solid var(--veridian-silver)',
         borderRadius: 8,
       }}
     >
@@ -266,7 +304,7 @@ export function CorporateFinancialReports5457({
                 marginTop: 20,
                 padding: 16,
                 background: 'white',
-                border: '1px solid #D7E3E7',
+                border: '1px solid var(--veridian-silver)',
                 borderRadius: 8,
               }}
             >

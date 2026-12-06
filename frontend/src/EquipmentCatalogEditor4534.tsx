@@ -133,7 +133,7 @@ export function EquipmentCatalogEditor4534({
             alignItems:'end',
             width:'100%',
             boxSizing:'border-box',
-            border:'1px solid #D7E3E7',
+            border:'1px solid #829DAA',
             borderRadius:8,
             padding:'12px 16px',
             marginBottom:12
@@ -168,7 +168,7 @@ export function EquipmentCatalogEditor4534({
                 style={{
                   gridColumn:'1 / -1',
                   order:3,
-                  borderTop:'1px solid #D7E3E7',
+                  borderTop:'1px solid #829DAA',
                   paddingTop:12,
                   margin:'4px 0 0',
                   minWidth:0
@@ -248,7 +248,7 @@ export function EquipmentCatalogEditor4534({
       ))}
 
       <div style={{
-        borderTop:'1px solid #D7E3E7',
+        borderTop:'1px solid #829DAA',
         paddingTop:16,
         marginTop:12
       }}>

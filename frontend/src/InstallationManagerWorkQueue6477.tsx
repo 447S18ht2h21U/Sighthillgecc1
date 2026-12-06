@@ -122,14 +122,52 @@ export function InstallationManagerWorkQueue6477({
     taskStatuses[projectId] === 'COMPLETED'
   );
 
-  function renderProject(projectId: string) {
+  function projectReference7123(projectId: string) {
 
-    return <FictionalManagerInspection6490
-      key={'inspection:' + projectId + ':' + revision}
-      api={api}
-      projectId={projectId}
-      onTaskStatus={updateTaskStatus}
-    />;
+    const report = reports.find(item =>
+      item.project_id === projectId
+    );
+
+    return <article key={'reference:' + projectId}
+      style={{padding:'12px 0'}}>
+
+      <strong>
+        {report?.project_code || 'Assigned project'}
+      </strong>
+
+      {report&&<p>{report.customer_name}</p>}
+
+      {!taskStatuses[projectId]&&
+        <p role="status">
+          Inspection responsibility is being checked.
+        </p>}
+
+      <a
+        href={'#inspection-detail-' + projectId}
+        onClick={event=>{
+          const target=document.getElementById(
+            'inspection-detail-' + projectId
+          );
+
+          if(target instanceof HTMLDetailsElement){
+            event.preventDefault();
+            target.open=true;
+
+            target.scrollIntoView({
+              block:'start',
+              behavior:'auto',
+            });
+
+            target.querySelector('summary')?.focus({
+              preventScroll:true,
+            });
+          }
+        }}
+        style={{color:'#087F75',fontWeight:700}}>
+        Review inspection and certification
+      </a>
+
+    </article>;
   }
 
   const issueCards = reports.filter(report =>
@@ -192,47 +230,72 @@ export function InstallationManagerWorkQueue6477({
       </article>
   );
 
-  const worklist = [
-    <h2 key="action-heading">Action Required</h2>,
+  const worklist = <InstallationManagerSchedulingQueue6815
+    key="assigned-scheduling-6815"
+    api={api}
+    onSchedule={onSchedule}
+    actionContent={<>
+      <h3>Inspection and signing tasks</h3>
 
-    <InstallationManagerSchedulingQueue6815
-      key="assigned-scheduling-6815"
-      api={api}
-      onSchedule={onSchedule}
-    />,
+      {!loading && !error &&
+        actionProjects.length === 0 &&
+        issueCards.length === 0 &&
+        <p>No fictional inspection or signing tasks require action.</p>}
 
-    ...(!loading && !error &&
-      actionProjects.length === 0 &&
-      issueCards.length === 0
-      ? [<p key="no-action">
-          No fictional inspection or signing tasks require action.
-        </p>]
-      : []),
+      {actionProjects.map(projectReference7123)}
+      {issueCards}
+    </>}
+    awaitingContent={
+      awaitingProjects.length > 0
+        ? <>{awaitingProjects.map(projectReference7123)}</>
+        : null
+    }
+    completedContent={<>
+      <h3>Inspection and signing responsibilities</h3>
 
-    ...actionProjects.map(renderProject),
-    ...issueCards,
+      {loading&&
+        <p role="status">
+          Checking completed inspection responsibilities...
+        </p>}
 
-    ...(awaitingProjects.length
-      ? [
-          <h2 key="awaiting-heading" style={{
-            borderBottom: '2px solid #D7E3E7',
-            paddingBottom: 8,
-          }}>Awaiting Others</h2>,
-          ...awaitingProjects.map(renderProject),
-        ]
-      : []),
+      {error&&
+        <p role="status">
+          Completed inspection responsibilities could not
+          be fully checked.
+        </p>}
 
-    ...(completedProjects.length
-      ? [
-          <h2 key="completed-heading" style={{
-            color: '#087F75',
-            borderBottom: '2px solid #087F75',
-            paddingBottom: 8,
-          }}>Completed</h2>,
-          ...completedProjects.map(renderProject),
-        ]
-      : []),
-  ];
+      {!loading&&!error&&
+        projectIds.some(projectId=>
+          !taskStatuses[projectId]
+        )&&
+          <p role="status">
+            Some inspection responsibility checks remain
+            incomplete.
+          </p>}
+
+      {!loading&&!error&&
+        !projectIds.some(projectId=>
+          !taskStatuses[projectId]
+        )&&
+        completedProjects.length===0&&
+          <p>
+            No completed inspection or signing
+            responsibilities were identified in the
+            checked fictional work reports.
+          </p>}
+
+      {!loading&&!error&&
+        completedProjects.map(projectReference7123)}
+
+      <p className="muted">
+        Completed individual responsibilities do not
+        establish completed customer projects or actual
+        installation authorization. This section covers
+        the connected fictional inspection worklist,
+        not every historical responsibility.
+      </p>
+    </>}
+  />;
 
   return <section style={{ marginBottom: '24px' }}>
 
@@ -253,6 +316,48 @@ export function InstallationManagerWorkQueue6477({
     </p>}
 
     {worklist}
+
+    {projectIds.length > 0&&
+      <section
+        aria-label="Assigned inspection and certification details"
+        style={{marginTop:20}}>
+
+        <h2>Inspection and certification details</h2>
+
+        <p className="muted">
+          Review the details for each assigned project.
+          Responsibility summaries above update as
+          inspection and signing requirements are verified.
+        </p>
+
+        {projectIds.map(projectId=>
+          <details
+            key={'stable-inspection:' + projectId}
+            id={'inspection-detail-' + projectId}
+            className="stable-inspection-details-7130"
+            style={{
+              scrollMarginTop:20,
+              marginBottom:16,
+            }}>
+
+            <summary>
+              {reports.find(item=>
+                item.project_id===projectId
+              )?.project_code || 'Assigned project'}
+              {' - Inspection and certification'}
+            </summary>
+
+            <FictionalManagerInspection6490
+              key={'inspection:' + projectId + ':' + revision}
+              api={api}
+              projectId={projectId}
+              onTaskStatus={updateTaskStatus}
+            />
+
+          </details>
+        )}
+
+      </section>}
 
   </section>;
 }

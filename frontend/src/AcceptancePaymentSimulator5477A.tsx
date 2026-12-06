@@ -59,7 +59,7 @@ function StatementLine({
       justifyContent: 'space-between',
       gap: 16,
       padding: '7px 0',
-      borderBottom: strong ? '2px solid #142B3B' : '1px solid #D7E3E7',
+      borderBottom: strong ? '2px solid #142B3B' : '1px solid #829DAA',
       fontWeight: strong ? 700 : 400,
     }}>
       <span>{name}</span>
@@ -142,7 +142,7 @@ export default function AcceptancePaymentSimulator5477A() {
   };
 
   const statementStyle: React.CSSProperties = {
-    border: '1px solid #D7E3E7',
+    border: '1px solid #829DAA',
     borderRadius: 8,
     padding: 16,
     background: '#fff',
@@ -348,7 +348,7 @@ export default function AcceptancePaymentSimulator5477A() {
       <p style={{
         marginTop: 20,
         paddingTop: 12,
-        borderTop: '1px solid #D7E3E7',
+        borderTop: '1px solid #829DAA',
         fontSize: 13,
       }}>
         <strong>Acceptance simulation only.</strong> The real project

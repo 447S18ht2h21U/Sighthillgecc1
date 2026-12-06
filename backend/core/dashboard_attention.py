@@ -8,7 +8,7 @@ from .operational_visibility import operational_project_scope
 
 def get_attention_projects(actor):
     """Return only visible projects with zero independently earned stages."""
-    visible = operational_project_scope(actor).select_related(
+    visible = dashboard_read_scope_7046(actor).select_related(
         "customer", "pending", "current_approved"
     ).order_by("-created_at", "-id")
     return [
@@ -34,3 +34,5 @@ def attention_hint(state):
         ("Review project status", "Confirm the project state before taking action."),
     )
     return {"label": label, "detail": detail, "read_only": True}
+
+from .dashboard_services import dashboard_read_scope_7046

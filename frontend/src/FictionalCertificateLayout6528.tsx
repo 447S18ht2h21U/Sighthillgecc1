@@ -339,7 +339,7 @@ export function FictionalCertificateLayout6528({
   return <section style={{
     marginTop: 18,
     paddingTop: 16,
-    borderTop: '1px solid #D7E3E7',
+    borderTop: '1px solid #829DAA',
   }}>
 
     <h3>
@@ -450,7 +450,7 @@ export function FictionalCertificateLayout6528({
         position: 'relative',
         width: '100%',
         maxWidth: 850,
-        border: '1px solid #D7E3E7',
+        border: '1px solid #829DAA',
         background: '#FFFFFF',
       }}>
 

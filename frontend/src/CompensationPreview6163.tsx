@@ -128,7 +128,7 @@ export function CompensationPreview6163({
 
   return <section style={{
     marginTop:18,
-    borderTop:'1px solid #D7E3E7',
+    borderTop:'1px solid #829DAA',
     paddingTop:14,
   }}>
     <h3>Compensation Preview</h3>
@@ -247,7 +247,7 @@ export function CompensationPreview6163({
                 calculation.sales_associate_allocation,
               ].map(row=>
                 <tr key={row.recipient_id}
-                  style={{borderBottom:'1px solid #D7E3E7'}}>
+                  style={{borderBottom:'1px solid #829DAA'}}>
                   <td style={{padding:8}}>
                     {data?.scenario_labels[row.recipient_id]}
                   </td>

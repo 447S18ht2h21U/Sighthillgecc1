@@ -40,10 +40,20 @@ type Job = {
   work_submission_available: boolean;
 };
 
+type BlockedAssignment7043 = {
+  project_id: string;
+  project_code: string;
+  status: 'AWAITING_INSTALLATION_READINESS';
+  action_required: false;
+  installation_authorized: false;
+  work_submission_available: false;
+};
+
 type Result = {
   report_scope: string;
   technician_id: string;
   jobs: Job[];
+  blocked_assignments: BlockedAssignment7043[];
   action_required_count: number;
   installation_authorized: boolean;
 };
@@ -128,6 +138,24 @@ export function TechnicianJobs6475({
         value.technician_id !== actorId ||
         value.installation_authorized !== false ||
         !Array.isArray(value.jobs) ||
+        !Array.isArray(value.blocked_assignments) ||
+        value.blocked_assignments.some(item =>
+          !item ||
+          typeof item.project_id !== 'string' ||
+          !item.project_id.trim() ||
+          typeof item.project_code !== 'string' ||
+          !item.project_code.trim() ||
+          item.status !== 'AWAITING_INSTALLATION_READINESS' ||
+          item.action_required !== false ||
+          item.installation_authorized !== false ||
+          item.work_submission_available !== false
+        ) ||
+        new Set(
+          value.blocked_assignments.map(item => item.project_id)
+        ).size !== value.blocked_assignments.length ||
+        value.blocked_assignments.some(item =>
+          value.jobs.some(job => job.project_id === item.project_id)
+        ) ||
         value.jobs.some(job =>
           job.installation_authorized !== false
         )
@@ -197,9 +225,27 @@ export function TechnicianJobs6475({
     {!loading && !error && result &&
       displayed.length === 0 && <p role="status">
         {summary
-          ? 'No assigned jobs currently require attention.'
+          ? 'No jobs requiring attention were identified in the checked assigned-job records.'
           : 'You have no assigned jobs to display.'}
       </p>
+    }
+
+    {!loading && !error && result &&
+      result.blocked_assignments.length > 0 && (
+        <section aria-label="Awaiting Others">
+          <h3 className="veridian-notification--awaiting-others">
+            Awaiting Others
+          </h3>
+          {result.blocked_assignments.map(item => (
+            <div key={item.project_id}
+              className="veridian-notification--awaiting-others">
+              <strong>{item.project_code}</strong>
+              <p>Installation readiness requirements are incomplete.</p>
+              <p>Do not begin work. Contact your Installation Manager.</p>
+            </div>
+          ))}
+        </section>
+      )
     }
 
     {displayed.map(job => {
@@ -212,7 +258,7 @@ export function TechnicianJobs6475({
       return <article
         key={job.job_id}
         style={{
-          border: '1px solid #D7E3E7',
+          border: '1px solid #829DAA',
           borderRadius: '8px',
           padding: '18px',
           marginBottom: '14px',
@@ -300,7 +346,7 @@ export function TechnicianJobs6475({
 
               {job.equipment.map((item, index) =>
                 <div key={index} style={{
-                  borderBottom: '1px solid #D7E3E7',
+                  borderBottom: '1px solid #829DAA',
                   padding: '8px 0',
                 }}>
 

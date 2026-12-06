@@ -1166,7 +1166,7 @@ export function CorporateAccountingWorkspace6233({
                 <div key={index}
                   style={{
                     padding:12,
-                    border:'1px solid #D7E3E7',
+                    border:'1px solid #829DAA',
                     marginBottom:10,
                     borderRadius:6,
                   }}>
@@ -1397,7 +1397,7 @@ export function CorporateAccountingWorkspace6233({
             style={{
               marginTop:16,
               padding:14,
-              border:'1px solid #D7E3E7',
+              border:'1px solid #829DAA',
               borderRadius:6,
             }}>
 

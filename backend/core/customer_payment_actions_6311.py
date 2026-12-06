@@ -205,6 +205,7 @@ def customer_payment_action_inventory(actor):
             payment.payment_reference.strip().casefold(),
         )
         for payment in payments
+        if payment.status != CustomerPayment.Status.REJECTED
     )
 
     adjustments = {

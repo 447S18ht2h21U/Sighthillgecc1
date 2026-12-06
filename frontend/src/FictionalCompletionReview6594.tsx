@@ -559,7 +559,7 @@ export function FictionalCompletionReview6594({
       {review.distributor_reviews.map(item=>
         <div key={item.allocation_id}
           style={{
-            borderBottom:'1px solid #D7E3E7',
+            borderBottom:'1px solid #829DAA',
             padding:'10px 0',
           }}>
           <strong>{item.invoice_number}</strong>
@@ -655,7 +655,7 @@ export function FictionalCompletionReview6594({
               style={{
                 width:'100%',
                 height:720,
-                border:'1px solid #D7E3E7',
+                border:'1px solid #829DAA',
               }}/>
           </div>
 
