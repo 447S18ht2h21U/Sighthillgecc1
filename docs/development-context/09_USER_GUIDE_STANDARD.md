@@ -392,3 +392,26 @@ the authoritative documents are available.
 We are teaching employees how the business works.
 
 VERIDIAN's screens teach them how to perform their work.
+
+
+## Native signing User Guide requirements - December 10, 2026
+
+Document the actual accepted employee workflow after final
+presentation refinement.
+
+The guide must explain:
+
+- Finding assigned customer signing responsibilities.
+- Reviewing each actual populated document.
+- Customer signature followed by the authorized employee signature.
+- Individual electronic signing consent.
+- Continuing an interrupted signing session.
+- Opening the retained signed PDF.
+- Completing the Sales Associate signing responsibility.
+- Transfer to Installation Manager responsibility.
+- Separate installation readiness requirements.
+
+Use actual final screen labels and accepted screenshots.
+
+Do not represent fictional acceptance screens as production
+functionality. Preserve The 5 Rules and plain-language instructions.

@@ -182,3 +182,29 @@ This is not authority to change application permissions.
 
 Associated expense workspace functional acceptance and
 executive role-specific final acceptance remain outstanding.
+
+
+## Native commercial signing architecture - December 10, 2026
+
+Accepted development components:
+
+- NativeSigningSession and immutable signing stage records.
+- NativeSignatureEvidence and NativeSignedDocument retention.
+- Current approved MSR and customer authority binding.
+- Independently approved native commercial release package.
+- Server-controlled signature placement and signed PDF assembly.
+- Authenticated Sales Associate signing inventory and transaction API.
+- Sales Associate native commercial signing workspace.
+- Read-only commercial completion verification.
+- Shared installation signature timestamp reader.
+
+The existing installation readiness assessment recognizes verified
+native commercial evidence while retaining independent cancellation,
+waiting-period and payment requirements.
+
+The existing historical signature trust boundary is preserved.
+Legacy commercial signature assertions remain fail-closed.
+
+Production PostgreSQL storage, historical retrieval after correction
+or reassignment, signing abandonment and revocation, final legal
+document design and full operational integration remain outstanding.

@@ -470,3 +470,45 @@ network testing remains unreliable.
 No production activation, real customer signing, or database
 migration is authorized by this checkpoint.
 
+
+
+## Implementation checkpoint - December 10, 2026
+
+Native commercial signing has demonstrated the complete three-document
+sequence through the authenticated Sales Associate browser workspace.
+
+The completed documents retain exact original and signed PDF
+fingerprints, separate customer and employee signatures, consent
+and server-controlled signing stages.
+
+The existing installation readiness engine now recognizes verified
+native commercial signatures.
+
+Outstanding consolidated formatting requirements include:
+
+- Use original designated signature areas.
+- Remove redundant signature continuation pages where appropriate.
+- Correct obsolete signer titles and unsigned document markings.
+- Prepopulate signer names without unnecessary repetition.
+- Improve installation address space and signature headings.
+- Correct obsolete Invoice signature policy wording.
+- Resolve payment initials and cancellation notice presentation.
+- Verify populated equipment and materials.
+- Consolidate duplicate responsibility notifications.
+- Correct inconsistent fictional project status presentation.
+- Verify responsive desktop and smartphone presentation.
+- Formatting Fix 12: left justify confirmation checkboxes.
+
+Additional controls remain outstanding:
+
+- Android physical-device acceptance.
+- Immediate cross-document signature replay rejection.
+- Historical retrieval following correction or reassignment.
+- Signing abandonment and revocation.
+- Legal transaction date and cancellation notice verification.
+- Installation Manager electronic signing.
+- Automatic email distribution.
+- Durable production storage and production legal review.
+
+Do not remove development isolation before explicit production
+readiness authorization.

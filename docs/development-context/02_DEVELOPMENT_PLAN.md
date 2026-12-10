@@ -243,3 +243,27 @@ readiness objectives remain active.
 
 OVHcloud infrastructure procurement may proceed independently.
 Do not activate live business transactions prematurely.
+
+
+## Native signing continuation - December 10, 2026
+
+1. Native electronic signing foundation: accepted in development.
+2. Signature capture: desktop and physical iPhone demonstrated.
+   Android physical-device acceptance remains outstanding.
+3. Signed PDF generation, retention and retrieval: accepted in memory.
+4A. Commercial signing: functional browser acceptance completed.
+4B. Commercial completion verification and shared installation
+    signature reader: accepted.
+    Installation Manager assignment, responsibility transfer,
+    authenticated cancellation evidence and historical signature
+    regression acceptance remain outstanding.
+4C. Installation Manager native signing: pending.
+    Deposit Receipt, Completion Certificates and Final Receipt.
+    Complete the separate expedited service workflow.
+5. Automatic customer document distribution and receipt issuance:
+   integrate native evidence with existing protected services.
+6. Consolidated screen and document refinement, User Guide,
+   production readiness and final integrated acceptance.
+
+Preserve the broader VERIDIAN completion plan.
+Complete functionality before consolidated cosmetic refinement.

@@ -387,3 +387,43 @@ Reuse existing native signature models and migrations.
 Reuse existing email preparation, SES submission,
 email lifecycle, and authorization services.
 Do not recreate accepted focused tests unnecessarily.
+
+
+## Native signing reusable components - December 10, 2026
+
+Reuse the accepted sources rather than reconstructing them:
+
+- native_signed_pdf_7345.py
+- native_document_placement_7359.py
+- native_static_placement_7363.py
+- native_signing_storage_7365.py
+- native_signing_lifecycle_7368.py
+- native_retained_session_7371.py
+- native_commercial_authorization_7374.py
+- native_commercial_package_7376.py
+- native_customer_authority_7379.py
+- native_commercial_session_7382.py
+- native_commercial_documents_7385.py
+- native_commercial_signing_api_7392.py
+- native_commercial_discovery_7395.py
+- native_commercial_completion_7408.py
+- NativeSignaturePad7339.tsx
+- NativeCommercialSigning7396.tsx
+
+Existing installation integration sources:
+
+- installation_eligibility.py
+- installation_readiness.py
+- installation_manager_handoff_6439.py
+- installation_manager_scope_6440.py
+- installation_operational_authority_6445.py
+- installation_manager_scheduling_queue_6815.py
+- maryland_cancellation_calendar_5983.py
+- maryland_installation_date_5987.py
+
+Reuse established acceptance exercises from STEPS 6818, 6726,
+7061, 7408A and 7409 as applicable.
+
+The protected memory database launcher remains:
+recovery/proven-database-initialization-7357-20261210-115321/
+protected_database_launcher_7356G.py

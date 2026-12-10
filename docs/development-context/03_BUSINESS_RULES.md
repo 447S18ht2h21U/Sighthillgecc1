@@ -1047,3 +1047,30 @@ Maintain this document when approved business rules
 change. Record corresponding decisions and acceptance
 obligations in the appropriate Development Context
 documents.
+
+
+## Native commercial signing rules - December 10, 2026
+
+The native commercial package contains, in signing order:
+
+- Project Scope of Work.
+- Invoice.
+- Project Scope of Work Agreement.
+
+The customer reviews and personally signs each document first.
+The authorized GECC employee signs each document second.
+Every document requires fresh individual signatures and consent.
+
+Commercial review and independent executive approval remain mandatory.
+Incomplete or invalid native signing must not fall back to historical
+signature evidence.
+
+Commercial signing completion does not verify cancellation notice
+delivery, establish the legal transaction date, verify payment,
+assign installation duties or authorize installation.
+
+Retain existing waiting-period, cancellation, payment verification,
+employee scope and independent approval controls.
+
+Deposit and Final Receipt acknowledgments must not constitute
+installation quality acceptance or waiver of customer rights.

@@ -232,3 +232,29 @@ Record exact source locations, decisions, unresolved
 requirements and accepted evidence.
 
 Do not rely solely on conversation memory.
+
+
+## Native signing development safeguards - December 10, 2026
+
+Continue Accelerated Protected Batch Development.
+
+Reuse accepted application services and acceptance exercises.
+Do not recreate existing working tests unnecessarily.
+
+Use the established isolated database launcher from STEP 7357.
+No persistent database migrations or production activation are
+authorized by development acceptance.
+
+Retain exact original PDF bytes, signed PDF bytes, server timestamps,
+individual consent, document identity and signature evidence.
+
+Validate signing state and authority on the server.
+Do not accept browser-supplied signature placement or signing time.
+
+The completion verifier rejects repeated signature captures across
+the commercial package. Earlier rejection during capture, before
+retention, remains a development requirement.
+
+Protect original source fingerprints and recovery backups.
+Stop on failures and correct the verified cause.
+Git staging, commits and pushes require the established approval gates.

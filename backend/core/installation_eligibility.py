@@ -36,6 +36,44 @@ def require_current_approved_msr(project):
 
 
 def verified_signature_time(msr, document_kind):
+    # A current native commercial package must satisfy its
+    # own complete evidence requirements. Never fall back to
+    # historical signatures for incomplete native signing.
+    from .models import ReleasePackage
+
+    native_exists = ReleasePackage.objects.filter(
+        plan__msr_id=msr.pk,
+        plan__group="NATIVE_COMMERCIAL",
+    ).exists()
+
+    if native_exists:
+        from .native_commercial_completion_7408 import (
+            verified_native_commercial_completion,
+        )
+
+        completion = verified_native_commercial_completion(
+            msr
+        )
+
+        if document_kind not in {"CONTRACT", "INVOICE"}:
+            raise ValidationError(
+                "Unsupported native commercial signature type."
+            )
+
+        matches = [
+            item for item in completion["documents"]
+            if item["kind"] == document_kind
+        ]
+
+        if len(matches) != 1:
+            raise ValidationError(
+                "Native commercial signature evidence is unavailable."
+            )
+
+        return datetime.fromisoformat(
+            matches[0]["customer_signed_at"]
+        ).astimezone(EASTERN)
+
     evidence = CustomerSignatureEvidence.objects.filter(
         msr=msr,
         document_kind=document_kind,
@@ -112,8 +150,9 @@ def ensure_installation_eligible(project):
         CustomerSignatureEvidence.DocumentKind.CONTRACT,
     )
 
-    # Authenticated customer Contract signature remains mandatory.
-    # A separate Invoice signature is not required before installation.
+    # Native signing requires the entire approved commercial
+    # package. Historical projects retain their established
+    # authenticated Contract signature requirements.
 
     deadline = cancellation_deadline(msr)
 

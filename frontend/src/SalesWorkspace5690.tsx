@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { NativeCommercialSigning7396 }
+  from './NativeCommercialSigning7396';
 import {loadSalesProjectInventory7119}
   from './salesProjectInventory7119';
 
@@ -133,6 +135,8 @@ export function SalesWorkspace5690({
 
   return (
     <section className="sales-home-5960b sales-associate-home-7232" aria-label="Sales Home">
+
+      <NativeCommercialSigning7396 api={api} />
 
       <details className="sales-summary-instructions-7232">
         <summary>About your sales responsibilities</summary>

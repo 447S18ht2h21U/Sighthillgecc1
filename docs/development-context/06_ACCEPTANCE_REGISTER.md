@@ -276,3 +276,36 @@ No production deployment authorization has been granted.
 Permanent storage, complete device-to-PDF acceptance,
 authenticated operational signing, Android acceptance,
 and production legal review remain outstanding.
+
+
+## Native commercial signing acceptance - December 10, 2026
+
+| Step | Accepted development result |
+| --- | --- |
+| 7354 | Desktop signed PDF retention and retrieval |
+| 7372 | Retained signing lifecycle and rollback controls |
+| 7381 | Customer authority and commercial review binding |
+| 7386A | Three populated commercial documents |
+| 7389 | Integrated retained commercial signing |
+| 7393A | Authenticated signing API and interrupted recovery |
+| 7395 | Assigned Sales Associate signing discovery |
+| 7396A | Connected signing workspace frontend build |
+| 7406 | Three physically signed documents; six distinct signatures; twelve stages; six verified PDF fingerprints |
+| 7408A | Verified native commercial completion; incomplete package rejection |
+| 7409 | Shared installation signature reader and retained readiness safeguards |
+| 7410 | Existing responsibility and cancellation contracts recovered |
+
+Key evidence directories:
+
+- recovery/native-commercial-browser-acceptance-7406-20261210-143843
+- recovery/native-commercial-completion-7408A-20261210-144312
+- recovery/native-installation-readiness-7409-20261210-144443
+- recovery/native-responsibility-transfer-7410-20261210-144600
+
+Acceptance evidence is development-only.
+No production acceptance, installation authorization or persistent
+database modification is claimed.
+
+Outstanding: historical signature regression, final Sales Home
+visual confirmation, document formatting, durable production storage,
+Installation Manager integration and full end-to-end acceptance.

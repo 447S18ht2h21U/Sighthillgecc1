@@ -10,9 +10,11 @@ from .models import (
     ProjectEvidence,
 )
 from rest_framework.exceptions import ValidationError
-from .installation_eligibility import parse_verified_cancellation_deadline
+from .installation_eligibility import (
+    parse_verified_cancellation_deadline,
+    verified_signature_time,
+)
 from .rules import EASTERN
-from .commercial_signature_trust_5512 import require_authenticated_commercial_signature
 
 
 from .maryland_installation_date_5987 import (
@@ -45,25 +47,19 @@ def installation_readiness(project):
 
     result["requirements"]["approved_msr"] = True
 
-    contract = CustomerSignatureEvidence.objects.filter(
-        msr=msr,
-        document_kind=CustomerSignatureEvidence.DocumentKind.CONTRACT,
-        signer_role=CustomerSignatureEvidence.SignerRole.CUSTOMER,
-    ).order_by("-created_at", "-id").first()
+    contract_signed_at = None
 
-    if contract:
-        try:
-            require_authenticated_commercial_signature(evidence=contract)
-        except ValidationError:
-            result["blocking_reasons"].append(
-                "Authenticated DocuSign contract signature evidence is required."
-            )
-        else:
-            result["requirements"]["contract_signed"] = True
-    else:
-        result["blocking_reasons"].append(
-            "Verified contract signature evidence is required."
+    try:
+        contract_signed_at = verified_signature_time(
+            msr,
+            CustomerSignatureEvidence.DocumentKind.CONTRACT,
         )
+    except ValidationError:
+        result["blocking_reasons"].append(
+            "Verified customer Contract signature evidence is required."
+        )
+    else:
+        result["requirements"]["contract_signed"] = True
 
     cancellation = ProjectEvidence.objects.filter(
         msr=msr,
@@ -88,7 +84,7 @@ def installation_readiness(project):
 
     # A legacy or unauthenticated signature date cannot satisfy the wait.
     if result["requirements"]["contract_signed"]:
-        fifth_day = contract.signed_at.astimezone(EASTERN).date() + timedelta(days=5)
+        fifth_day = contract_signed_at.astimezone(EASTERN).date() + timedelta(days=5)
         eligible_time = datetime.combine(fifth_day, time.min, tzinfo=EASTERN)
 
         if timezone.now().astimezone(EASTERN) >= eligible_time:

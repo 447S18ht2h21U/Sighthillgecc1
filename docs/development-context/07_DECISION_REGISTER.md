@@ -220,3 +220,32 @@ Comptroller-managed employee email and mobile phone registration,
 contact verification, and audited contact changes.
 
 Collect formatting corrections for consolidated implementation.
+
+
+## Native signing milestone decisions - December 10, 2026
+
+The owner approved the native electronic signing approach as the
+replacement development direction for external DocuSign signing.
+
+Commercial documents use separate individual signatures, captured
+through the shared signature interface.
+
+The original designated document signature areas should be used
+for final signed document presentation rather than redundant
+signature continuation pages.
+
+Prepopulate the printed signer names before review.
+Use the correct authorized GECC signer role.
+Apply authenticated server signing timestamps.
+Preserve consumer notices and required cancellation provisions.
+
+Apply these presentation principles to all eight customer-facing
+document classifications, adapting the original layouts as needed.
+
+Formatting Fix 12:
+Left justify confirmation checkboxes immediately beside their
+associated confirmation text.
+
+The owner requested consideration of a Git milestone after STEP 7410.
+Prepare a protected development checkpoint. Explicit commit and push
+authorization remains required.

@@ -607,6 +607,9 @@ class Document(Entity):
         COMPLETION_FINANCED = 'COMPLETION_FINANCED', 'Financed completion certificate'
 
         COMPLETION_NON_FINANCED = 'COMPLETION_NON_FINANCED', 'Non-financed completion certificate'
+        SCOPE_OF_WORK = ('SCOPE_OF_WORK', 'Project Scope of Work')
+        DEPOSIT_RECEIPT = ('DEPOSIT_RECEIPT', 'Deposit Receipt')
+        EXPEDITED_SERVICE = ('EXPEDITED_SERVICE', 'Request for Expedited Service')
 
     msr = models.ForeignKey(MSR, on_delete=models.PROTECT, related_name='documents')
 
@@ -9365,3 +9368,111 @@ class VeridianEmailOutcome(_ImmutableEmailRecord):
                 name="veridian_email_outcome_valid_state",
             ),
         ]
+
+
+
+# STEP 1907P-7370: Protected native signing session evidence.
+
+
+class NativeSigningSession(Entity):
+    """Immutable binding for a native document signing session."""
+
+    document = models.OneToOneField(
+        Document,
+        on_delete=models.PROTECT,
+        related_name="native_signing_session",
+    )
+
+    employee = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="native_signing_sessions",
+    )
+
+    binding = models.JSONField()
+    binding_sha256 = models.CharField(max_length=64)
+
+    def save(self, *args, **kwargs):
+        if type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Native signing session binding is immutable."
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Native signing sessions cannot be deleted."
+        )
+
+
+class NativeSigningSessionEvent(Entity):
+    """Private append-only evidence of a confirmed signing stage."""
+
+    session = models.ForeignKey(
+        NativeSigningSession,
+        on_delete=models.PROTECT,
+        related_name="events",
+    )
+
+    class Stage(models.TextChoices):
+        DOCUMENT_REVIEWED = "DOCUMENT_REVIEWED", "Document reviewed"
+        CUSTOMER_SIGNED = "CUSTOMER_SIGNED", "Customer signed"
+        GECC_SIGNED = "GECC_SIGNED", "GECC signed"
+        COMPLETED = "COMPLETED", "Completed"
+
+    stage = models.CharField(
+        max_length=32,
+        choices=Stage.choices,
+    )
+
+    sequence = models.PositiveIntegerField()
+    server_time = models.DateTimeField()
+    payload = models.JSONField()
+
+    previous_digest = models.CharField(max_length=64)
+    event_digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "sequence"],
+                name="native_session_sequence_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["session", "stage"],
+                name="native_session_stage_unique",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        sequence=1,
+                        stage="DOCUMENT_REVIEWED",
+                    )
+                    | models.Q(
+                        sequence=2,
+                        stage="CUSTOMER_SIGNED",
+                    )
+                    | models.Q(
+                        sequence=3,
+                        stage="GECC_SIGNED",
+                    )
+                    | models.Q(
+                        sequence=4,
+                        stage="COMPLETED",
+                    )
+                ),
+                name="native_session_stage_sequence_valid",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Native signing session events are immutable."
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Native signing session events cannot be deleted."
+        )

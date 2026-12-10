@@ -912,3 +912,61 @@ urlpatterns.append(
         name="installation-manager-coverage-assignments-7187",
     )
 )
+
+
+# STEP 1907P-7393: Protected native commercial signing.
+# The adapter requires an isolated development database.
+
+from core import native_commercial_signing_api_7392
+
+urlpatterns += [
+    path(
+        "api/native-commercial-signing/<uuid:package_id>/",
+        native_commercial_signing_api_7392.workspace,
+        name="native-commercial-workspace-7393",
+    ),
+    path(
+        "api/native-commercial-signing/<uuid:package_id>/documents/<uuid:document_id>/open/",
+        native_commercial_signing_api_7392.open_document,
+        name="native-commercial-open-7393",
+    ),
+    path(
+        "api/native-commercial-signing/<uuid:package_id>/documents/<uuid:document_id>/advance/",
+        native_commercial_signing_api_7392.advance_document,
+        name="native-commercial-advance-7393",
+    ),
+    path(
+        "api/native-commercial-signing/<uuid:package_id>/documents/<uuid:document_id>/complete/",
+        native_commercial_signing_api_7392.complete_document,
+        name="native-commercial-complete-7393",
+    ),
+    path(
+        "api/native-commercial-signing/<uuid:package_id>/documents/<uuid:document_id>/original/",
+        native_commercial_signing_api_7392.original_pdf,
+        name="native-commercial-original-7393",
+    ),
+    path(
+        "api/native-commercial-signing/<uuid:package_id>/documents/<uuid:document_id>/pages/<int:page_number>/",
+        native_commercial_signing_api_7392.original_page,
+        name="native-commercial-page-7393",
+    ),
+    path(
+        "api/native-commercial-signing/<uuid:package_id>/documents/<uuid:document_id>/signed/",
+        native_commercial_signing_api_7392.signed_pdf,
+        name="native-commercial-signed-7393",
+    ),
+]
+
+
+# STEP 1907P-7396: Read-only development signing inventory.
+from core.native_commercial_discovery_7395 import (
+    inventory as native_signing_inventory_7395,
+)
+
+urlpatterns += [
+    path(
+        "api/native-commercial-signing-inventory/",
+        native_signing_inventory_7395,
+        name="native-commercial-signing-inventory-7395",
+    ),
+]
