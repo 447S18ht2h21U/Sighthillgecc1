@@ -223,3 +223,23 @@ or final acceptance activity and preserve its evidence.
 
 No requirement has been waived.
 No production deployment has been authorized.
+
+
+<!-- 1907P-7348A CONTEXT CHECKPOINT -->
+
+## December 10, 2026 — Revised signing priority
+
+1. Existing foundation protection completed.
+2. Smartphone capture demonstrated on iPhone; Android pending.
+3. Complete signed PDF generation, permanent retention,
+   and retrieval as the primary objective.
+4. Integrate approved modified business process.
+5. Complete email distribution and Receipt issuance.
+6. Complete integrated acceptance, consolidated formatting,
+   and User Guide revision.
+
+The wider VERIDIAN Batch 5 User Guide and Batch 6 production
+readiness objectives remain active.
+
+OVHcloud infrastructure procurement may proceed independently.
+Do not activate live business transactions prematurely.

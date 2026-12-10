@@ -43,6 +43,10 @@ urlpatterns = [
     path('api/customer-duplicate-lookup/', customer_duplicate_lookup_5668.lookup),
 
     path('api/projects/<uuid:project_id>/adult-verification/', adult_customer_verification_5401.adult_verification),
+    path(
+        'api/projects/<uuid:project_id>/commercial-customer-representation/',
+        __import__('core.commercial_customer_representation_api_7338', fromlist=['record_commercial_customer_representation']).record_commercial_customer_representation,
+    ),
     path('api/projects/<uuid:project_id>/synthetic-signer/status/', synthetic_customer_signer_api_5414.status),
     path('api/projects/<uuid:project_id>/synthetic-signer/request/', synthetic_customer_signer_api_5414.request_authorization),
     path('api/projects/<uuid:project_id>/synthetic-signer/approve/', synthetic_customer_signer_api_5414.approve_authorization),

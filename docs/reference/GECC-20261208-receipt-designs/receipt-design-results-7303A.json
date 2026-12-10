@@ -1,0 +1,26 @@
+[
+    {
+        "document": "GECC-DEPOSIT-Receipt-Design-7303A.pdf",
+        "sha256": "f51d2abd737cf6f20b980ddc0487d1bfbac4effa7eb7f923b2867350b7cbebdc",
+        "pages": 1,
+        "contract_total": "16800.00",
+        "illustrative_received": "8400.00",
+        "illustrative_balance": "8400.00",
+        "contains_serial_numbers": false,
+        "fictional_preview_only": true,
+        "issued": false,
+        "emailed": false
+    },
+    {
+        "document": "GECC-FINAL-Receipt-Design-7303A.pdf",
+        "sha256": "dd209301cf03bdf0a2479046e33f6ad821a21f93d784c38b30ca58db2f216caa",
+        "pages": 1,
+        "contract_total": "16800.00",
+        "illustrative_received": "16800.00",
+        "illustrative_balance": "0.00",
+        "contains_serial_numbers": true,
+        "fictional_preview_only": true,
+        "issued": false,
+        "emailed": false
+    }
+]

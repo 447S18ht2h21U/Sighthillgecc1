@@ -1,0 +1,74 @@
+[
+  {
+    "kind": "AGREEMENT",
+    "filename": "GECC-AGREEMENT-Review-7308.pdf",
+    "sha256": "03d5e72bcecd93eaeba0d8fa7b81dea6fc86ec44f728577d156b09d20d189811",
+    "pages": 3,
+    "pa_visual_review": "PASS",
+    "owner_final_layout_acceptance": "PENDING",
+    "operational_activation": false
+  },
+  {
+    "kind": "SCOPE_OF_WORK",
+    "filename": "GECC-SCOPE_OF_WORK-Review-7308A.pdf",
+    "sha256": "f0f0ba5eb1ad7ba3646e7a83d15de882a850f3df536f3dc58f43f447a6f20407",
+    "pages": 2,
+    "pa_visual_review": "PASS",
+    "owner_final_layout_acceptance": "PENDING",
+    "operational_activation": false
+  },
+  {
+    "kind": "INVOICE",
+    "filename": "GECC-INVOICE-Review-7308.pdf",
+    "sha256": "f7582098a2d944cf05e8c62213ded5dab4607def348dddb9b1fd21a00871c573",
+    "pages": 1,
+    "pa_visual_review": "PASS",
+    "owner_final_layout_acceptance": "PENDING",
+    "operational_activation": false
+  },
+  {
+    "kind": "EXPEDITED_SERVICE",
+    "filename": "GECC-EXPEDITED_SERVICE-Review-7308.pdf",
+    "sha256": "5ca8d1d74cf4263f5c2d0be58d6b8c10cd139babe01bbca4bdecbecdf1c54aeb",
+    "pages": 1,
+    "pa_visual_review": "PASS",
+    "owner_final_layout_acceptance": "PENDING",
+    "operational_activation": false
+  },
+  {
+    "kind": "COMPLETION_FINANCED",
+    "filename": "GECC-COMPLETION_FINANCED-Review-7308.pdf",
+    "sha256": "e4edf9c36187b5d87f208310f75021f8a743672a61da6edc2439da54871e84b9",
+    "pages": 2,
+    "pa_visual_review": "PASS",
+    "owner_final_layout_acceptance": "PENDING",
+    "operational_activation": false
+  },
+  {
+    "kind": "COMPLETION_NON_FINANCED",
+    "filename": "GECC-COMPLETION_NON_FINANCED-Review-7308A.pdf",
+    "sha256": "8e08bd25a58545aa4a76b6a44971d2e787f20c85d1b14a80d094f4bb999a5ce0",
+    "pages": 1,
+    "pa_visual_review": "PASS",
+    "owner_final_layout_acceptance": "PENDING",
+    "operational_activation": false
+  },
+  {
+    "kind": "DEPOSIT_RECEIPT",
+    "filename": "GECC-DEPOSIT-Receipt-Design-7303A.pdf",
+    "sha256": "f51d2abd737cf6f20b980ddc0487d1bfbac4effa7eb7f923b2867350b7cbebdc",
+    "pages": 1,
+    "pa_visual_review": "PASS",
+    "owner_final_layout_acceptance": "APPROVED",
+    "operational_activation": false
+  },
+  {
+    "kind": "FINAL_RECEIPT",
+    "filename": "GECC-FINAL-Receipt-Design-7303A.pdf",
+    "sha256": "dd209301cf03bdf0a2479046e33f6ad821a21f93d784c38b30ca58db2f216caa",
+    "pages": 1,
+    "pa_visual_review": "PASS",
+    "owner_final_layout_acceptance": "APPROVED",
+    "operational_activation": false
+  }
+]

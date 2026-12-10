@@ -650,6 +650,131 @@ class Document(Entity):
 
 
 
+
+
+class NativeSignatureEvidence(Entity):
+    """Immutable native handwritten signature evidence."""
+
+    class SignerRole(models.TextChoices):
+        CUSTOMER = "CUSTOMER", "Customer"
+        GECC = "GECC", "GECC"
+        INSTALLATION_MANAGER = "INSTALLATION_MANAGER", "Installation Manager"
+
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.PROTECT,
+        related_name="native_signature_evidence",
+    )
+
+    msr = models.ForeignKey(
+        MSR,
+        on_delete=models.PROTECT,
+        related_name="native_signature_evidence",
+    )
+
+    authorization = models.ForeignKey(
+        "core.CustomerSignerAuthorization",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="native_signature_evidence",
+    )
+
+    signer_user = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="native_signatures",
+    )
+
+    captured_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="witnessed_native_signatures",
+    )
+
+    signer_role = models.CharField(
+        max_length=32,
+        choices=SignerRole.choices,
+    )
+
+    signer_name = models.CharField(max_length=250)
+    signer_email = models.EmailField(blank=True)
+
+    signature_strokes = models.JSONField()
+    signature_sha256 = models.CharField(max_length=64)
+    document_sha256 = models.CharField(max_length=64)
+    evidence_sha256 = models.CharField(max_length=64)
+
+    consent_version = models.CharField(max_length=40)
+    signed_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["document", "signer_role"],
+                name="native_signature_document_role_unique",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Native signature evidence is immutable."
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Native signature evidence cannot be deleted."
+        )
+
+
+class NativeSignedDocument(Entity):
+    """Immutable final PDF containing the verified native signatures."""
+
+    document = models.OneToOneField(
+        Document,
+        on_delete=models.PROTECT,
+        related_name="native_signed_document",
+    )
+
+    msr = models.ForeignKey(
+        MSR,
+        on_delete=models.PROTECT,
+        related_name="native_signed_documents",
+    )
+
+    assembled_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="assembled_native_signed_documents",
+    )
+
+    original_pdf_sha256 = models.CharField(max_length=64)
+    signed_pdf_sha256 = models.CharField(max_length=64)
+
+    filename = models.CharField(max_length=250)
+    signed_pdf = models.BinaryField()
+
+    signed_at = models.DateTimeField()
+
+    def save(self, *args, **kwargs):
+        if type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Native signed documents are immutable."
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Native signed documents cannot be deleted."
+        )
+
+
+
+
 class CustomerSignatureEvidence(Entity):
 
     """Immutable evidence of a verified customer or GECC signature."""
@@ -9045,3 +9170,198 @@ class EmployeeReportingRelationship(models.Model):
             "Employee reporting history cannot be deleted."
         )
 
+
+
+
+# Shared electronic document distribution - STEP 1907P-7318.
+# Sandbox storage foundation. No operational dispatch authority.
+
+import uuid as _email_uuid
+from django.db import models as _email_models
+from django.core.exceptions import ValidationError as _email_error
+
+
+class _ImmutableEmailRecord(_email_models.Model):
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise _email_error("Email records are immutable.")
+
+        if kwargs.get("force_update"):
+            raise _email_error("Email records cannot be updated.")
+
+        kwargs["force_insert"] = True
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise _email_error("Email records cannot be deleted.")
+
+
+class VeridianEmailIntent(_ImmutableEmailRecord):
+
+    id = _email_models.UUIDField(
+        primary_key=True,
+        default=_email_uuid.uuid4,
+        editable=False,
+    )
+
+    project = _email_models.ForeignKey(
+        "Project",
+        on_delete=_email_models.PROTECT,
+        related_name="veridian_email_intents",
+    )
+
+    msr = _email_models.ForeignKey(
+        "MSR",
+        on_delete=_email_models.PROTECT,
+        related_name="veridian_email_intents",
+    )
+
+    requested_by = _email_models.ForeignKey(
+        "User",
+        on_delete=_email_models.PROTECT,
+        related_name="veridian_email_requests",
+    )
+
+    package_id = _email_models.CharField(max_length=128)
+    document_kind = _email_models.CharField(max_length=40)
+    recipient = _email_models.EmailField(max_length=254)
+    sender = _email_models.EmailField(max_length=254)
+    subject = _email_models.CharField(max_length=200)
+
+    idempotency_key = _email_models.CharField(
+        max_length=64,
+        unique=True,
+    )
+
+    raw_sha256 = _email_models.CharField(max_length=64)
+    raw_message = _email_models.BinaryField()
+    attachment_manifest = _email_models.JSONField()
+
+    sandbox_only = _email_models.BooleanField(default=True)
+
+    created_at = _email_models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        constraints = [
+            _email_models.UniqueConstraint(
+                fields=[
+                    "project", "msr", "package_id",
+                    "document_kind", "recipient",
+                ],
+                name="veridian_email_package_recipient_unique",
+            ),
+            _email_models.CheckConstraint(
+                condition=_email_models.Q(sandbox_only=True),
+                name="veridian_email_intent_sandbox_only",
+            ),
+            _email_models.CheckConstraint(
+                condition=_email_models.Q(
+                    recipient="doug@sighthill.net",
+                    sender="service@sighthill.net",
+                ),
+                name="veridian_email_restricted_addresses",
+            ),
+            _email_models.CheckConstraint(
+                condition=_email_models.Q(
+                    document_kind__in=[
+                        "COMMERCIAL_PACKAGE",
+                        "EXPEDITED_SERVICE_REQUEST",
+                        "COMPLETION_FINANCED",
+                        "COMPLETION_NON_FINANCED",
+                        "DEPOSIT_RECEIPT",
+                        "FINAL_RECEIPT",
+                    ]
+                ),
+                name="veridian_email_supported_package",
+            ),
+        ]
+
+
+class VeridianEmailAttempt(_ImmutableEmailRecord):
+
+    id = _email_models.UUIDField(
+        primary_key=True,
+        default=_email_uuid.uuid4,
+        editable=False,
+    )
+
+    intent = _email_models.OneToOneField(
+        VeridianEmailIntent,
+        on_delete=_email_models.PROTECT,
+        related_name="submission_attempt",
+    )
+
+    claimed_at = _email_models.DateTimeField(
+        auto_now_add=True
+    )
+
+    raw_sha256 = _email_models.CharField(max_length=64)
+
+    simulated = _email_models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            _email_models.CheckConstraint(
+                condition=_email_models.Q(simulated=True),
+                name="veridian_email_attempt_simulated_only",
+            ),
+        ]
+
+
+class VeridianEmailOutcome(_ImmutableEmailRecord):
+
+    id = _email_models.UUIDField(
+        primary_key=True,
+        default=_email_uuid.uuid4,
+        editable=False,
+    )
+
+    attempt = _email_models.OneToOneField(
+        VeridianEmailAttempt,
+        on_delete=_email_models.PROTECT,
+        related_name="submission_outcome",
+    )
+
+    status = _email_models.CharField(max_length=32)
+
+    provider_message_id = _email_models.CharField(
+        max_length=512,
+        null=True,
+        blank=True,
+    )
+
+    recorded_at = _email_models.DateTimeField(
+        auto_now_add=True
+    )
+
+    simulated = _email_models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            _email_models.CheckConstraint(
+                condition=_email_models.Q(simulated=True),
+                name="veridian_email_outcome_simulated_only",
+            ),
+            _email_models.CheckConstraint(
+                condition=(
+                    (
+                        _email_models.Q(
+                            status="SIMULATED_ACCEPTED",
+                            provider_message_id__isnull=False,
+                        )
+                        & ~_email_models.Q(provider_message_id="")
+                    )
+                    | _email_models.Q(
+                        status="SIMULATED_UNCERTAIN",
+                        provider_message_id__isnull=True,
+                    )
+                ),
+                name="veridian_email_outcome_valid_state",
+            ),
+        ]

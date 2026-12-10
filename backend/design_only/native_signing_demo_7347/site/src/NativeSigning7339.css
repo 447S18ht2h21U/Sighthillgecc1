@@ -1,0 +1,160 @@
+:root {
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  color: #142B3B;
+  background: #F7F8F5;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.native-signing-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 16px 24px;
+}
+
+.native-brand {
+  background: #142B3B;
+  color: white;
+  padding: 20px;
+  margin: 0 -16px 16px;
+  text-align: center;
+}
+
+.native-brand h1 {
+  font-size: 26px;
+  letter-spacing: 3px;
+  margin: 0 0 8px;
+}
+
+.native-brand p {
+  font-size: 13px;
+  margin: 0;
+}
+
+.native-test-notice {
+  background: #FFDC91;
+  border: 1px solid #C39A58;
+  padding: 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.native-document,
+.native-confirmations,
+.native-signature-section,
+.native-success {
+  background: white;
+  border: 1px solid #829DAA;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.native-signing-page h2 {
+  font-size: 19px;
+  margin: 0 0 12px;
+}
+
+.native-signing-page h3 {
+  font-size: 16px;
+}
+
+.native-signing-page p {
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+.native-confirmations label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  line-height: 1.4;
+}
+
+.native-confirmations input {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  accent-color: #087F75;
+}
+
+.native-signature-pad {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1000 / 320;
+  border: 2px solid #829DAA;
+  border-radius: 6px;
+  background: #FFFFFF;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+
+.native-signature-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.native-signing-page button {
+  min-height: 48px;
+  padding: 12px 18px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.native-primary {
+  width: 100%;
+  color: white;
+  background: #087F75;
+  border: 1px solid #087F75;
+}
+
+.native-secondary {
+  color: #142B3B;
+  background: #F7F8F5;
+  border: 1px solid #829DAA;
+}
+
+.native-signing-page button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.native-success {
+  border: 2px solid #087F75;
+}
+
+.native-success h2 {
+  color: #087F75;
+}
+
+.native-help {
+  color: #526773;
+  text-align: center;
+}
+
+.native-signing-page footer {
+  padding: 20px 0;
+  font-size: 12px;
+  text-align: center;
+}

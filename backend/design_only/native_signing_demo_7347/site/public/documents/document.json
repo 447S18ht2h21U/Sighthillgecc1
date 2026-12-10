@@ -1,0 +1,18 @@
+{
+  "documentId": "FICTIONAL-AGREEMENT-7346",
+  "documentName": "Project Agreement",
+  "version": "1.0",
+  "projectNumber": "DEMO-7346",
+  "customerName": "Fictional Customer",
+  "installationAddress": "123 Demonstration Lane, Baltimore, MD 21201",
+  "geccSignerName": "Fictional GECC Representative",
+  "pdfUrl": "/documents/fictional-agreement-7346.pdf",
+  "sha256": "fa2d8daf98607600300c757d23af17f014c285014a2cbce83375012e7252133d",
+  "pages": [
+    {
+      "number": 1,
+      "url": "/documents/agreement-page-1.png"
+    }
+  ],
+  "fictional": true
+}

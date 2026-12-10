@@ -1,0 +1,58 @@
+[
+  {
+    "filename": "GECC DEPOSIT Receipt 20261107v5.pdf",
+    "bytes": 139424,
+    "sha256": "41BBF7A15274B169560811DC0261906F3E71F1924A63BD1907D8066E727F2B3E",
+    "classification": "OWNER_REFERENCE",
+    "operationally_approved": false
+  },
+  {
+    "filename": "GECC Expedite Service Request 20261107v3.pdf",
+    "bytes": 77046,
+    "sha256": "03BCCF70BEE61171A083FAE86EC63ABA0BD138F62DC784C1CBC9B9AF8D2152FD",
+    "classification": "OWNER_REFERENCE",
+    "operationally_approved": false
+  },
+  {
+    "filename": "GECC FINAL Receipt 20261107v5.pdf",
+    "bytes": 139231,
+    "sha256": "3E771B53EC453E029D881D2A521AE39A3372407EDDA705F065728C8D52F8ABAC",
+    "classification": "OWNER_REFERENCE",
+    "operationally_approved": false
+  },
+  {
+    "filename": "GECC FINANCED Completion Certificate 20261107v4.pdf",
+    "bytes": 195944,
+    "sha256": "C3D6872295AF189A5F0B2421DF5DAB7FF9B8432BAC0F6374065CD9214FACB531",
+    "classification": "OWNER_REFERENCE",
+    "operationally_approved": false
+  },
+  {
+    "filename": "GECC Invoice 20261107v4(2).pdf",
+    "bytes": 157380,
+    "sha256": "8665F93C928F146BC3371DEC7153ADA731F39493BE00B240D6B610C9E5BFEB6E",
+    "classification": "OWNER_REFERENCE",
+    "operationally_approved": false
+  },
+  {
+    "filename": "GECC NOT-FINANCED Completion Certificate 20261107v4.pdf",
+    "bytes": 135089,
+    "sha256": "0BF18CD7721C23A43DDEA950C55A3CBAC1609DCDBC350F0C166CF393C549F9FC",
+    "classification": "OWNER_REFERENCE",
+    "operationally_approved": false
+  },
+  {
+    "filename": "GECC Project Scope of Work 20261107v4.pdf",
+    "bytes": 173027,
+    "sha256": "AE5373FCDD79F5A1A0D0F0BCE0C62E6312B212F583BD1BC43A88C4211EF46E13",
+    "classification": "OWNER_REFERENCE",
+    "operationally_approved": false
+  },
+  {
+    "filename": "GECC Project SOW Agreement Maryland 20261107v2(2).pdf",
+    "bytes": 181666,
+    "sha256": "2AD6DD5085F2DE012A51A3B77E902DA631A6812C9F322BFD8B6055A915E078BD",
+    "classification": "OWNER_REFERENCE",
+    "operationally_approved": false
+  }
+]

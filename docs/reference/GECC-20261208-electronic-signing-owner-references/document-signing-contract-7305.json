@@ -1,0 +1,128 @@
+{
+  "step": "1907P-7305",
+  "status": "BUSINESS_DESIGN_CONTRACT",
+  "decision_date": "2026-12-08",
+  "shared_signing_engine": true,
+  "operational_activation": false,
+  "legal_review_complete": false,
+  "documents": [
+    {
+      "kind": "AGREEMENT",
+      "customer_signature": true,
+      "gecc_signer_role": "SALES_ASSOCIATE",
+      "independent_release_approval_required": true,
+      "template_changes": [
+        "Replace preprinted executive signer with authorized GECC representative",
+        "Populate actual authorized employee name and signing date",
+        "Correct payment timing paragraph reference",
+        "Review cancellation provisions and delegated signing eligibility",
+        "Reconcile corporate identity and approved contact information"
+      ]
+    },
+    {
+      "kind": "SCOPE_OF_WORK",
+      "customer_signature": true,
+      "gecc_signer_role": "SALES_ASSOCIATE",
+      "independent_release_approval_required": true,
+      "template_changes": [
+        "Replace Installation Manager signature with authorized GECC representative",
+        "Populate actual authorized employee name and signing date",
+        "Correct section numbering",
+        "Preserve applicable customer installation date acknowledgment",
+        "Clarify equipment identification and Receipt references"
+      ]
+    },
+    {
+      "kind": "INVOICE",
+      "customer_package_acknowledgment": true,
+      "gecc_signer_role": "SALES_ASSOCIATE",
+      "independent_release_approval_required": true,
+      "template_changes": [
+        "Bind exact Invoice to commercial signing package",
+        "Retain explicit customer acknowledgment",
+        "Clarify equipment identification and Receipt references",
+        "Reconcile approved company contact information"
+      ]
+    },
+    {
+      "kind": "EXPEDITED_SERVICE_REQUEST",
+      "customer_signature": true,
+      "customer_reason_required": true,
+      "installation_manager_decision_required": true,
+      "comptroller_decision_required": true,
+      "automatic_legal_waiver": false,
+      "automatic_installation_authorization": false,
+      "template_changes": [
+        "Preserve customer explanation in own words",
+        "Preserve both independent management decisions",
+        "Bind decision identities and timestamps",
+        "Preserve applicable statutory protections"
+      ]
+    },
+    {
+      "kind": "FINANCED_COMPLETION_CERTIFICATE",
+      "customer_signature": true,
+      "gecc_signer_role": "INSTALLATION_MANAGER",
+      "technician_completion_report_required": true,
+      "independent_inspection_required": true,
+      "customer_discussion_required": true,
+      "customer_survey_required": true,
+      "template_changes": [
+        "Add explicit Installation Manager signature, printed name and date",
+        "Bind manager signature to inspection and customer discussion",
+        "Retain all three customer survey questions",
+        "Support Yes, No and Declined responses",
+        "Remove unintended blank continuation page",
+        "Obtain lender and legal review of funding and release provisions"
+      ]
+    },
+    {
+      "kind": "NON_FINANCED_COMPLETION_CERTIFICATE",
+      "customer_signature": true,
+      "gecc_signer_role": "INSTALLATION_MANAGER",
+      "technician_completion_report_required": true,
+      "independent_inspection_required": true,
+      "customer_discussion_required": true,
+      "customer_survey_required": true,
+      "template_changes": [
+        "Add explicit Installation Manager signature, printed name and date",
+        "Bind manager signature to inspection and customer discussion",
+        "Retain all three customer survey questions",
+        "Support Yes, No and Declined responses"
+      ]
+    },
+    {
+      "kind": "DEPOSIT_RECEIPT",
+      "customer_signature": false,
+      "issuing_role": "COMPTROLLER",
+      "independent_bank_verification_required": true,
+      "serial_numbers_permitted": false,
+      "customer_survey": false,
+      "visual_design_approved": true,
+      "design_reference": "GECC-DEPOSIT-Receipt-Design-7303A.pdf"
+    },
+    {
+      "kind": "FINAL_RECEIPT",
+      "customer_signature": false,
+      "issuing_role": "COMPTROLLER",
+      "independent_bank_verification_required": true,
+      "verified_full_payment_required": true,
+      "completion_prerequisites_required": true,
+      "verified_installed_serial_numbers_required": true,
+      "customer_survey": false,
+      "visual_design_approved": true,
+      "design_reference": "GECC-FINAL-Receipt-Design-7303A.pdf"
+    }
+  ],
+  "survey_questions": [
+    "Did we clean up after our work?",
+    "Were we professional?",
+    "Would you refer us to a friend?"
+  ],
+  "survey_negative_response_executive_notification": true,
+  "negative_survey_alone_blocks_completion": false,
+  "signed_pdf_retention_before_distribution": true,
+  "historical_documents_immutable": true,
+  "production_signing_authorized": false,
+  "production_email_authorized": false
+}

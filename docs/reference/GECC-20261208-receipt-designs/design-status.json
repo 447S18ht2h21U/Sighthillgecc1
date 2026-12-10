@@ -1,0 +1,16 @@
+{
+  "step": "1907P-7304",
+  "visual_review": "PASS",
+  "operational_activation": false,
+  "receipt_survey": false,
+  "normal_layout_pages": 1,
+  "status": "DESIGN_BASELINE",
+  "final_serial_numbers": true,
+  "deposit_serial_numbers": false,
+  "owner_approved_general_design": true,
+  "refined_layout_owner_acceptance": "APPROVED",
+  "fictional_preview_only": true,
+  "continuation_pages_permitted": true,
+  "owner_acceptance_date": "2026-12-08",
+  "owner_acceptance_step": "1907P-7305"
+}

@@ -191,3 +191,32 @@ The Batch 4F exact Git file inventory requires separate
 explicit owner authorization.
 
 No production deployment authorization exists.
+
+
+<!-- 1907P-7348A CONTEXT CHECKPOINT -->
+
+## December 10, 2026 — Approved signing decisions
+
+One overview screen per signing session.
+Individual document review and signing screens.
+Universal signing screen format across all documents.
+Fresh individual signatures for each document.
+Retain completed documents independently.
+
+Customer identity and authorized GECC employee identity
+automatically populated from authoritative records.
+
+Expedited request reason personally entered by customer.
+Independent Installation Manager and Comptroller approvals
+remain mandatory.
+
+Receipt signatures do not replace independent bank verification.
+Final Receipt does not waive warranty rights or certify quality.
+
+Apply applicable E-SIGN Act requirements.
+
+Proposed production readiness enhancement:
+Comptroller-managed employee email and mobile phone registration,
+contact verification, and audited contact changes.
+
+Collect formatting corrections for consolidated implementation.

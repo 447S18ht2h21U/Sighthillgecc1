@@ -133,16 +133,14 @@ def record_customer_representation(actor, record, customer, adult_evidence):
 
     project = record.project
 
-    if not actor.is_active or actor.role not in {
-        Role.SALES_MANAGER, Role.COMPTROLLER
-    }:
+    if (
+        not actor.is_active
+        or actor.role != Role.SALES_ASSOCIATE
+        or project.sales_associate_id != actor.pk
+    ):
         raise ValidationError(
-            "An authorized Sales Manager or Comptroller is required."
-        )
-
-    if actor.role == Role.SALES_MANAGER and project.reviewer_id != actor.pk:
-        raise ValidationError(
-            "The assigned Sales Manager must prepare this signing review."
+            "Only the assigned Sales Associate may record "
+            "the customer's authority representation."
         )
 
     synthetic = adult_evidence.action == SYNTHETIC_ACTION
@@ -244,11 +242,11 @@ def validate_plan_customer_representation(plan):
         pk=event_id,
         action=action,
         entity_id=project.pk,
-        actor_id=plan.created_by_id,
+        actor_id=project.sales_associate_id,
     ).first()
 
     expected = representation_payload(
-        plan.msr, customer, plan.created_by_id, adult_id, synthetic
+        plan.msr, customer, project.sales_associate_id, adult_id, synthetic
     )
 
     if (
@@ -330,15 +328,45 @@ def prepare(actor, msr_id, data):
                     "A different signer requires separately verified evidence."
                 )
 
-    if group == 'COMMERCIAL' and data.get('customer_authority_confirmed') is True:
-        customer_representation = record_customer_representation(
-            actor, record, customer, adult_evidence
+    if group == 'COMMERCIAL':
+        if data.get('customer_authority_confirmed') is not True:
+            raise ValidationError(
+                "The assigned Sales Associate's customer authority "
+                "representation must be recorded before signing review."
+            )
+
+        from .models import AuditEvent
+        from .adult_customer_verification_5401 import SYNTHETIC_ACTION
+
+        synthetic = adult_evidence.action == SYNTHETIC_ACTION
+        representation_action = (
+            SYNTHETIC_REPRESENTATION_ACTION
+            if synthetic else REPRESENTATION_ACTION
         )
+
+        expected_representation = representation_payload(
+            record, customer, project.sales_associate_id,
+            adult_evidence.pk, synthetic
+        )
+
+        customer_representation = AuditEvent.objects.filter(
+            action=representation_action,
+            entity_id=project.pk,
+            actor_id=project.sales_associate_id,
+            payload=expected_representation,
+        ).order_by("-sequence").first()
+
+        if customer_representation is None:
+            raise ValidationError(
+                "The assigned Sales Associate must record "
+                "the customer's authority representation first."
+            )
+
         authority = (
             'SYNTHETIC TEST ONLY - fictional signing authority confirmation.'
-            if adult_evidence.action == 'customer.synthetic_adult_test_evidence'
-            else 'Customer represents that they have authority to sign the Contract. '
-                 'This is not independent verification of legal ownership.'
+            if synthetic else
+            'Customer represents that they have authority to sign the Contract. '
+            'This is not independent verification of legal ownership.'
         )
     else:
         customer_authorization = require_approved_customer_signer(

@@ -361,3 +361,29 @@ are not authorized Git milestone content.
 Reuse accepted business data in disposable memory.
 Do not regenerate accepted accounting history merely
 to perform presentation verification.
+
+
+<!-- 1907P-7348A CONTEXT CHECKPOINT -->
+
+## December 10, 2026 — Native signing reuse
+
+frontend/src/NativeSignaturePad7339.tsx
+    Reusable handwritten pointer-based capture.
+
+frontend/src/NativeDocumentSigning7336.tsx
+    Individual document review and sequential signing.
+
+frontend/src/NativeDocumentSigning7346.css
+    Document identification and review presentation.
+
+backend/core/native_signed_pdf_7345.py
+    Signature validation and PDF rendering.
+
+backend/design_only/native_signing_demo_7347/
+    Preserved isolated smartphone-to-PDF development harness.
+    Integration acceptance outstanding.
+
+Reuse existing native signature models and migrations.
+Reuse existing email preparation, SES submission,
+email lifecycle, and authorization services.
+Do not recreate accepted focused tests unnecessarily.
