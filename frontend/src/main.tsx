@@ -7,6 +7,7 @@ import { ForecastEstimateManagement6200 } from './ForecastEstimateManagement6200
 import { ManagementProjectFinance6214 } from './ManagementProjectFinance6214';
 import { CompensationPlans6170 } from './CompensationPlans6170';
 import { FinancialManagementHome6113 } from './FinancialManagementHome6113';
+import { NativeInstallationAssignment7424 } from './NativeInstallationAssignment7424';
 import { InstallationReadinessWorklist5981 } from './InstallationReadinessWorklist5981';
 import { UnifiedInstallationSchedule5979 } from './UnifiedInstallationSchedule5979';
 import { InstallationManagerHome5968 } from './InstallationManagerHome5968';
@@ -587,6 +588,12 @@ function App(){
       <header><div className="brand">VERIDIAN <span>Business Operations &amp; Management System</span></div><div>{user.username} <span className="badge">{user.role.replaceAll('_',' ')}</span><button className="quiet" onClick={()=>void run(async()=>{await api('logout/','POST',{});setUser(null);setSelected(null);setInstallationFocusId(null);setPanel('projects');})}>Sign out</button></div></header>
       <main className="financial-page-6104">
         {error&&<div role="alert" className="error">{error}</div>}
+
+        <NativeInstallationAssignment7424
+          key={user.id+':native-installation-assignment'}
+          api={api}
+          actorRole={user.role}
+        />
 
         <FinancialManagementHome6113
           key={user.id}
@@ -1441,8 +1448,8 @@ function App(){
         setPanel('installation');
       }}
       onSchedule={id=>{
-        setInstallationFictionalFocus6816(id);
-        setInstallationTask5968('scheduling');
+        setInstallationFictionalFocus6816('');
+        setInstallationTask5968('readiness');
         setAssignmentProject5971('');
         setAssignmentDate5971('');
         setScheduleTab5968('dates');

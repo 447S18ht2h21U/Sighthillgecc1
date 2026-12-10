@@ -6,6 +6,11 @@ Installation Manager assignment history exists.
 """
 
 from django.conf import settings
+
+from rest_framework.exceptions import (
+    PermissionDenied,
+    ValidationError,
+)
 from django.db.models import F, Q, Subquery
 
 from .models import (
@@ -28,6 +33,85 @@ def sandbox_assignment_environment():
         and database.get("ENGINE")
             == "django.db.backends.sqlite3"
     )
+
+
+def verified_native_assignment_projects(actor):
+
+    from .documents import canonical_hash
+
+    from .native_installation_handoff_7417 import (
+        ACTION,
+        matching_verification,
+        native_context,
+    )
+
+    from .native_signing_storage_7365 import (
+        require_development_isolation,
+    )
+
+    try:
+        require_development_isolation()
+    except (PermissionDenied, ValidationError):
+        return []
+
+    candidates = InstallationManagerAssignment.objects.filter(
+        installation_manager_id=actor.pk,
+        ended_at__isnull=True,
+        ended_by__isnull=True,
+        end_reason="",
+        sandbox_only=True,
+        msr_id=F("project__current_approved_id"),
+        msr__project_id=F("project_id"),
+        msr__status="APPROVED",
+        project__pending_id__isnull=True,
+        release_package__plan__msr_id=F("msr_id"),
+        release_package__plan__group="NATIVE_COMMERCIAL",
+        review_event__entity_id=F("project_id"),
+        review_event__action=ACTION,
+        review_event__payload__decision="COMPLETED",
+        review_event__payload__documents_verified=True,
+    ).select_related(
+        "project",
+        "project__current_approved",
+        "release_package",
+        "review_event",
+        "review_event__actor",
+    )
+
+    verified = []
+
+    for assignment in candidates:
+
+        try:
+
+            reviewer = assignment.review_event.actor
+
+            _, package, completion, binding = native_context(
+                reviewer,
+                assignment.project,
+            )
+
+            event = matching_verification(
+                assignment.project,
+                binding,
+            )
+
+            if (
+                event is not None
+                and event.pk == assignment.review_event_id
+                and package.pk == assignment.release_package_id
+                and assignment.review_event.payload.get(
+                    "binding_digest"
+                ) == canonical_hash(binding)
+                and completion["commercial_signing_verified"] is True
+                and completion["installation_authorized"] is False
+            ):
+                verified.append(assignment.project_id)
+
+        except (PermissionDenied, ValidationError):
+            continue
+
+    return verified
 
 
 def permanent_installation_manager_scope(actor):
@@ -99,6 +183,12 @@ def permanent_installation_manager_scope(actor):
             pk__in=Subquery(
                 current.values("project_id")
             )
+        )
+
+    if sandbox_assignment_environment():
+
+        allowed |= Q(
+            pk__in=verified_native_assignment_projects(actor)
         )
 
     return projects.filter(allowed).distinct()

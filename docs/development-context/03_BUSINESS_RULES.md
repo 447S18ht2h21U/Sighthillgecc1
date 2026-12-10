@@ -1074,3 +1074,23 @@ employee scope and independent approval controls.
 
 Deposit and Final Receipt acknowledgments must not constitute
 installation quality acceptance or waiver of customer rights.
+
+
+---
+
+## Development checkpoint 1907P-7459 - 2026-12-10
+
+### Commercial handoff and installation readiness
+
+- Recognize only verified native commercial completion bound to the current approved MSR.
+- One active Installation Manager assignment per project.
+- Reassignment requires an authorized executive and a recorded reason.
+- Previous Installation Manager access is revoked.
+- Cancellation review is retained with the exact signed Contract and commercial completion fingerprint.
+- The Comptroller records the native cancellation review.
+- Manual attestation does not constitute independent authentication of the underlying evidence.
+- Existing Maryland development calculations distinguish five and seven business days by verified customer age category.
+- Respect the later applicable cancellation and installation waiting-period requirements.
+- Actual legal applicability and notice requirements remain subject to production legal review.
+- Provisional dates do not authorize scheduling or installation.
+- Existing independent customer payment verification remains required.

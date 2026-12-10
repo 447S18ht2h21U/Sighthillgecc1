@@ -11,7 +11,7 @@ from .models import (
 )
 from rest_framework.exceptions import ValidationError
 from .installation_eligibility import (
-    parse_verified_cancellation_deadline,
+    cancellation_deadline,
     verified_signature_time,
 )
 from .rules import EASTERN
@@ -61,26 +61,23 @@ def installation_readiness(project):
     else:
         result["requirements"]["contract_signed"] = True
 
-    cancellation = ProjectEvidence.objects.filter(
-        msr=msr,
-        kind="CANCELLATION_DEADLINE",
-    ).order_by("-created_at", "-id").first()
-
-    if cancellation and cancellation.data.get("verified") is True and cancellation.data.get("deadline"):
-        try:
-            deadline = parse_verified_cancellation_deadline(cancellation.data["deadline"])
-        except ValidationError:
-            deadline = None
-        if deadline is None:
-            result["blocking_reasons"].append("Valid cancellation deadline with UTC offset is required.")
-        elif timezone.now().astimezone(EASTERN) >= deadline:
+    try:
+        deadline = cancellation_deadline(msr)
+    except ValidationError as exc:
+        detail = exc.detail
+        if isinstance(detail, (list, tuple)):
+            result["blocking_reasons"].extend(
+                str(item) for item in detail
+            )
+        else:
+            result["blocking_reasons"].append(str(detail))
+    else:
+        if timezone.now().astimezone(EASTERN) >= deadline:
             result["requirements"]["cancellation_complete"] = True
         else:
-            result["blocking_reasons"].append("Cancellation deadline has not expired.")
-    else:
-        result["blocking_reasons"].append(
-            "Verified cancellation deadline evidence is required."
-        )
+            result["blocking_reasons"].append(
+                "Cancellation deadline has not expired."
+            )
 
     # A legacy or unauthenticated signature date cannot satisfy the wait.
     if result["requirements"]["contract_signed"]:

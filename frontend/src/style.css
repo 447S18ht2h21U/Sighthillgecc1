@@ -3910,3 +3910,31 @@ button:focus-visible {
 }
 
 /* END SMARTPHONE WORKFORM CORRECTION 7242 */
+
+
+/* Step 1907P-7452: Preserve amber outstanding status. */
+.installation-readiness-worklist-5981
+button.readiness-summary-card-5981.readiness-summary-blocked-5981 {
+  background: #E9B557 !important;
+  color: #142B3B !important;
+  border-color: #C39A58;
+}
+
+.installation-readiness-worklist-5981
+button.readiness-summary-card-5981.readiness-summary-blocked-5981 strong,
+.installation-readiness-worklist-5981
+button.readiness-summary-card-5981.readiness-summary-blocked-5981 span,
+.installation-readiness-worklist-5981
+button.readiness-summary-card-5981.readiness-summary-blocked-5981 small {
+  color: #142B3B !important;
+}
+
+.installation-readiness-worklist-5981
+button.readiness-summary-card-5981.readiness-summary-blocked-5981:hover,
+.installation-readiness-worklist-5981
+button.readiness-summary-card-5981.readiness-summary-blocked-5981.selected {
+  background: #D99B39 !important;
+  outline: 2px solid #142B3B;
+  outline-offset: 2px;
+}
+

@@ -258,3 +258,19 @@ retention, remains a development requirement.
 Protect original source fingerprints and recovery backups.
 Stop on failures and correct the verified cause.
 Git staging, commits and pushes require the established approval gates.
+
+
+---
+
+## Development checkpoint 1907P-7459 - 2026-12-10
+
+### Development and presentation controls
+
+- Preserve Accelerated Protected Batch Development and the Seven Development Rules.
+- Follow The 5 Rules for employee-facing presentation.
+- Verify actual frontend behavior rather than treating compilation as visual acceptance.
+- Reuse existing warning classification to avoid conflicts with global button styles.
+- Validate timezone-aware timestamps and calendar dates before presentation.
+- Do not infer installation authority from a provisional calculation.
+- Preserve database isolation, recovery backups and explicit Git approval gates.
+- Avoid unnecessary repetition of accepted tests.

@@ -249,3 +249,21 @@ associated confirmation text.
 The owner requested consideration of a Git milestone after STEP 7410.
 Prepare a protected development checkpoint. Explicit commit and push
 authorization remains required.
+
+
+---
+
+## Development checkpoint 1907P-7459 - 2026-12-10
+
+### Development checkpoint decisions
+
+- Retain the approved amber Outstanding requirements tile and teal Ready to schedule tile.
+- Keep project identity before the employee task and action.
+- Present detailed outstanding requirements together in the readiness workspace.
+- Use a short Home notification directing the employee to readiness review.
+- Display verified Contract timestamps and provisional dates accurately.
+- Hide unavailable native scheduling navigation.
+- Preserve historical scheduling review controls pending historical navigation acceptance.
+- Reuse existing cancellation evidence architecture without new migrations.
+- User agreed to close the presentation correction batch and prepare a Git milestone.
+- Exact Git inventory approval remains required before committing or pushing.

@@ -90,6 +90,20 @@ def verified_signature_time(msr, document_kind):
 
 
 def cancellation_deadline(msr):
+    # Native commercial evidence is not legal cancellation evidence.
+    # Keep normal scheduling and eligibility closed until the exact
+    # native transaction and notice evidence reader is connected.
+    from .models import ReleasePackage
+
+    if ReleasePackage.objects.filter(
+        plan__msr_id=msr.pk,
+        plan__group="NATIVE_COMMERCIAL",
+    ).exists():
+        raise ValidationError(
+            "Native cancellation and scheduling verification "
+            "must be completed before scheduling."
+        )
+
     evidence = ProjectEvidence.objects.filter(
         msr=msr,
         kind='CANCELLATION_DEADLINE',

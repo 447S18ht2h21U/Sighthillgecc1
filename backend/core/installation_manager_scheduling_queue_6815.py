@@ -59,6 +59,7 @@ def scheduling_queue(actor):
             "project",
             "project__customer",
             "project__current_approved",
+            "release_package__plan",
         )
         .order_by("project__code", "pk")
     )
@@ -98,6 +99,61 @@ def scheduling_queue(actor):
             "payment_ready": None,
             "scheduling_available": False,
         }
+
+        if assignment.release_package.plan.group == "NATIVE_COMMERCIAL":
+
+            from .installation_readiness import installation_readiness
+            from .native_signing_storage_7365 import (
+                require_development_isolation,
+            )
+
+            try:
+
+                require_development_isolation()
+
+                readiness = installation_readiness(project)
+
+                requirements = readiness["requirements"]
+
+                blockers = [
+                    str(reason)
+                    for reason in readiness["blocking_reasons"]
+                ]
+
+                item.update({
+                    "status": "ACTION_REQUIRED",
+                    "payment_ready": bool(
+                        requirements["deposit_verified"]
+                    ),
+                    "scheduling_available": False,
+                    "earliest_installation_date": None,
+                    "installation_authorized": False,
+                    "message": (
+                        "Commercial signing is complete. "
+                        "Review the installation requirements. "
+                        + " ".join(blockers)
+                        + " Scheduling remains unavailable until "
+                          "native cancellation and scheduling "
+                          "controls are connected."
+                    ),
+                })
+
+            except (PermissionDenied, ValidationError):
+
+                item.update({
+                    "status": "REVIEW_REQUIRED",
+                    "message": (
+                        "Review the assigned project. "
+                        "Current installation requirements "
+                        "could not be verified."
+                    ),
+                })
+
+            tasks.append(item)
+
+            # Native projects must never enter the historical
+            # DocuSign-dependent fictional appointment path.
+            continue
 
         try:
             appointment = existing_appointment(project)

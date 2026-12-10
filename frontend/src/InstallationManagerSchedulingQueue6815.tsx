@@ -147,7 +147,7 @@ export function InstallationManagerSchedulingQueue6815({
       </div>}
 
     {!loading && !error && schedulingTasks.length === 0 &&
-      <p>No newly assigned fictional projects await scheduling.</p>}
+      <p>No newly assigned projects await scheduling.</p>}
 
     {!loading && !error && schedulingTasks.map(task =>
       <article key={task.assignment_id}
@@ -159,24 +159,25 @@ export function InstallationManagerSchedulingQueue6815({
           marginBottom: 12,
         }}>
 
-        <div style={{
-          background: '#E9B85C',
-          color: '#142B3B',
-          fontWeight: 700,
-          padding: 12,
-          marginBottom: 12,
-          borderRadius: 4,
-        }}>
-          ACTION REQUIRED
+        <div>
+          <strong>{task.customer_name}</strong>
+          <p>{task.location}</p>
+          <p className="muted">{task.project_code}</p>
         </div>
 
-        <strong>
-          Schedule installation - {task.customer_name}
-        </strong>
-
-        <p>{task.location}</p>
-        <p className="muted">{task.project_code}</p>
-        <p>{task.message}</p>
+        <h4>{
+          task.scheduling_available
+            ? 'Schedule installation'
+            : 'Review installation readiness'
+        }</h4>
+        <p>{
+          !task.scheduling_available &&
+          task.message.includes(
+            'Native cancellation and scheduling verification'
+          )
+            ? 'Review the outstanding installation requirements.'
+            : task.message
+        }</p>
 
         {task.earliest_installation_date &&
           <p>
@@ -203,7 +204,7 @@ export function InstallationManagerSchedulingQueue6815({
           onClick={() => onSchedule(task.project_id)}>
           {task.scheduling_available
             ? 'Schedule and assign work'
-            : 'Review scheduling requirements'}
+            : 'Review installation readiness'}
         </button>
 
         <p className="muted">

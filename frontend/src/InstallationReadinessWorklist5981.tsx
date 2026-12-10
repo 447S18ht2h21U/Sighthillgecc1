@@ -40,6 +40,11 @@ type InstallationDateRequirements = {
   status: 'NOT_ESTABLISHED' | 'PROVISIONAL' | 'ESTABLISHED';
   contract_signed_at: string | null;
   transaction_date: string | null;
+  provisional_transaction_date?: string;
+  provisional_cancellation_deadline?: string;
+  provisional_earliest_installation_date?: string;
+  cancellation_review_recorded?: boolean;
+  independent_source_authentication?: boolean;
   required_business_days: number | null;
   effective_cancellation_deadline: string | null;
   earliest_normal_installation_date: string | null;
@@ -186,7 +191,7 @@ function validateAssessment(
 }
 
 function formatInstallationDate5988(value: string | null | undefined) {
-  if (!value || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return 'Not yet established';
   }
 
@@ -211,7 +216,7 @@ function formatInstallationDate5988(value: string | null | undefined) {
 function formatEvidenceTime5988(value: string | null | undefined) {
   if (
     !value ||
-    !/(Z|[+-]\\d{2}:\\d{2})$/.test(value)
+    !/(Z|[+-]\d{2}:\d{2})$/.test(value)
   ) {
     return 'Awaiting verification';
   }
@@ -286,10 +291,33 @@ function InstallationDateRequirements5988({
       <strong>{earliest}</strong>
     </div>
 
+    {dates?.status === 'PROVISIONAL' &&
+      dates.provisional_earliest_installation_date &&
+      <div style={{
+        borderLeft: '4px solid #C39A58',
+        padding: '12px 16px',
+        margin: '12px 0',
+      }}>
+        <strong>Provisional installation dates</strong>
+        <dl className="installation-date-facts-5988">
+          <dt>Reviewed cancellation deadline</dt>
+          <dd>{formatEvidenceTime5988(
+            dates.provisional_cancellation_deadline
+          )}</dd>
+          <dt>Provisional earliest installation date</dt>
+          <dd>{formatInstallationDate5988(
+            dates.provisional_earliest_installation_date
+          )}</dd>
+        </dl>
+        <p>
+          These dates are not yet established for scheduling.
+        </p>
+      </div>}
+
     {!established&&
       <p>
-        Complete the required customer and Contract verification.
-        VERIDIAN will calculate the installation date.
+        Complete the outstanding date verification requirements.
+        VERIDIAN will establish the installation date.
       </p>}
 
     <div className="installation-date-options-5988">
@@ -319,20 +347,11 @@ function InstallationDateRequirements5988({
 
     <p className="muted">
       Responsible: Installation Manager.
-      Coordinate outstanding Contract and cancellation
-      verification with the Comptroller or CEO.
+      Coordinate outstanding cancellation verification
+      with the Comptroller or CEO.
+      {!assessment.requirements.contract_signed &&
+        ' Obtain the required Contract verification.'}
     </p>
-
-    {dates?.blocking_reasons?.length
-      ? <details>
-          <summary>View outstanding date requirements</summary>
-          <ul>
-            {dates.blocking_reasons.map((reason,index)=>
-              <li key={index}>{reason}</li>
-            )}
-          </ul>
-        </details>
-      : null}
 
   </section>;
 }
@@ -486,6 +505,37 @@ export function InstallationReadinessWorklist5981({
   function projectCard(item: WorkItem) {
     const { project, assessment } = item;
 
+    const allReasons = Array.from(new Set([
+      ...(assessment?.blocking_reasons || []),
+      ...(assessment?.installation_date_requirements?.blocking_reasons || []),
+    ]));
+
+    const nativeCancellationGate =
+      'Native cancellation and scheduling verification must be completed before scheduling.';
+
+    const nativeSchedulingBlocked =
+      allReasons.includes(nativeCancellationGate) ||
+      assessment?.installation_date_requirements
+        ?.independent_source_authentication === false;
+
+    const specificCancellationReason =
+      'Authenticate the reviewed transaction and cancellation notice evidence before scheduling.';
+
+    const outstandingReasons = allReasons.filter(reason =>
+      !(reason === nativeCancellationGate &&
+        allReasons.includes(specificCancellationReason))
+    ).map(reason => {
+      if (reason === specificCancellationReason) {
+        return 'The Comptroller must verify the transaction date and cancellation notice evidence.';
+      }
+
+      if (reason === nativeCancellationGate) {
+        return 'Complete cancellation verification before scheduling.';
+      }
+
+      return reason;
+    });
+
     return <article
       className="readiness-work-item-5981"
       key={project.id}>
@@ -505,10 +555,45 @@ export function InstallationReadinessWorklist5981({
           {assessment?.eligible === true
             ? 'Ready to schedule'
             : assessment?.eligible === false
-              ? 'Requirements outstanding'
+              ? 'Outstanding requirements'
               : 'Verification unavailable'}
         </strong>
       </div>
+
+      {assessment?.eligible === false &&
+        <section
+          aria-label="Outstanding requirements"
+          style={{
+            border: '1px solid #C39A58',
+            borderLeft: '5px solid #C39A58',
+            borderRadius: 6,
+            padding: 16,
+            margin: '12px 0',
+          }}>
+
+          <h3>Outstanding requirements</h3>
+
+          {assessment.requirements.contract_signed &&
+            <p style={{color:'#087F75',fontWeight:600}}>
+              Customer Contract signature verified
+            </p>}
+
+          {outstandingReasons.length > 0 ?
+            <ul style={{
+              margin: '8px 0',
+              paddingLeft: 22,
+            }}>
+              {outstandingReasons.map(reason =>
+                <li key={reason} style={{marginBottom:8}}>
+                  {reason}
+                </li>
+              )}
+            </ul> :
+            <p>
+              Confirm the outstanding requirements before scheduling.
+            </p>}
+
+        </section>}
 
       {!assessment ?
         <>
@@ -563,38 +648,27 @@ export function InstallationReadinessWorklist5981({
                 assessment={assessment}
               />
 
-              {requirements.every(requirement =>
-                assessment.requirements[requirement.key]
-              ) &&
-                <div className="readiness-action-5981">
-                  <strong>Additional requirements outstanding</strong>
-                  <p>
-                    Review the server's outstanding requirements
-                    before scheduling.
-                  </p>
-                </div>}
+
             </div>
 
-            {assessment.blocking_reasons.length > 0 &&
-              <details>
-                <summary>View outstanding server requirements</summary>
-                <ul>
-                  {assessment.blocking_reasons.map(
-                    (reason, index) =>
-                      <li key={index}>{reason}</li>
-                  )}
-                </ul>
-              </details>}
 
-            <p className="muted">
-              VERIDIAN checks the proposed installation date.
-              Scheduling does not authorize installation to begin.
-            </p>
 
-            <button type="button" className="quiet"
-              onClick={() => onSchedule(project.id)}>
-              Review scheduling options
-            </button>
+            {nativeSchedulingBlocked ?
+              <p className="muted">
+                Scheduling is unavailable until cancellation
+                verification is complete.
+              </p> :
+              <>
+                <p className="muted">
+                  VERIDIAN checks the proposed installation date.
+                  Scheduling does not authorize installation to begin.
+                </p>
+
+                <button type="button" className="quiet"
+                  onClick={() => onSchedule(project.id)}>
+                  Review scheduling options
+                </button>
+              </>}
           </>}
 
       <details className="readiness-start-details-5981">
@@ -681,14 +755,14 @@ export function InstallationReadinessWorklist5981({
         <button type="button"
           aria-pressed={queue === 'blocked'}
           className={
-            'readiness-summary-card-5981 readiness-summary-blocked-5981' +
+            'readiness-summary-card-5981 readiness-summary-blocked-5981 warning' +
             (queue === 'blocked' ? ' selected' : '')
           }
           onClick={() => setQueue(
             queue === 'blocked' ? 'all' : 'blocked'
           )}>
           <strong>{blocked.length}</strong>
-          <span>Requirements outstanding</span>
+          <span>Outstanding requirements</span>
           <small>Projects requiring attention</small>
         </button>
 
@@ -713,7 +787,7 @@ export function InstallationReadinessWorklist5981({
       <div className="readiness-list-heading-5981">
         <h2>{
           queue === 'ready' ? 'Ready to schedule' :
-          queue === 'blocked' ? 'Requirements outstanding' :
+          queue === 'blocked' ? 'Outstanding requirements' :
           queue === 'unavailable' ? 'Readiness unavailable' :
           'Projects requiring attention'
         }</h2>

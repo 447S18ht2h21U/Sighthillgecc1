@@ -970,3 +970,17 @@ urlpatterns += [
         name="native-commercial-signing-inventory-7395",
     ),
 ]
+
+# STEP 1907P-7421: Protected native commercial assignment.
+from core import native_installation_handoff_api_7421
+
+urlpatterns += [
+    path(
+        "api/native-installation-handoff/",
+        native_installation_handoff_api_7421.inventory,
+    ),
+    path(
+        "api/native-installation-handoff/<uuid:project_id>/",
+        native_installation_handoff_api_7421.assignment,
+    ),
+]

@@ -46,15 +46,6 @@ def assess_maryland_installation_date(project):
     try:
         msr = require_current_approved_msr(project)
 
-        if str(
-            msr.snapshot.get("project_state") or ""
-        ).strip().upper() != "MD":
-            raise ValidationError(
-                "Maryland installation jurisdiction is not established."
-            )
-
-        require_age_verification(msr.snapshot)
-
         signed_at = verified_signature_time(
             msr,
             CustomerSignatureEvidence.DocumentKind.CONTRACT,
@@ -71,6 +62,18 @@ def assess_maryland_installation_date(project):
         result["contract_signed_at"] = (
             signed_at.astimezone(EASTERN).isoformat()
         )
+
+        # A verified signature remains verified even when the
+        # installation state or legal transaction date is missing.
+        if str(
+            msr.snapshot.get("project_state") or ""
+        ).strip().upper() != "MD":
+            raise ValidationError(
+                "Confirm the installation state and applicable "
+                "cancellation rules."
+            )
+
+        require_age_verification(msr.snapshot)
 
         verified_at = datetime.fromisoformat(
             msr.snapshot[VERIFIED_AT]
@@ -89,6 +92,72 @@ def assess_maryland_installation_date(project):
                 "Customer age category requires confirmation "
                 "for the actual transaction date."
             )
+
+        from .models import ReleasePackage
+
+        if ReleasePackage.objects.filter(
+            plan__msr_id=msr.pk,
+            plan__group="NATIVE_COMMERCIAL",
+        ).exists():
+
+            from .native_cancellation_evidence_7441 import (
+                current_cancellation_review,
+            )
+
+            from .installation_waiting_period_policy import (
+                assess_waiting_period,
+            )
+
+            review = current_cancellation_review(project.pk)
+
+            calculation = review["calculation"]
+
+            reviewed_deadline = datetime.fromisoformat(
+                calculation["effective_deadline"]
+            )
+
+            from django.utils import timezone
+            from datetime import timedelta, time
+
+            waiting = assess_waiting_period(
+                verified_contract_signed_at=signed_at,
+                verified_cancellation_deadline=reviewed_deadline,
+                now=timezone.now(),
+            )
+
+            earliest = waiting.earliest_at.astimezone(EASTERN)
+
+            earliest_date = earliest.date()
+
+            if earliest.time() != time.min:
+                earliest_date += timedelta(days=1)
+
+            result.update({
+                "status": "PROVISIONAL",
+                "required_business_days":
+                    calculation["required_business_days"],
+                "provisional_transaction_date":
+                    calculation["transaction_date"],
+                "provisional_cancellation_deadline":
+                    reviewed_deadline.isoformat(),
+                "provisional_earliest_installation_date":
+                    earliest_date.isoformat(),
+                "cancellation_review_recorded": True,
+                "cancellation_review_id":
+                    review["evidence_id"],
+                "cancellation_review_sha256":
+                    review["evidence_sha256"],
+                "independent_source_authentication": False,
+                "installation_authorized": False,
+                "expedited_authorized": False,
+            })
+
+            result["blocking_reasons"].append(
+                "Authenticate the reviewed transaction and "
+                "cancellation notice evidence before scheduling."
+            )
+
+            return result
 
         established_deadline = cancellation_deadline(msr)
 

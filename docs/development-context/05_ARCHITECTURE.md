@@ -208,3 +208,20 @@ Legacy commercial signature assertions remain fail-closed.
 Production PostgreSQL storage, historical retrieval after correction
 or reassignment, signing abandonment and revocation, final legal
 document design and full operational integration remain outstanding.
+
+
+---
+
+## Development checkpoint 1907P-7459 - 2026-12-10
+
+### Native handoff and readiness architecture
+
+- Native commercial completion verification supplies the shared signature evidence reader.
+- Native installation handoff service binds assignment to the verified commercial package.
+- Installation Manager scope resolves the current verified assignment.
+- Existing ProjectEvidence and audit architecture retain native cancellation attestations.
+- Existing Maryland cancellation calendar and installation waiting-period services remain the calculation sources.
+- Readiness and scheduling use a shared protected cancellation evidence reader.
+- Provisional dates remain separate from established scheduling dates.
+- Existing readiness workspace receives assigned project navigation.
+- No new database tables or migrations were required for this batch.
