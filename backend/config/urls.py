@@ -984,3 +984,10 @@ urlpatterns += [
         native_installation_handoff_api_7421.assignment,
     ),
 ]
+
+# STEP 1907P-7484: Approved commercial signing.
+from core.approved_commercial_api_7483 import (
+    urlpatterns as approved_commercial_patterns_7483,
+)
+
+urlpatterns += approved_commercial_patterns_7483

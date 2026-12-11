@@ -274,3 +274,26 @@ Git staging, commits and pushes require the established approval gates.
 - Do not infer installation authority from a provisional calculation.
 - Preserve database isolation, recovery backups and explicit Git approval gates.
 - Avoid unnecessary repetition of accepted tests.
+
+## 2026-12-11 - Six Accelerated Development Rules
+
+Explicitly reapproved by Whody:
+
+1. Reuse established protection scripts.
+2. Group related changes into larger functional batches.
+3. Initialize Django once per batch where practical.
+4. Stop repeating previously accepted tests unless affected.
+5. Reduce unnecessary source recovery and reporting.
+6. Preserve all database protections, recovery safeguards and
+   Git approval requirements.
+
+The Five Rules and Seven Development Rules remain in force.
+
+Use complete numbered PowerShell commands.
+Stop on failure and correct the identified problem.
+Do not ask the user to repair code manually.
+Advance automatically following successful acceptance.
+Never commit or push without explicit authorization.
+
+Functionality before cosmetics. Consolidate formatting corrections.
+

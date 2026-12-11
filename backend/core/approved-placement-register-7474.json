@@ -1,0 +1,72 @@
+{
+  "version": "APPROVED-PLACEMENT-7474",
+  "templates": {
+    "SCOPE_OF_WORK": {
+      "original_template_sha256": "7c1e0453f060ec5e3d5df3d1cbf0c2f744b9fc73e43c92256748059d84db0efc",
+      "placements": {
+        "CUSTOMER": {
+          "page": 1,
+          "signature_box": [
+            235,
+            523,
+            418,
+            559
+          ],
+          "name_box": null,
+          "date_box": [
+            466,
+            543,
+            544,
+            558
+          ],
+          "preprinted_name": true,
+          "date_only": true
+        },
+        "GECC": {
+          "page": 1,
+          "signature_box": [
+            194,
+            563,
+            418,
+            600
+          ],
+          "name_box": null,
+          "date_box": [
+            463,
+            585,
+            541,
+            600
+          ],
+          "preprinted_name": true,
+          "date_only": true
+        }
+      }
+    },
+    "CONTRACT": {
+      "original_template_sha256": "54de5c34e335bf509114f0fb09947f550bfb262c95287a5a1e24b9d53415b0fb",
+      "placements": {
+        "CUSTOMER": {
+          "page": 2,
+          "signature_box": [
+            57,
+            100,
+            250,
+            134
+          ],
+          "name_box": null,
+          "date_box": [
+            57,
+            213,
+            250,
+            232
+          ],
+          "preprinted_name": true,
+          "date_only": true
+        }
+      }
+    }
+  },
+  "development_only": true,
+  "production_authorized": false,
+  "placement_sha256": "6bcc4c47c0cf84d88159c91de71c5c37f858bccbad1f80a716ce6434b02b72b6"
+}

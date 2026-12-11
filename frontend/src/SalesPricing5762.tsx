@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 type PricingData = {
+  payment_method?: string;
   base_price: string;
   discount: string;
   tax: string;
@@ -197,6 +198,28 @@ export function SalesPricing5762<T extends PricingData>({
               </option>
             </select>
           </label>
+
+          <label>
+            Intended payment method
+            <select
+              aria-label="Intended payment method"
+              value={value.payment_method ?? ''}
+              onChange={event=>onChange({
+                ...value,
+                payment_method:event.target.value,
+              })}
+            >
+              <option value="">Choose payment method</option>
+              <option value="EFT">Electronic funds transfer (EFT)</option>
+              <option value="cash">Cash</option>
+              <option value="cashier's check">Cashier's check</option>
+            </select>
+          </label>
+
+          <p className="muted">
+            This records the planned payment method,
+            not receipt or verification of payment.
+          </p>
 
           <label>
             Payment terms

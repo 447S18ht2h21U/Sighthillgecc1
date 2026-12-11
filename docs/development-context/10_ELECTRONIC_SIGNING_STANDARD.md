@@ -533,3 +533,34 @@ The current batch is a protected development milestone, not a production release
 
 Do not use fictional cancellation attestations as real evidence.
 Do not activate native scheduling until the required safeguards are accepted.
+
+## 2026-12-11 - Document-specific electronic signing standard
+
+Supersedes the earlier universal two-signature commercial workflow.
+
+Required commercial sequence:
+- Scope of Work: review, customer signature, Sales Associate
+  signature, completion.
+- Invoice: explicit review and immutable issuance; no signing session.
+- Agreement: review, customer signature, completion.
+
+The Agreement retains the existing master signature without
+manufacturing a new GECC signing event or timestamp.
+
+Fresh captures, individual consent, authoritative signer identities,
+server timestamps, immutable lifecycle evidence and exact original
+and signed PDF fingerprints remain mandatory.
+
+Retained signing evidence is separate from:
+- Legal transaction-date verification.
+- Statutory cancellation notice delivery.
+- Actual commercial email delivery.
+- Deposit and final payment verification.
+- Installation assignment and scheduling authority.
+
+Development browser acceptance passed on 2026-12-11.
+
+Desktop commercial browser acceptance is established.
+The revised mobile workflow, Android acceptance, final consent
+language and production activation remain outstanding.
+

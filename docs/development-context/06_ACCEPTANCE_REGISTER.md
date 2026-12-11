@@ -335,3 +335,37 @@ Fourteen application sources verified.
 Seven presentation corrections accepted across browser reviews.
 No installation schedules created.
 Independent source authentication and production acceptance remain false.
+
+## 2026-12-11 - Commercial milestone acceptance register
+
+- 7469: Approved document population, projection and retention.
+- 7471: Independent policy-bound package approval.
+- 7472: Document-specific signing lifecycle.
+- 7474-7475: Approved PDF rendering and server signature placement.
+- 7479B: Both durable signing sequences accepted; database-level
+  immutability preserved.
+- 7480: Accepted signing services installed.
+- 7481: Authoritative commercial completion and order enforcement.
+- 7482: Exact three-PDF simulated email distribution.
+- 7483A: Authenticated retrieval, CSRF and download fingerprints.
+- 7484: Authenticated HTTP signing actions.
+- 7485: Revised frontend compiled.
+- 7486: Protected actual browser initialized.
+- 7487: Physical browser signing and document review.
+- 7488: Exact retained document fingerprints and milestone evidence.
+
+Accepted browser results:
+- Project 101-SA-2026-12-11.
+- Two signing sessions.
+- Seven signing events.
+- Three distinct fresh signatures.
+- Two signed PDFs.
+- One unsigned issued Invoice.
+- Simulated commercial email distribution completed.
+- Persistent database protected.
+
+Evidence retained locally under recovery directories.
+
+No production acceptance, actual email transmission, legal notice
+authentication or installation authorization is inferred.
+

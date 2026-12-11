@@ -9454,7 +9454,7 @@ class NativeSigningSessionEvent(Entity):
                     )
                     | models.Q(
                         sequence=3,
-                        stage="GECC_SIGNED",
+                        stage__in=("GECC_SIGNED", "COMPLETED"),
                     )
                     | models.Q(
                         sequence=4,

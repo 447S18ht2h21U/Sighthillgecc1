@@ -239,3 +239,28 @@ evidence without rebuilding existing accepted services.
 - Persistent database unchanged.
 - Native scheduling remains blocked pending cancellation evidence authentication.
 - Production acceptance has not been granted.
+
+## 2026-12-11 - Commercial signing milestone
+
+Status: FUNCTIONAL COMMERCIAL BROWSER ACCEPTANCE PASSED.
+
+The revised commercial process has been demonstrated in the actual
+VERIDIAN application using a fictional independently approved MSR.
+
+- Approved GECC document masters retained and fingerprinted.
+- Exact two-page Project Scope of Work populated.
+- Exact one-page Invoice populated and issued without signatures.
+- Exact three-page Agreement populated and signed.
+- Two durable signing sessions, seven lifecycle events.
+- Three distinct handwritten signatures retained.
+- Two signed PDFs and one unsigned Invoice retained.
+- Existing Master HVAC License Holder signature preserved.
+- All three distribution PDF fingerprints verified.
+- One simulated commercial email distribution completed.
+- Actual customer email transmission and delivery remain unverified.
+- Persistent database unchanged.
+- Production authorization remains false.
+
+Browser evidence: STEP 7486 through 7488.
+Formatting corrections deferred by the user.
+

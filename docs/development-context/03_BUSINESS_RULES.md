@@ -1094,3 +1094,33 @@ installation quality acceptance or waiver of customer rights.
 - Actual legal applicability and notice requirements remain subject to production legal review.
 - Provisional dates do not authorize scheduling or installation.
 - Existing independent customer payment verification remains required.
+
+## 2026-12-11 - Revised commercial document signing policy
+
+This policy supersedes earlier commercial policies requiring two
+fresh signatures on every document.
+
+- Sales Associate consults Installation Manager regarding scope,
+  equipment, installation requirements and pricing.
+- Sales Manager reviews and approves the commercial MSR.
+- Comptroller independently reviews and approves the commercial package.
+  Existing authorized CEO coverage remains subject to policy.
+- Project Scope of Work: customer signs first; Sales Associate signs.
+- Invoice: reviewed and issued without handwritten signatures.
+- Agreement: customer signature only. Preserve the existing Jerry
+  Dorsey signature and Master HVAC License Holder designation.
+- No fabricated signature, signer identity, signing event or date.
+- Deposit and final Receipts require no fresh signatures.
+- Completion Certificates require Customer and Installation Manager
+  signatures, subject to approved substitution rules.
+- Expedited Service requires customer signature and existing approvals.
+- Cancellation Request is sent by the Comptroller following receipt
+  of a cancellation request. A returned signature is requested but
+  is not a prerequisite for recognizing cancellation.
+
+Commercial completion, document distribution, verified delivery,
+payment verification and installation authorization are separate.
+
+Legal review remains mandatory before customer-facing production use.
+No statutory cancellation right is waived by software acceptance.
+

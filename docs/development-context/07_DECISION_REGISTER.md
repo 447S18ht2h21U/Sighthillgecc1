@@ -267,3 +267,28 @@ authorization remains required.
 - Reuse existing cancellation evidence architecture without new migrations.
 - User agreed to close the presentation correction batch and prepare a Git milestone.
 - Exact Git inventory approval remains required before committing or pushing.
+
+## 2026-12-11 - Commercial milestone decisions
+
+Approved business policy:
+- Three fresh commercial signatures rather than six.
+- No handwritten signature on Invoice or Receipts.
+- Preserve existing Master HVAC License Holder signature.
+- Native electronic signing replaces the intended DocuSign workflow.
+- Preserve immutable records and independent management approval.
+- Continue functionality before consolidated formatting changes.
+- Reuse established accepted code and protection infrastructure.
+
+Outstanding decisions and reviews:
+- Production authorization for standing GECC signature.
+- Customer-facing electronic consent wording.
+- Customer email subject, body and attachment naming.
+- Legal review of Agreement, cancellation notices, payment terms,
+  expedited service, cancellation charges and enforcement provisions.
+- Reconcile Invoice equipment warranty wording with Agreement.
+- Reconcile company address presentation.
+- Production database migration and activation.
+
+No outstanding legal or production decision is implicitly approved
+by successful development acceptance.
+

@@ -433,3 +433,34 @@ functionality. Preserve The 5 Rules and plain-language instructions.
 - Resolve native signing historical retrieval and revocation lifecycle requirements.
 - Complete applicable legal review and production authorization.
 - Defer frontend bundle optimization to production readiness.
+
+## 2026-12-11 - Commercial signing User Guide requirements
+
+Use actual accepted VERIDIAN screen captures and visible labels.
+
+Explain the approved document order:
+1. Project Scope of Work - customer and Sales Associate signatures.
+2. Invoice - review and issue, no signature.
+3. Agreement - customer signature.
+
+Explain review confirmation, separate consent, signature capture,
+interrupted-session recovery and completed document retrieval.
+
+Explain that simulated distribution is not customer delivery.
+
+Capture final User Guide illustrations after consolidated formatting
+and operational acceptance.
+
+Deferred presentation register:
+- Correct checkbox placement and smartphone touch target.
+- Display customer name and service address with project identity.
+- Display authoritative signer names.
+- Remove duplicate signature headings.
+- Hide unrelated Sales Home sections within document transactions.
+- Consolidate Action Required presentation.
+- Investigate approved fixture appearing under draft preparation.
+- Simplify redundant document review actions.
+- Review PDF section numbering and signature-area presentation.
+
+Do not perform these cosmetic changes during functional development.
+

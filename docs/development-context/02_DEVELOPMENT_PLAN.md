@@ -286,3 +286,34 @@ Complete functionality before consolidated cosmetic refinement.
 
 Reuse accepted services and existing acceptance scripts.
 Do not repeat previously accepted functionality unnecessarily.
+
+## 2026-12-11 - Revised remaining development sequence
+
+The commercial signing functional browser milestone is complete.
+
+Continue in business-process order:
+
+1. Connect revised commercial completion to executive handoff,
+   installation assignment and cancellation evidence readers.
+2. Complete the approved cancellation and expedited-service workflows.
+3. Integrate deposit payment verification and deposit Receipt.
+4. Complete installation scheduling and technician execution.
+5. Complete Installation Manager inspection and native Completion
+   Certificate signing.
+6. Integrate final payment verification and final Receipt distribution.
+7. Reconcile project expenses, Payroll, vendor settlement,
+   accounting and executive financial reporting.
+8. Exercise a complete fictional project through actual business
+   process entry, management review and corporate reporting.
+9. Complete consolidated employee workspace formatting corrections.
+10. Complete the User Guide, production readiness and final acceptance.
+
+Existing accepted business functions must be reused.
+
+Outstanding production gates include legal document approval,
+standing signature authorization, authenticated email delivery,
+production database migrations, deployment and security review.
+
+The isolated fixture prepared for commercial signing is not a
+substitute for acceptance beginning with actual MSR entry.
+

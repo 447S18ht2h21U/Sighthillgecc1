@@ -57,11 +57,71 @@ from .msr_age_verification_5985 import (
 )
 
 SNAPSHOT_FIELDS = {'customer', 'contact', 'billing_address', 'project_location', 'scope', 'equipment', 'materials', 'base_price', 'discount', 'tax', 'total_price', 'payment_option', 'payment_terms', 'commercial_notes', 'financing_type', 'customer_phone', 'customer_email', 'project_city', 'project_state', 'project_zip', 'other', 'marketing_promotion'} | AGE_FIELDS
+COMMERCIAL_DOCUMENT_FIELDS_7469 = {
+    "description_of_work",
+    "payment_method",
+}
+
+SNAPSHOT_FIELDS = (
+    SNAPSHOT_FIELDS | COMMERCIAL_DOCUMENT_FIELDS_7469
+)
+
+COMMERCIAL_WORK_TYPES_7469 = (
+    "New installation",
+    "Remove existing equipment and replace with new equipment",
+    "Service and maintenance of existing equipment",
+)
+
+COMMERCIAL_PAYMENT_METHODS_7469 = (
+    "EFT",
+    "cash",
+    "cashier's check",
+)
+
+
+def require_commercial_document_fields_7469(snapshot):
+    """Require explicit commercial selections for new MSR actions."""
+    errors = {}
+
+    if snapshot.get("description_of_work") not in COMMERCIAL_WORK_TYPES_7469:
+        errors["description_of_work"] = (
+            "Confirm the description of work."
+        )
+
+    if snapshot.get("payment_method") not in COMMERCIAL_PAYMENT_METHODS_7469:
+        errors["payment_method"] = (
+            "Confirm the intended payment method."
+        )
+
+    if errors:
+        raise ValidationError(errors)
+
+
 def validate_snapshot(data, complete=False):
     if not isinstance(data, dict) or set(data) - SNAPSHOT_FIELDS:
         raise ValidationError('Invalid or unknown commercial fields.')
     result = copy.deepcopy(data)
     validate_age_fields(result)
+
+    # New commercial document information.
+    # Existing approved historical snapshots remain valid.
+    for key, choices in (
+        ("description_of_work", COMMERCIAL_WORK_TYPES_7469),
+        ("payment_method", COMMERCIAL_PAYMENT_METHODS_7469),
+    ):
+        if key not in result:
+            continue
+        value = result[key]
+        if not isinstance(value, str):
+            raise ValidationError({
+                key: "Choose an authorized commercial option."
+            })
+        if value == "" and not complete:
+            continue
+        if value not in choices:
+            raise ValidationError({
+                key: "Choose an authorized commercial option."
+            })
     if 'marketing_promotion' in result and type(result['marketing_promotion']) is not bool:
         raise ValidationError({
             'marketing_promotion': 'Must be a checked or unchecked checkbox.'
@@ -148,7 +208,7 @@ def validate_snapshot(data, complete=False):
                 'Other terms require a separate approved authorization workflow before submission.'
         })
     if complete:
-        required = SNAPSHOT_FIELDS - AGE_FIELDS - {'commercial_notes', 'contact', 'customer_phone', 'customer_email', 'project_city', 'project_state', 'project_zip', 'other', 'marketing_promotion'}
+        required = SNAPSHOT_FIELDS - COMMERCIAL_DOCUMENT_FIELDS_7469 - AGE_FIELDS - {'commercial_notes', 'contact', 'customer_phone', 'customer_email', 'project_city', 'project_state', 'project_zip', 'other', 'marketing_promotion'}
         missing = [key for key in required if key not in result or (isinstance(result[key], str) and not result[key].strip())]
         if missing:
             raise ValidationError({'required': sorted(missing)})
@@ -278,6 +338,7 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
                 checked_snapshot, complete=True
             )
 
+            require_commercial_document_fields_7469(corrected_snapshot)
             require_age_verification(corrected_snapshot)
 
             if corrected_snapshot == before_snapshot:
@@ -351,6 +412,7 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
         if record.status not in {'DRAFT', 'REJECTED'}:
             raise ValidationError('Only a draft or rejected record can be submitted.')
         record.snapshot = validate_snapshot(record.snapshot, complete=True)
+        require_commercial_document_fields_7469(record.snapshot)
         require_age_verification(record.snapshot)
         record.status = project.state = 'SUBMITTED'
         record.submitted_at = timezone.now()
@@ -363,6 +425,7 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
             raise ValidationError('A rejection reason is required.')
         record.status = project.state = 'APPROVED' if action == 'approve' else 'REJECTED'
         if action == 'approve':
+            require_commercial_document_fields_7469(record.snapshot)
             require_age_verification(record.snapshot)
             record.approved_at, record.approved_by = timezone.now(), actor
             project.current_approved, project.pending = record, None

@@ -70,10 +70,10 @@ function employeeLabel(person: Person): string {
 }
 type Customer = {id:string;legal_name:string;billing_address:string;archived:boolean;primary_contact?:{id:string;name:string}|null};
 type Line = {description:string;quantity:string};
-type Snapshot = {customer:string;contact:string;billing_address:string;project_location:string;scope:string;equipment:EquipmentLine[];materials:Line[];base_price:string;discount:string;tax:string;total_price:string;payment_option:string;payment_terms:string;commercial_notes:string;marketing_promotion?:boolean;financing_type?:string;customer_phone?:string;customer_email?:string;customer_age_category?:'ADULT_UNDER_65'|'AGE_65_OR_OLDER';customer_age_verified_by?:string;customer_age_verified_at?:string;confirm_customer_age?:boolean;project_city?:string;project_state?:string;project_zip?:string};
+type Snapshot = {description_of_work?:string;payment_method?:string;customer:string;contact:string;billing_address:string;project_location:string;scope:string;equipment:EquipmentLine[];materials:Line[];base_price:string;discount:string;tax:string;total_price:string;payment_option:string;payment_terms:string;commercial_notes:string;marketing_promotion?:boolean;financing_type?:string;customer_phone?:string;customer_email?:string;customer_age_category?:'ADULT_UNDER_65'|'AGE_65_OR_OLDER';customer_age_verified_by?:string;customer_age_verified_at?:string;confirm_customer_age?:boolean;project_city?:string;project_state?:string;project_zip?:string};
 type MSR = {source:string|null;created_at:string;created_by_name:string;created_by:string;prepared_by:string;id:string;number:number;status:string;snapshot:Snapshot;edit_sequence:number;revision_reason:string};
 type Project = {id:string;code:string;location:string;state:string;customer:string;sales_associate:string;reviewer:string;current_approved:MSR|null;pending:MSR|null};
-const FIELD_LABELS = {customer:'Customer name',contact:'Customer Contact',billing_address:'Billing address',project_location:'Installation address',scope:'Scope of work',base_price:'Base price ($)',discount:'Discount ($)',tax:'Tax ($)',total_price:'Total price ($)',payment_terms:'Payment terms',commercial_notes:'Special Customer Arrangements / Notes',customer_phone:'Customer phone',customer_email:'Customer email',project_city:'Installation city',project_state:'Installation state',project_zip:'Installation ZIP'};
+const FIELD_LABELS = {description_of_work:'Description of work',payment_method:'Intended payment method',customer:'Customer name',contact:'Customer Contact',billing_address:'Billing address',project_location:'Installation address',scope:'Scope of work',base_price:'Base price ($)',discount:'Discount ($)',tax:'Tax ($)',total_price:'Total price ($)',payment_terms:'Payment terms',commercial_notes:'Special Customer Arrangements / Notes',customer_phone:'Customer phone',customer_email:'Customer email',project_city:'Installation city',project_state:'Installation state',project_zip:'Installation ZIP'};
 type PreparedDocument = {id:string;kind:string;msr_version:number;filename:string;download_url:string;status:string;created_at:string;renderer_version:string};
 let token = '';
 async function csrf(){ token = (await (await fetch('/api/csrf/')).json()).csrfToken; }
@@ -158,7 +158,7 @@ function msrGroup5696G(key:string):MSRStep5696D {
     'customer_phone','customer_email','project_city',
     'project_state','project_zip'
   ].includes(key)) return 'customer';
-  if (key==='scope') return 'scope';
+  if (key==='scope'||key==='description_of_work') return 'scope';
   if (key==='base_price') return 'equipment';
   return 'pricing';
 }
@@ -533,6 +533,20 @@ function App(){
         snapshot.customer_age_verified_at
       )
     )
+  );
+
+  const commercialFieldsReady7469 = Boolean(
+    snapshot &&
+    [
+      'New installation',
+      'Remove existing equipment and replace with new equipment',
+      'Service and maintenance of existing equipment',
+    ].includes(snapshot.description_of_work??'') &&
+    [
+      'EFT',
+      'cash',
+      "cashier's check",
+    ].includes(snapshot.payment_method??'')
   );
 
   const submitPaymentReady = Boolean(
@@ -1891,7 +1905,47 @@ function App(){
  <h3 style={{gridColumn:'1 / -1',margin:'12px 0 4px'}}>
    Addresses
  </h3>}
-{key==='scope'&&<ScopeWorkBuilder value={snapshot.scope} onChange={value=>{setSnapshot({...snapshot,scope:value});setPrimaryWorkCategory(inferPrimaryWorkCategory(value));}}/>}
+{key==='scope'&&<>
+  <ScopeWorkBuilder
+    value={snapshot.scope}
+    onChange={value=>{
+      setSnapshot({
+        ...snapshot,
+        scope:value,
+        description_of_work:'',
+      });
+      setPrimaryWorkCategory(
+        inferPrimaryWorkCategory(value)
+      );
+    }}
+  />
+  <label style={{gridColumn:'1 / -1'}}>
+    <strong>Description of work</strong>
+    <select
+      aria-label="Description of work"
+      value={snapshot.description_of_work??''}
+      onChange={event=>setSnapshot({
+        ...snapshot,
+        description_of_work:event.target.value,
+      })}
+    >
+      <option value="">Choose commercial work classification</option>
+      <option value="New installation">
+        New installation
+      </option>
+      <option value="Remove existing equipment and replace with new equipment">
+        Replace existing equipment
+      </option>
+      <option value="Service and maintenance of existing equipment">
+        Service and maintenance
+      </option>
+    </select>
+    <span className="muted">
+      Confirm the classification for the customer documents.
+      The detailed Scope of Work remains unchanged.
+    </span>
+  </label>
+</>}
 {key==='base_price'&&
  (user.role!=='SALES_ASSOCIATE'||msrStep5696D==='equipment')&&
  <div style={{gridColumn:'1 / -1'}}><EquipmentCatalogEditor4534 api={api} primaryCategory={primaryWorkCategory} items={snapshot.equipment} onChange={items=>setSnapshot({...snapshot,equipment:items})}/><MaterialsChecklist5333 items={snapshot.materials} onChange={items=>setSnapshot({...snapshot,materials:items})}/></div>}
@@ -1899,7 +1953,7 @@ function App(){
   msrStep5696D==='pricing')&&
   (user.role!=='SALES_ASSOCIATE'||
   msrStep5696D!=='pricing')&&
-  <label style={key==='scope'?{gridColumn:'1 / -1'}:undefined}>{key==='scope'?'Final Scope of Work - Review before submitting':FIELD_LABELS[key]}{['scope','payment_terms','commercial_notes'].includes(key)?<textarea aria-label={key==='scope'?'Final Scope of Work - Review before submitting':FIELD_LABELS[key]} rows={key==='scope'?8:undefined} style={key==='scope'?{width:'100%',minHeight:'180px',resize:'vertical'}:undefined} value={snapshot[key]??''} onChange={e=>setSnapshot({...snapshot,[key]:e.target.value})}/>:<input aria-label={FIELD_LABELS[key]} value={snapshot[key]??''} onChange={e=>{
+  <label style={key==='scope'?{gridColumn:'1 / -1'}:undefined}>{key==='scope'?'Final Scope of Work - Review before submitting':FIELD_LABELS[key]}{['scope','payment_terms','commercial_notes'].includes(key)?<textarea aria-label={key==='scope'?'Final Scope of Work - Review before submitting':FIELD_LABELS[key]} rows={key==='scope'?8:undefined} style={key==='scope'?{width:'100%',minHeight:'180px',resize:'vertical'}:undefined} value={snapshot[key]??''} onChange={e=>setSnapshot({...snapshot,[key]:e.target.value,...(key==='scope'?{description_of_work:''}:{})})}/>:<input aria-label={FIELD_LABELS[key]} value={snapshot[key]??''} onChange={e=>{
       const next={...snapshot,[key]:e.target.value};
       if (
         ['customer','contact','customer_email'].includes(key) &&
@@ -2050,6 +2104,22 @@ function App(){
  <SalesPricing5762 value={snapshot} onChange={setSnapshot}/>}
 
 {user.role!=='SALES_ASSOCIATE'&&<>
+<label>
+  Intended payment method
+  <select
+    aria-label="Intended payment method"
+    value={snapshot.payment_method??''}
+    onChange={event=>setSnapshot({
+      ...snapshot,
+      payment_method:event.target.value,
+    })}
+  >
+    <option value="">Choose payment method</option>
+    <option value="EFT">Electronic funds transfer (EFT)</option>
+    <option value="cash">Cash</option>
+    <option value="cashier's check">Cashier's check</option>
+  </select>
+</label>
 <div style={{gridColumn:'1 / -1',margin:'10px 0 14px'}}>
       <label style={{display:'flex',alignItems:'center',gap:10,width:'auto'}}>
         <input
@@ -2135,7 +2205,22 @@ function App(){
     <p className="muted" style={{fontSize:'0.95rem',marginTop:0}}>
       Review the information below before submitting it for approval.
     </p>
-  <p><strong>Customer:</strong> {snapshot.customer}</p>
+     {!commercialFieldsReady7469&&
+     <div role="alert">
+       <p>
+         Confirm the description of work and intended
+         payment method before submitting.
+       </p>
+       <button type="button" className="quiet"
+         onClick={()=>setMsrStep5696D('scope')}>
+         Return to Scope of Work
+       </button>
+       <button type="button" className="quiet"
+         onClick={()=>setMsrStep5696D('pricing')}>
+         Return to Pricing
+       </button>
+     </div>}
+<p><strong>Customer:</strong> {snapshot.customer}</p>
    <p><strong>Customer age:</strong> {
      snapshot.customer_age_category==='ADULT_UNDER_65'
        ? '18-64 years old'
@@ -2156,7 +2241,7 @@ function App(){
   <p style={{whiteSpace:'pre-wrap'}}>
     {snapshot.scope||'Not entered'}
   </p>
-  <CommercialReview6795 data={snapshot}/>
+  <div><p><strong>Description of work:</strong>{' '}{snapshot.description_of_work||'Not recorded'}</p><p><strong>Intended payment method:</strong>{' '}{snapshot.payment_method||'Not recorded'}</p><CommercialReview6795 data={snapshot}/></div>
    <p className="muted">
     Saving a draft does not submit or approve this record.
   </p>
@@ -2166,7 +2251,7 @@ function App(){
       <button disabled={busy} onClick={()=>void run(()=>change('edit'))}>
         Save draft
       </button>}{(user.role!=='SALES_ASSOCIATE'||
- msrStep5696D==='review')&&<div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:18,gridColumn:"1 / -1",margin:"12px 0"}}><button disabled={busy||!ageVerificationReady||!submitPaymentReady||!(Number(snapshot.total_price)>0)} title={!submitPaymentReady?'Choose financing and an authorized payment arrangement before submitting.':undefined} onClick={()=>void run(async()=>{setMsrFeedback('');if(!ageVerificationReady)throw new Error('Verify customer age before submitting.');if(!submitPaymentReady)throw new Error('Choose financing and an authorized payment arrangement before submitting.');if(!(Number(snapshot.total_price)>0))throw new Error('Enter a total project price greater than $0 before submitting.');await api(`msrs/${selected.pending!.id}/transition/`,'POST',{action:'edit',expected_sequence:selected.pending!.edit_sequence,snapshot});const p=await api<Project>(`projects/${selected.id}/`);choose(p);await api(`msrs/${p.pending!.id}/transition/`,'POST',{action:'submit',expected_sequence:p.pending!.edit_sequence});await refresh(selected.id);setMsrFeedback('Master Sales Record submitted for review. Approval is still required.');})}>Submit for approval</button><div style={{flex:"1 1 270px",maxWidth:680}}><div style={{fontSize:"1.15rem",fontWeight:800,lineHeight:1.35,color:"#142B3B"}}>No documents are sent to the customer at this stage.</div><div style={{fontSize:"0.95rem",fontWeight:600,lineHeight:1.5,marginTop:5}}>Manager approval and required checks must be completed before documents are sent.</div></div></div>}</>}{managerCanCorrect&&editable&&
+ msrStep5696D==='review')&&<div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:18,gridColumn:"1 / -1",margin:"12px 0"}}><button disabled={busy||!ageVerificationReady||!submitPaymentReady||!commercialFieldsReady7469||!(Number(snapshot.total_price)>0)} title={!submitPaymentReady?'Choose financing and an authorized payment arrangement before submitting.':undefined} onClick={()=>void run(async()=>{setMsrFeedback('');if(!ageVerificationReady)throw new Error('Verify customer age before submitting.');if(!submitPaymentReady)throw new Error('Choose financing and an authorized payment arrangement before submitting.');if(!commercialFieldsReady7469)throw new Error('Confirm the description of work and intended payment method before submitting.');if(!(Number(snapshot.total_price)>0))throw new Error('Enter a total project price greater than $0 before submitting.');await api(`msrs/${selected.pending!.id}/transition/`,'POST',{action:'edit',expected_sequence:selected.pending!.edit_sequence,snapshot});const p=await api<Project>(`projects/${selected.id}/`);choose(p);await api(`msrs/${p.pending!.id}/transition/`,'POST',{action:'submit',expected_sequence:p.pending!.edit_sequence});await refresh(selected.id);setMsrFeedback('Master Sales Record submitted for review. Approval is still required.');})}>Submit for approval</button><div style={{flex:"1 1 270px",maxWidth:680}}><div style={{fontSize:"1.15rem",fontWeight:800,lineHeight:1.35,color:"#142B3B"}}>No documents are sent to the customer at this stage.</div><div style={{fontSize:"0.95rem",fontWeight:600,lineHeight:1.5,marginTop:5}}>Manager approval and required checks must be completed before documents are sent.</div></div></div>}</>}{managerCanCorrect&&editable&&
       <button
         disabled={busy||!reason.trim()}
         onClick={()=>void run(async()=>{
@@ -2191,7 +2276,7 @@ function App(){
        }}>
          <h3>Customer confirmation and MSR approval</h3>
          <p>Speak directly with the customer before approving this MSR.</p>
-         <CommercialReview6795 data={selected.pending.snapshot}/>
+         <div><p><strong>Description of work:</strong>{' '}{selected.pending.snapshot.description_of_work||'Not recorded'}</p><p><strong>Intended payment method:</strong>{' '}{selected.pending.snapshot.payment_method||'Not recorded'}</p><CommercialReview6795 data={selected.pending.snapshot}/></div>
          <p><strong>Customer:</strong>{' '}
            {selected.pending.snapshot.contact||
             selected.pending.snapshot.customer}</p>

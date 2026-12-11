@@ -1,0 +1,152 @@
+{
+  "RegisterVersion": "GECC-20261210-7466C",
+  "Status": "OWNER_APPROVED_DEVELOPMENT_MASTERS",
+  "DocumentTypes": 9,
+  "MasterFiles": 11,
+  "Documents": [
+    {
+      "Kind": "SCOPE_OF_WORK",
+      "Version": "20261107v4",
+      "PDF": {
+        "Filename": "GECC Project Scope of Work 20261107v4.pdf",
+        "SHA256": "ae5373fcdd79f5a1a0d0f0bce0c62e6312b212f583bd1bc43a88c4211ef46e13",
+        "Bytes": 173027
+      },
+      "EditableMaster": null,
+      "OwnerApprovedDevelopmentMaster": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "INVOICE",
+      "Version": "20261107v4",
+      "PDF": {
+        "Filename": "GECC Invoice 20261107v4.pdf",
+        "SHA256": "8665f93c928f146bc3371dec7153ada731f39493be00b240d6b610c9e5bfeb6e",
+        "Bytes": 157380
+      },
+      "EditableMaster": null,
+      "OwnerApprovedDevelopmentMaster": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "CONTRACT",
+      "Version": "20261210v2",
+      "PDF": {
+        "Filename": "GECC Project Scope of Work Agreement 7465D dtd 20261210 v2.pdf",
+        "SHA256": "54de5c34e335bf509114f0fb09947f550bfb262c95287a5a1e24b9d53415b0fb",
+        "Bytes": 181493
+      },
+      "EditableMaster": {
+        "Filename": "GECC Project Scope of Work Agreement 7465D dtd 20261210 v2.docx",
+        "SHA256": "5f72d62fbe983b4f2e43d01cb20b3c63e04c95b02b9524b4e249ff6f508c02a2"
+      },
+      "OwnerApprovedDevelopmentMaster": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "EXPEDITED_SERVICE",
+      "Version": "20261107v3",
+      "PDF": {
+        "Filename": "GECC Expedite Service Request 20261107v3.pdf",
+        "SHA256": "03bccf70bee61171a083fae86ec63aba0bd138f62dc784c1cbc9b9af8d2152fd",
+        "Bytes": 77046
+      },
+      "EditableMaster": null,
+      "OwnerApprovedDevelopmentMaster": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "DEPOSIT_RECEIPT",
+      "Version": "20261107v5",
+      "PDF": {
+        "Filename": "GECC DEPOSIT Receipt 20261107v5.pdf",
+        "SHA256": "41bbf7a15274b169560811dc0261906f3e71f1924a63bd1907d8066e727f2b3e",
+        "Bytes": 139424
+      },
+      "EditableMaster": null,
+      "OwnerApprovedDevelopmentMaster": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "COMPLETION_FINANCED",
+      "Version": "20261107v4",
+      "PDF": {
+        "Filename": "GECC FINANCED Completion Certificate 20261107v4.pdf",
+        "SHA256": "c3d6872295af189a5f0b2421df5dab7ff9b8432bac0f6374065cd9214facb531",
+        "Bytes": 195944
+      },
+      "EditableMaster": null,
+      "OwnerApprovedDevelopmentMaster": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "COMPLETION_NON_FINANCED",
+      "Version": "20261107v4",
+      "PDF": {
+        "Filename": "GECC NOT-FINANCED Completion Certificate 20261107v4.pdf",
+        "SHA256": "0bf18cd7721c23a43ddea950c55a3cbac1609dcdbc350f0c166cf393c549f9fc",
+        "Bytes": 135089
+      },
+      "EditableMaster": null,
+      "OwnerApprovedDevelopmentMaster": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "FINAL_RECEIPT",
+      "Version": "20261107v5",
+      "PDF": {
+        "Filename": "GECC FINAL Receipt 20261107v5.pdf",
+        "SHA256": "3e771b53ec453e029d881d2a521ae39a3372407edda705f065728c8d52f8abac",
+        "Bytes": 139231
+      },
+      "EditableMaster": null,
+      "OwnerApprovedDevelopmentMaster": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "CANCELLATION_REQUEST",
+      "Version": "20261210",
+      "PDF": {
+        "Filename": "GECC_Cancellation_Request_Review_7465D 20261210.pdf",
+        "SHA256": "e98b73c413f2bdd88a33138754707422b80bcdd21356ba89cbcafe3156d45041",
+        "Bytes": 83910
+      },
+      "EditableMaster": {
+        "Filename": "GECC_Cancellation_Request_Review_7465D 20261210.docx",
+        "SHA256": "29575e1893b0df6f9f4a5904bf5b28a33a34277e7fe502ce79087477fdb52f8d"
+      },
+      "OwnerApprovedDevelopmentMaster": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    }
+  ],
+  "BusinessRules": {
+    "HVACLicenseOnly": true,
+    "AgreementMasterLicenseHolder": "Jerry Dorsey",
+    "PreserveExistingAgreementSignature": true,
+    "SubstituteSalesAssociateSignature": false,
+    "FabricateMasterLicenseHolderSigningEvent": false,
+    "AgreementSignatureAuthorizationReviewPending": true,
+    "CancellationRequestSender": "COMPTROLLER",
+    "SendOnlyAfterCustomerCancellation": true,
+    "ReturnedFormRequiredForValidCancellation": false,
+    "OriginalCancellationTimeControlsTimeliness": true,
+    "SuspendInstallationUponCancellation": true,
+    "CancellationUnder65BusinessDays": 5,
+    "Cancellation65OrOlderBusinessDays": 7,
+    "PreserveApplicableLongerCancellationRights": true,
+    "PaymentPolicyChanged": false,
+    "HistoricalDocumentReplacementPermitted": false
+  },
+  "StatutoryNoticeReviewPending": true,
+  "LegalReviewComplete": false,
+  "ProductionAuthorized": false
+}

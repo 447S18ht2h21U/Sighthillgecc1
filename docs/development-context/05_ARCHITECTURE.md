@@ -225,3 +225,43 @@ document design and full operational integration remain outstanding.
 - Provisional dates remain separate from established scheduling dates.
 - Existing readiness workspace receives assigned project navigation.
 - No new database tables or migrations were required for this batch.
+
+## 2026-12-11 - Approved commercial architecture
+
+New commercial services are separated from historical signing services.
+
+Approved master policy and document population:
+- approved_document_policy_7469.py
+- approved_commercial_projection_7469.py
+- approved_commercial_source_7469.py
+- approved_commercial_bundle_7469.py
+- approved_commercial_retention_7469.py
+- approved_pdf_population_7469.py
+- approved_sow_population_7469.py
+- approved_invoice_population_7469.py
+
+Approval and signature services:
+- approved_commercial_package_7471.py
+- approved_signing_lifecycle_7472.py
+- approved_pdf_renderer_7474.py
+- approved-placement-register-7474.json
+- approved_signature_placement_7475.py
+- approved_signing_storage_7478.py
+- approved_commercial_signing_7479.py
+
+Completion and distribution:
+- approved_commercial_completion_7481.py
+- approved_commercial_distribution_7482.py
+- approved_commercial_api_7483.py
+
+Permanent development API routing installed in STEP 7484.
+NativeCommercialSigning7396.tsx updated in STEP 7485.
+Existing NativeSignaturePad7339 component reused.
+
+Migration 10008 supports both approved signing sequences and preserves
+SQLite immutability triggers. Migration remains restricted to isolated
+acceptance. PostgreSQL production migration requires separate review.
+
+The new signing package uses NATIVE_COMMERCIAL_V2 classification.
+Historical readers must be reconciled before downstream activation.
+
