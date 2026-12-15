@@ -66,6 +66,48 @@ def prepare_project_expenses(actor, project):
         management_context(actor, project.pk)
     )
 
+    return _expense_from_management_context_7933(
+        actor, project, msr, manager, assignment
+    )
+
+
+def _expense_from_management_context_7933(
+    actor, project, msr, manager, assignment
+):
+
+    from .shared_read_only_verification_7683 import (
+        inventory_snapshot_active,
+        snapshot_read,
+    )
+
+    def retrieve():
+        return _verified_project_expenses_7813(
+            actor, project, msr, manager, assignment
+        )
+
+    if not inventory_snapshot_active():
+        return retrieve()
+
+    return snapshot_read(
+        project_id=str(project.pk),
+        operation="verified-project-expenses-7813",
+        evidence_key=(
+            str(actor.pk),
+            actor.role,
+            str(project.pk),
+            str(msr.pk),
+            canonical_hash(msr.snapshot),
+            str(manager.pk),
+            str(assignment.pk),
+        ),
+        verify=retrieve,
+    )
+
+
+def _verified_project_expenses_7813(
+    actor, project, msr, manager, assignment
+):
+
     from . import automatic_fictional_receipt_6835 as automatic
 
     from .automatic_receipt_financial_source_6841 import (
@@ -95,10 +137,14 @@ def prepare_project_expenses(actor, project):
             project.pk,
         )
 
-        receipt = automatic.retained_pdf(
-            actor,
-            project.pk,
-        )
+        from .models import ProjectEvidence
+
+        receipt = ProjectEvidence.objects.filter(
+            pk=automatic_handoff["receipt_evidence_id"],
+            msr=msr,
+            kind=automatic.PDF_KIND,
+            digest=automatic_handoff["receipt_evidence_digest"],
+        ).first()
 
         require(
             receipt is not None
@@ -113,7 +159,62 @@ def prepare_project_expenses(actor, project):
             "Verified automatic Receipt source required.",
         )
 
-    review = management_review(actor, project.pk)
+    if historical:
+
+        review = management_review(actor, project.pk)
+
+    else:
+
+        # The automatic Receipt financial handoff has
+        # already established the completed project source.
+        # Retrieve that exact source rather than reconstruct
+        # commercial and installation transactions.
+
+        from .fictional_completion_review_api_6594 import (
+            distributor_review,
+        )
+
+        established = ProjectEvidence.objects.filter(
+            pk=automatic_handoff["validated_source_id"],
+            msr=msr,
+            kind=automatic.SOURCE_KIND,
+            digest=automatic_handoff["validated_source_digest"],
+        ).first()
+
+        require(
+            established is not None,
+            "Established completion source is unavailable.",
+        )
+
+        projection = established.data["source"]
+
+        require(
+            projection.get("project_id") == str(project.pk)
+            and projection.get("msr_id") == str(msr.pk)
+            and projection.get("snapshot_sha256")
+                == canonical_hash(msr.snapshot)
+            and established.data.get("source_digest")
+                == canonical_hash(projection)
+            and bool(projection.get("equipment_rows")),
+            "Established completion source differs.",
+        )
+
+        # Only distributor information is relevant to
+        # expense reconciliation at this point.
+
+        distributor = distributor_review(
+            actor,
+            project,
+            msr,
+            projection["equipment_rows"],
+        )
+
+        review = {
+            "approved_total": projection["approved_total"],
+            "payment_total": projection["payment_total"],
+            "remaining_balance": projection["remaining_balance"],
+            **distributor,
+        }
 
     require(
         review["purchased_equipment_matches_installed"] is True

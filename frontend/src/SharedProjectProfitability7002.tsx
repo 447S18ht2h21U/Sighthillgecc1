@@ -237,6 +237,82 @@ function validateReport(raw:unknown,projectId:string){
 
 type ValidatedReport=ReturnType<typeof validateReport>;
 
+function validateAuthoritativeResults7942(
+  raw:unknown,projectId:string
+){
+  const data=object(raw);
+
+  if(
+    uuid(data.project_id)!==projectId||
+    data.development_only!==true||
+    data.read_only!==true||
+    data.financial_posting_authorized!==false
+  ){
+    throw new Error(
+      'Project financial information requires review.'
+    );
+  }
+
+  uuid(data.msr_id);
+
+  const partial=data.policy_version===
+    'INTEGRATED_ACCOUNTING_PARTIAL_7938';
+
+  if(partial){
+
+    if(
+      !digest(data.partial_accounting_digest)||
+      data.financial_information_available!==true||
+      data.corporate_accounting_complete!==false||
+      data.vendor_balance_approved!==false||
+      data.vendor_accounting!==null||
+      data.actual_outstanding_vendor_balance!==null||
+      data.journal_creation_available!==false||
+      data.actual_payment_authorized!==false
+    ){
+      throw new Error(
+        'Project financial status requires review.'
+      );
+    }
+
+    const revenue=cents(data.approved_retail_price);
+    const expenses=cents(data.approved_total_expenses);
+    const compensation=cents(data.approved_compensation_expenses);
+    const otherExpenses=cents(data.approved_noncompensation_expenses);
+    const profit=cents(data.company_profit);
+
+    if(
+      revenue-expenses!==profit||
+      compensation+otherExpenses!==expenses||
+      cents(data.confirmed_customer_funds)!==revenue
+    ){
+      throw new Error(
+        'Approved project financial totals differ.'
+      );
+    }
+
+    return {
+      partial:true as const,
+      data,
+    };
+  }
+
+  if(!digest(data.accounting_source_digest)){
+    throw new Error(
+      'Complete project accounting identification requires review.'
+    );
+  }
+
+  return {
+    partial:false as const,
+    data,
+  };
+}
+
+type AuthoritativeResults7942=
+  ReturnType<typeof validateAuthoritativeResults7942>;
+
+
 function validateChoices(raw:unknown):ProjectChoice[]{
   const rows=records(raw);
   const seen=new Set<string>();
@@ -318,6 +394,17 @@ export function SharedProjectProfitability7002({
 
   const [selection,setSelection]=useState('');
   const [report,setReport]=useState<ValidatedReport|null>(null);
+  const [authoritative7942,setAuthoritative7942]=
+    useState<AuthoritativeResults7942|null>(null);
+
+  const [ledgerRequested7942,setLedgerRequested7942]=
+    useState(false);
+
+  const [ledgerLoading7942,setLedgerLoading7942]=
+    useState(false);
+
+  const [ledgerError7942,setLedgerError7942]=
+    useState('');
   const [loading,setLoading]=useState(false);
   const [loadingProjects,setLoadingProjects]=useState(true);
   const [projectError,setProjectError]=useState('');
@@ -337,6 +424,10 @@ export function SharedProjectProfitability7002({
     setProjects([]);
     setSelection('');
     setReport(null);
+    setAuthoritative7942(null);
+    setLedgerRequested7942(false);
+    setLedgerError7942('');
+
 
     void apiRef.current<unknown>('customer-payments/projects/')
       .then(raw=>{
@@ -372,8 +463,44 @@ export function SharedProjectProfitability7002({
     let active=true;
 
     setReport(null);
+    setAuthoritative7942(null);
+    setLedgerRequested7942(false);
+    setLedgerError7942('');
     setError('');
     setLoading(true);
+
+    const query=new URLSearchParams({
+      project_id:selection,
+    });
+
+    void apiRef.current<unknown>(
+      'shared-financial-reporting/project-accounting/?'+
+      query.toString()
+    ).then(raw=>{
+      if(active)setAuthoritative7942(
+        validateAuthoritativeResults7942(raw,selection)
+      );
+    }).catch(reason=>{
+      if(active){
+        setAuthoritative7942(null);
+        setError(reason instanceof Error
+          ?reason.message
+          :'Unable to load approved project financial results.');
+      }
+    }).finally(()=>{
+      if(active)setLoading(false);
+    });
+
+    return ()=>{active=false;};
+  },[selection,revision]);
+
+  useEffect(()=>{
+    if(!selection||!ledgerRequested7942)return;
+
+    let active=true;
+
+    setLedgerLoading7942(true);
+    setLedgerError7942('');
 
     const query=new URLSearchParams({
       project_id:selection,
@@ -387,16 +514,18 @@ export function SharedProjectProfitability7002({
     }).catch(reason=>{
       if(active){
         setReport(null);
-        setError(reason instanceof Error
+        setLedgerError7942(reason instanceof Error
           ?reason.message
-          :'Unable to load project profitability.');
+          :'Detailed ledger accounting is not yet available.');
       }
     }).finally(()=>{
-      if(active)setLoading(false);
+      if(active)setLedgerLoading7942(false);
     });
 
-    return ()=>{active=false;};
-  },[selection,revision]);
+    return ()=>{
+      active=false;
+    };
+  },[selection,revision,ledgerRequested7942]);
 
   function load(){
     setReport(null);
@@ -413,6 +542,10 @@ export function SharedProjectProfitability7002({
       return;
     }
 
+    setAuthoritative7942(null);
+    setLedgerRequested7942(false);
+    setLedgerLoading7942(false);
+    setLedgerError7942('');
     setSelection(projectId);
     setRevision(value=>value+1);
   }
@@ -430,6 +563,11 @@ export function SharedProjectProfitability7002({
       setReport(null);
       setError('');
       setLoading(false);
+      setAuthoritative7942(null);
+      setLedgerRequested7942(false);
+      setLedgerLoading7942(false);
+      setLedgerError7942('');
+
     }
   },[
     initialProjectId,
@@ -450,7 +588,7 @@ export function SharedProjectProfitability7002({
 
     <div className="ves6999-heading">
       <h2>Project Financial Results</h2>
-      <p>Approved-ledger project profitability</p>
+      <p>Approved project financial information and accounting</p>
     </div>
 
     <div className="ves6999-period ves6999-project-selection">
@@ -467,6 +605,10 @@ export function SharedProjectProfitability7002({
 
             setProjectId(next);
             setReport(null);
+            setAuthoritative7942(null);
+            setLedgerRequested7942(false);
+            setLedgerLoading7942(false);
+            setLedgerError7942('');
             setSelection('');
             setError('');
             onProjectChange?.(next);
@@ -517,7 +659,7 @@ export function SharedProjectProfitability7002({
 
     {loading&&<ProcessingBanner6279
       title="Preparing your project financial results..."
-      detail="VERIDIAN is checking approved project accounting records."
+      detail="Retrieving approved project financial information."
     />}
 
     {error&&<p role="alert" className="error">{error}</p>}
@@ -526,6 +668,92 @@ export function SharedProjectProfitability7002({
       Choose a project above to view its approved financial results.
       Use the separate workspace below for expense and payroll activities.
     </p>}
+
+    {authoritative7942&&<>
+
+      <p className="ves6999-dates">
+        Project: {selectedProject?.label||
+          text(authoritative7942.data.project_id)}
+      </p>
+
+      {authoritative7942.partial?<>
+
+        <div className="ves6999-metrics">
+          {([
+            ['Approved revenue',
+              money(authoritative7942.data.approved_retail_price)],
+            ['Approved expenses',
+              money(authoritative7942.data.approved_total_expenses)],
+            ['Approved project profit',
+              money(authoritative7942.data.company_profit)],
+            ['Approved compensation',
+              money(authoritative7942.data.approved_compensation_expenses)],
+          ] as [string,string][]).map(([label,value])=>
+            <div className="ves6999-metric" key={label}>
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </div>
+          )}
+        </div>
+
+        <section className="ves6999-panel">
+          <h3>Financial information</h3>
+
+          <table className="ves6999-table">
+            <tbody>
+              <tr>
+                <th scope="row">Confirmed customer funds</th>
+                <td>{money(
+                  authoritative7942.data.confirmed_customer_funds
+                )}</td>
+              </tr>
+              <tr>
+                <th scope="row">Non-compensation expenses</th>
+                <td>{money(
+                  authoritative7942.data.approved_noncompensation_expenses
+                )}</td>
+              </tr>
+              <tr>
+                <th scope="row">Outstanding vendor balance</th>
+                <td>Not established</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <p>
+            {authoritative7942.data.vendor_balance_reconciliation_required===true
+              ?'Vendor balance reconciliation remains outstanding.'
+              :'Vendor balance reconciliation requires independent approval.'}
+          </p>
+
+          <p>
+            Approved project profit is available. Corporate ledger
+            accounting remains incomplete.
+          </p>
+        </section>
+
+      </>:<p>
+        The integrated accounting source is available.
+        Open detailed ledger accounting below to review journal activity.
+      </p>}
+
+      {!ledgerRequested7942&&
+        <button type="button"
+          onClick={()=>setLedgerRequested7942(true)}>
+          View detailed ledger accounting
+        </button>}
+
+      {ledgerLoading7942&&<ProcessingBanner6279
+        title="Retrieving ledger accounting..."
+        detail="Reviewing the selected project's accounting records."
+      />}
+
+      {ledgerError7942&&<p role="status">
+        Detailed ledger accounting is unavailable:
+        {' '}{ledgerError7942}
+      </p>}
+
+    </>}
 
     {report&&<>
       <p className="ves6999-dates">

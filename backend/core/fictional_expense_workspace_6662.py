@@ -94,7 +94,13 @@ def context(actor, project_id):
         management_context(actor, project_id)
     )
 
-    source = prepare_project_expenses(actor, project)
+    from .fictional_project_expenses_6661 import (
+        _expense_from_management_context_7933,
+    )
+
+    source = _expense_from_management_context_7933(
+        actor, project, msr, manager, assignment
+    )
 
     require(
         source["legacy_project_cost_record_count"] == 0,
@@ -441,7 +447,7 @@ def retained_statement_calculation(
     return calculation(source, amounts)
 
 
-def retained_statement(project, msr, source):
+def _checked_statement_record(project, msr, source):
 
     row = single_record(msr, STATEMENT_KIND)
 
@@ -474,6 +480,33 @@ def retained_statement(project, msr, source):
         ),
         "Unexpected financial authority.",
     )
+
+    return row
+
+
+def retained_statement(project, msr, source):
+
+    row = _checked_statement_record(project, msr, source)
+
+
+    # Independently approved calculations are established
+    # financial records, not pending calculation requests.
+    if row is not None:
+
+        established_approval = retained_approval(
+            project,
+            msr,
+            row,
+        )
+
+        if established_approval is not None:
+            return row
+
+
+    if row is None:
+        return None
+
+    data = row.data
 
     require(
         retained_statement_calculation(
@@ -661,60 +694,71 @@ def prepare(
 
     Project.objects.select_for_update().get(pk=project.pk)
 
-    actor, project, msr, source = context(
-        actor, project_id
+    from .shared_read_only_verification_7683 import (
+        protected_revision_read_scope,
     )
 
-    require(
-        expected_source_digest == source["source_digest"],
-        "Expense sources changed. Refresh and review.",
-    )
+    with protected_revision_read_scope(
+        actor_id=manager.pk,
+    ):
+        actor, project, msr, source = context(
+            actor, project_id
+        )
 
-    require(
-        fictional_confirmed is True
-        and all_expenses_confirmed is True
-        and no_overlap_confirmed is True,
-        "Complete all expense confirmations.",
-    )
+        require(
+            expected_source_digest == source["source_digest"],
+            "Expense sources changed. Refresh and review.",
+        )
 
-    require(
-        retained_statement(project, msr, source) is None
-        and single_record(msr, APPROVAL_KIND) is None,
-        "An expense statement already exists.",
-    )
+        require(
+            fictional_confirmed is True
+            and all_expenses_confirmed is True
+            and no_overlap_confirmed is True,
+            "Complete all expense confirmations.",
+        )
 
-    calculated = retained_statement_calculation(
-        actor,
-        project,
-        source,
-        amounts,
-    )
+        require(
+            retained_statement(project, msr, source) is None
+            and single_record(msr, APPROVAL_KIND) is None,
+            "An expense statement already exists.",
+        )
 
-    entered_categories = (
-        calculated["remaining_expense_categories"]
-        if source.get("receipt_source_type") == "AUTOMATIC_RECEIPT"
-        else EDITABLE
-    )
+        calculated = retained_statement_calculation(
+            actor,
+            project,
+            source,
+            amounts,
+        )
 
-    data = {
-        "transaction_id": str(uuid4()),
-        "status": "FICTIONAL_EXPENSE_PREPARED",
-        "project_id": str(project.pk),
-        "msr_id": str(msr.pk),
-        "source_digest": source["source_digest"],
-        "prepared_by": str(actor.pk),
-        "preparer_role": actor.role,
-        "prepared_at": timezone.now().isoformat(),
-        "entered_amounts": {
-            key: calculated["expenses"][key]
-            for key in entered_categories
-        },
-        "calculation": calculated,
-        "fictional_confirmed": True,
-        "all_expenses_confirmed": True,
-        "no_overlap_confirmed": True,
-        **SAFE_FLAGS,
-    }
+        entered_categories = (
+            calculated["remaining_expense_categories"]
+            if source.get("receipt_source_type") == "AUTOMATIC_RECEIPT"
+            else EDITABLE
+        )
+
+        data = {
+            "transaction_id": str(uuid4()),
+            "status": "FICTIONAL_EXPENSE_PREPARED",
+            "project_id": str(project.pk),
+            "msr_id": str(msr.pk),
+            "source_digest": source["source_digest"],
+            "prepared_by": str(actor.pk),
+            "preparer_role": actor.role,
+            "prepared_at": timezone.now().isoformat(),
+            "entered_amounts": {
+                key: calculated["expenses"][key]
+                for key in entered_categories
+            },
+            "calculation": calculated,
+            "fictional_confirmed": True,
+            "all_expenses_confirmed": True,
+            "no_overlap_confirmed": True,
+            **SAFE_FLAGS,
+        }
+
+    ensure_native_financial_retention_7923(
+        actor, project, msr
+    )
 
     row = store_record(
         msr,
@@ -724,12 +768,16 @@ def prepare(
         data,
     )
 
-    verified = retained_statement(
+    verified = _checked_statement_record(
         project, msr, source
     )
 
     require(
-        verified is not None and verified.pk == row.pk,
+        verified is not None
+        and verified.pk == row.pk
+        and verified.digest == row.digest
+        and verified.data == data
+        and verified.data["calculation"] == calculated,
         "Expense statement retention failed.",
     )
 
@@ -769,58 +817,69 @@ def approve(
 
     Project.objects.select_for_update().get(pk=project.pk)
 
-    actor, project, msr, source = context(
-        actor, project_id
+    from .shared_read_only_verification_7683 import (
+        protected_revision_read_scope,
     )
 
-    statement = retained_statement(
-        project, msr, source
-    )
-
-    require(
-        statement is not None,
-        "Prepared expense statement required.",
-    )
-
-    if (
-        actor.pk == statement.created_by_id
-        or actor.role == statement.data["preparer_role"]
+    with protected_revision_read_scope(
+        actor_id=manager.pk,
     ):
-
-        raise PermissionDenied(
-            "The other management officer must approve expenses."
+        actor, project, msr, source = context(
+            actor, project_id
         )
 
-    require(
-        retained_approval(project, msr, statement) is None,
-        "Expense statement already approved.",
-    )
+        statement = retained_statement(
+            project, msr, source
+        )
 
-    require(
-        expected_statement_digest == statement.digest,
-        "Expense statement changed. Review again.",
-    )
+        require(
+            statement is not None,
+            "Prepared expense statement required.",
+        )
 
-    require(
-        review_confirmed is True
-        and fictional_confirmed is True,
-        "Complete the independent review confirmations.",
-    )
+        if (
+            actor.pk == statement.created_by_id
+            or actor.role == statement.data["preparer_role"]
+        ):
 
-    data = {
-        "transaction_id": str(uuid4()),
-        "status": "FICTIONAL_EXPENSE_APPROVED",
-        "project_id": str(project.pk),
-        "msr_id": str(msr.pk),
-        "statement_id": str(statement.pk),
-        "statement_digest": statement.digest,
-        "reviewed_by": str(actor.pk),
-        "reviewer_role": actor.role,
-        "reviewed_at": timezone.now().isoformat(),
-        "review_confirmed": True,
-        "fictional_confirmed": True,
-        **SAFE_FLAGS,
-    }
+            raise PermissionDenied(
+                "The other management officer must approve expenses."
+            )
+
+        require(
+            retained_approval(project, msr, statement) is None,
+            "Expense statement already approved.",
+        )
+
+        require(
+            expected_statement_digest == statement.digest,
+            "Expense statement changed. Review again.",
+        )
+
+        require(
+            review_confirmed is True
+            and fictional_confirmed is True,
+            "Complete the independent review confirmations.",
+        )
+
+        data = {
+            "transaction_id": str(uuid4()),
+            "status": "FICTIONAL_EXPENSE_APPROVED",
+            "project_id": str(project.pk),
+            "msr_id": str(msr.pk),
+            "statement_id": str(statement.pk),
+            "statement_digest": statement.digest,
+            "reviewed_by": str(actor.pk),
+            "reviewer_role": actor.role,
+            "reviewed_at": timezone.now().isoformat(),
+            "review_confirmed": True,
+            "fictional_confirmed": True,
+            **SAFE_FLAGS,
+        }
+
+    ensure_native_financial_retention_7923(
+        actor, project, msr
+    )
 
     row = store_record(
         msr,
@@ -925,3 +984,41 @@ def workspace(request, project_id):
     response["X-Content-Type-Options"] = "nosniff"
 
     return response
+
+
+
+def ensure_native_financial_retention_7923(actor, project, msr):
+    """Establish native financial evidence during an authorized write.
+
+    Historical non-native workflows remain unchanged.
+    Existing retained evidence is never overwritten.
+    """
+
+    from .models import ReleasePackage
+
+    from . import retained_native_financial_evidence_7852 as financial
+
+    applicable = ReleasePackage.objects.filter(
+        plan__msr=msr,
+        plan__group__in=financial.NATIVE_COMPLETION_GROUPS,
+    ).exists()
+
+    if not applicable:
+        return False
+
+    existing = financial.single_record(
+        msr,
+        financial.KIND,
+    )
+
+    if existing is not None:
+        return False
+
+    financial.retain_verified_contract(
+        actor=actor,
+        project_id=project.pk,
+    )
+
+    return True
+
+

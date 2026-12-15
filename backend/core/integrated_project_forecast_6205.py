@@ -102,6 +102,32 @@ def applicable_forecast_arrangement(
         "Applicable compensation arrangement requires review.",
     )
 
+    from .categorized_compensation_terms_6849 import FORMAT
+
+    if selected["terms"].get("expense_terms_format") == FORMAT:
+        from .contract_bound_expense_arrangements_6848 import contract_bound_source
+        source = contract_bound_source(actor=actor, project_id=project.pk)
+        require_fact(
+            source.get("categorized_arrangements_available") is True
+            and not source["blockers"]
+            and source["arrangement_id"] == selected["arrangement_id"]
+            and source["reference_date"] == execution_date.isoformat(),
+            "Approved categorized compensation requires review.",
+        )
+        return {
+            "arrangement_id": selected["arrangement_id"],
+            "arrangement_version": selected["version"],
+            "approval_id": selected["approval"]["approval_id"],
+            "approval_verified": True,
+            "approval_digest": selected["approval"]["evidence_digest"],
+            "terms_digest": selected["terms_digest"],
+            "effective_date": date.fromisoformat(selected["effective_date"]),
+            "expense_terms_format": FORMAT,
+            "additional_expense_categories": source["additional_expense_categories"],
+            "rows": source["rows"],
+            "development_only": True,
+        }
+
     associates = list(
         Employee.objects.filter(
             user_id=project.sales_associate_id,

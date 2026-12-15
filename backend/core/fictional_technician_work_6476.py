@@ -60,13 +60,13 @@ SERIAL_PATTERN = re.compile(
 )
 
 
-def current_context(actor, project_id):
+def current_context(actor, project_id, *, use_retained_readiness=False):
 
     require_environment()
 
     actor = require_technician(actor)
 
-    job = fictional_job(actor, project_id)
+    job = fictional_job(actor, project_id, use_retained_readiness=use_retained_readiness)
 
     if job is None:
         raise PermissionDenied(
@@ -315,10 +315,10 @@ def latest_work_context(project, appointment, actor_id):
     return records, latest, decision
 
 
-def work_state(*, actor, project_id):
+def work_state(*, actor, project_id, use_retained_readiness=False):
 
     actor, project, appointment, job = current_context(
-        actor, project_id
+        actor, project_id, use_retained_readiness=use_retained_readiness
     )
 
     records, latest, decision = latest_work_context(
@@ -697,7 +697,7 @@ def submit_work(*, actor, project_id, payload):
     return record, True
 
 
-def manager_work_queue(actor):
+def manager_work_queue(actor, *, blocked_projects=None):
 
     require_environment()
 
@@ -750,11 +750,103 @@ def manager_work_queue(actor):
         ).first()
 
         if assignment is not None:
-            result.extend(
-                _manager_project_work_queue(actor, project)
-            )
+            try:
+                result.extend(
+                    _manager_project_work_queue(actor, project)
+                )
+            except ValidationError:
+                if blocked_projects is None:
+                    raise
+                blocked_projects.append({
+                    **job_identity(project),
+                    "status": "INSTALLATION_REVIEW_REQUIRED",
+                    "action_required": True,
+                    "message": (
+                        "Review the current appointment "
+                        "or installation work evidence."
+                    ),
+                    "installation_authorized": False,
+                    "inspection_approved": False,
+                })
 
     return result
+
+
+
+def classify_manager_work_report_7667(
+    record, latest_completed, decisions
+):
+    """Classify retained work without changing its evidence."""
+
+    latest = latest_completed.get(
+        record.created_by_id
+    )
+
+    if record.data["status"] == "ISSUE_REPORTED":
+
+        if latest is not None and (
+            latest.created_at >= record.created_at
+        ):
+            return {
+                "queue_status": "COMPLETED",
+                "action_required": False,
+                "next_action": "Subsequent work report received",
+                "inspection_approved": False,
+            }
+
+        return {
+            "queue_status": "ACTION_REQUIRED",
+            "action_required": True,
+            "next_action": "Review reported problem",
+            "inspection_approved": False,
+        }
+
+    if latest is None:
+        raise ValidationError(
+            "Completed work history requires reconciliation."
+        )
+
+    if latest.pk != record.pk:
+        return {
+            "queue_status": "COMPLETED",
+            "action_required": False,
+            "next_action": "Earlier work report retained",
+            "inspection_approved": False,
+        }
+
+    decision = decisions.get(str(record.pk))
+
+    if decision is None:
+        return {
+            "queue_status": "ACTION_REQUIRED",
+            "action_required": True,
+            "next_action": "Inspect completed work",
+            "inspection_approved": False,
+        }
+
+    if decision.data["decision"] == "APPROVED":
+        return {
+            "queue_status": "COMPLETED",
+            "action_required": False,
+            "next_action": "Fictional inspection approved",
+            "inspection_approved": False,
+            "fictional_inspection_approved": True,
+        }
+
+    if (
+        decision.data["decision"]
+        == "CORRECTIVE_WORK_REQUIRED"
+    ):
+        return {
+            "queue_status": "AWAITING_OTHERS",
+            "action_required": False,
+            "next_action": "Awaiting Technician corrective work",
+            "inspection_approved": False,
+        }
+
+    raise ValidationError(
+        "Inspection decision requires reconciliation."
+    )
 
 
 def _manager_project_work_queue(actor, project):
@@ -764,6 +856,7 @@ def _manager_project_work_queue(actor, project):
     state = appointment_state(
         actor=actor,
         project_id=project.pk,
+        use_retained_readiness=True,
     )
 
     if state["appointment"] is None:
@@ -776,6 +869,35 @@ def _manager_project_work_queue(actor, project):
         appointment,
     )
 
+    from .fictional_manager_inspection_6488 import (
+        inspection_decisions,
+    )
+
+    assignment = InstallationManagerAssignment.objects.get(
+        pk=appointment.data[
+            "installation_manager_assignment_id"
+        ],
+        project=project,
+        msr_id=project.current_approved_id,
+        installation_manager=actor,
+        sandbox_only=True,
+        ended_at__isnull=True,
+        ended_by__isnull=True,
+        end_reason="",
+    )
+
+    decisions = inspection_decisions(
+        project,
+        assignment,
+        appointment,
+    )
+
+    latest_completed = {}
+
+    for record in records:
+        if record.data["status"] == "AWAITING_MANAGER_INSPECTION":
+            latest_completed[record.created_by_id] = record
+
     return [
         {
             **job_identity(project),
@@ -784,13 +906,13 @@ def _manager_project_work_queue(actor, project):
                 record.created_by
             ),
             "classification": CLASSIFICATION,
-            "next_action": (
-                "Review reported problem"
-                if record.data["status"] == "ISSUE_REPORTED"
-                else "Review completed work and inspect"
-            ),
             "installation_authorized": False,
             "inspection_approved": False,
+            **classify_manager_work_report_7667(
+                record,
+                latest_completed,
+                decisions,
+            ),
         }
         for record in records
     ]
@@ -829,10 +951,18 @@ def work(request, project_id):
 @permission_classes([IsAuthenticated])
 def manager_queue(request):
 
+    blocked_projects = []
+
+    reports = manager_work_queue(
+        request.user,
+        blocked_projects=blocked_projects,
+    )
+
     return Response(
         {
             "classification": CLASSIFICATION,
-            "reports": manager_work_queue(request.user),
+            "reports": reports,
+            "blocked_projects": blocked_projects,
             "installation_authorized": False,
             "inspection_approved": False,
         },

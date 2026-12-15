@@ -38,7 +38,7 @@ export function InstallationManagerSchedulingQueue6815({
   headerContent,
 }: {
   api: TechnicianApi6475;
-  onSchedule: (projectId: string) => void;
+  onSchedule: (projectId: string, schedulingAvailable?: boolean) => void;
   actionContent?: ReactNode;
   awaitingContent?: ReactNode;
   completedContent?: ReactNode;
@@ -201,7 +201,10 @@ export function InstallationManagerSchedulingQueue6815({
           </p>}
 
         <button type="button"
-          onClick={() => onSchedule(task.project_id)}>
+          onClick={() => onSchedule(
+            task.project_id,
+            task.scheduling_available
+          )}>
           {task.scheduling_available
             ? 'Schedule and assign work'
             : 'Review installation readiness'}

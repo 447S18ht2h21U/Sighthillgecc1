@@ -95,9 +95,13 @@ def assess_maryland_installation_date(project):
 
         from .models import ReleasePackage
 
+        from .native_commercial_completion_7408 import (
+            NATIVE_COMPLETION_GROUPS,
+        )
+
         if ReleasePackage.objects.filter(
             plan__msr_id=msr.pk,
-            plan__group="NATIVE_COMMERCIAL",
+            plan__group__in=NATIVE_COMPLETION_GROUPS,
         ).exists():
 
             from .native_cancellation_evidence_7441 import (

@@ -596,6 +596,42 @@ def payroll_accounting_review(actor):
 @permission_classes([IsAuthenticated])
 def payroll_accounting(request):
 
+    project_id = request.query_params.get("project_id")
+
+    if project_id is not None:
+
+        from .payroll_obligations_6255 import designated_project, PROJECT_ID
+
+        current = require_actor(request.user)
+
+        project = designated_project(project_id=project_id)
+
+        historical_id = str(PROJECT_ID)
+
+        if str(project.pk) != historical_id:
+
+            return protected_response({
+                "report_scope":
+                    "FICTIONAL_PAYROLL_ACCOUNTING_RECONCILIATION",
+                "actor_role": current.role,
+                "project_id": str(project.pk),
+                "policy_version": VERSION,
+                "currency": "USD",
+                "original_compensation_accruals": [],
+                "original_compensation_accruals_approved": False,
+                "recipient_settlement_complete": False,
+                "reconciliation": None,
+                "blockers": [
+                    "Project-specific accounting reconciliation "
+                    "has not been established."
+                ],
+                "deduction_remittance_established": False,
+                "additional_expense_recognition_authorized": False,
+                "settlement_accounting_complete": False,
+                "project_accounting_available": False,
+                **FLAGS,
+            })
+
     return protected_response(
         payroll_accounting_review(request.user)
     )

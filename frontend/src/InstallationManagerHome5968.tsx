@@ -18,11 +18,13 @@ export function InstallationManagerHome5968({
   onChoose,
   onSchedule,
   onInspect,
+  onPayments,
 }: {
   api: TechnicianApi6475;
   onChoose: (activity: Activity) => void;
-  onSchedule: (projectId: string) => void;
+  onSchedule: (projectId: string, schedulingAvailable?: boolean) => void;
   onInspect: (projectId: string) => void;
+  onPayments: (projectId: string) => void;
 }) {
   const actions: {
     id: Activity;
@@ -66,10 +68,12 @@ export function InstallationManagerHome5968({
       className="sales-home-5960b installation-manager-home-5968"
       aria-label="Installation Manager Home">
 
+
       <InstallationManagerWorkQueue6477
         api={api}
         onSchedule={onSchedule}
         onInspect={onInspect}
+        onPayments={onPayments}
       />
 
       <h2>What would you like to do?</h2>

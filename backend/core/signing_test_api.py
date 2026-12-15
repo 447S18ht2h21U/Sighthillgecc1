@@ -6,7 +6,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from .api import project_scope
-from .docusign_api import private
+from .shared_api_utilities_7818 import private
 from .release_api import scoped_package as scoped_source
 from .models import SigningTestPackage, SigningTestDocument
 from . import signing_test as tests

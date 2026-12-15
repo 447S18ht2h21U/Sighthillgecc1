@@ -14,7 +14,7 @@ from .commercial_signing_5567 import (
     authorize_sender,
     controlled_commercial_recipients,
 )
-from .commercial_read_oauth_5576 import authorized_reader
+from .shared_api_utilities_7818 import authorized_reader
 from .commercial_reconciliation_5575 import check_completion
 from .commercial_send_callback_5573 import send_once
 

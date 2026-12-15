@@ -3938,3 +3938,1013 @@ button.readiness-summary-card-5981.readiness-summary-blocked-5981.selected {
   outline-offset: 2px;
 }
 
+
+
+/* VERIDIAN SHARED CONTROL STANDARD 7511 */
+
+/* Native inputs retain their accessible semantics and behavior. */
+
+input[type="checkbox"] {
+  box-sizing: border-box !important;
+  width: 24px !important;
+  min-width: 24px !important;
+  max-width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+  flex: 0 0 24px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  accent-color: #087F75 !important;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+label:has(> input[type="checkbox"]) {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 44px;
+  box-sizing: border-box;
+  text-align: left !important;
+  line-height: 1.5 !important;
+  cursor: pointer;
+}
+
+label:has(> input[type="checkbox"]) > span {
+  flex: 0 1 auto !important;
+  min-width: 0;
+  width: auto !important;
+  text-align: left !important;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 3px solid #C39A58;
+  outline-offset: 3px;
+}
+
+input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+}
+
+label:has(> input[type="checkbox"]:disabled) {
+  cursor: default;
+}
+
+.veridian-save-feedback-7511 {
+  font-weight: 700;
+  padding: 10px 12px;
+  margin: 12px 0;
+  border-left: 4px solid;
+  line-height: 1.5;
+}
+
+.veridian-save-feedback-7511.needs-save {
+  color: #785016;
+  border-color: #C39A58;
+  background: #FFF8EA;
+}
+
+.veridian-save-feedback-7511.is-saved {
+  color: #087F75;
+  border-color: #087F75;
+  background: #F7F8F5;
+}
+
+@media (max-width: 700px) {
+  label:has(> input[type="checkbox"]) {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    min-height: 44px;
+  }
+}
+
+/* END VERIDIAN SHARED CONTROL STANDARD 7511 */
+
+
+/* VERIDIAN SHARED WORKSPACE POLISH 7538 */
+
+:root {
+  --veridian-navy-7538: #142B3B;
+  --veridian-teal-7538: #087F75;
+  --veridian-ivory-7538: #F7F8F5;
+  --veridian-gold-7538: #C39A58;
+  --veridian-steel-7538: #829DAA;
+}
+
+/* Consistent controls without changing their behavior. */
+
+button,
+a.veridian-review-link-7538 {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 38px;
+  line-height: 1.35;
+}
+
+button {
+  white-space: normal;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--veridian-teal-7538);
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Commercial review: customer identity, task, action. */
+
+.veridian-commercial-review-7538 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.veridian-commercial-review-7538 h2 {
+  margin: 14px 0 10px;
+  color: var(--veridian-navy-7538);
+}
+
+.veridian-commercial-review-7538 h3 {
+  margin: 8px 0 6px;
+  line-height: 1.35;
+}
+
+.veridian-commercial-review-7538 p {
+  margin: 5px 0 9px;
+  line-height: 1.5;
+}
+
+.veridian-commercial-review-7538 article {
+  box-sizing: border-box;
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid var(--veridian-steel-7538);
+  border-radius: 5px;
+}
+
+.veridian-commercial-review-7538 article h3 {
+  margin-top: 0;
+}
+
+.veridian-commercial-review-7538 article > div {
+  min-width: 0;
+}
+
+.veridian-commercial-review-7538 section {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 5px;
+}
+
+.veridian-review-link-7538 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 16px;
+  border-radius: 5px;
+  background: var(--veridian-teal-7538);
+  color: #FFFFFF;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.veridian-review-link-7538:visited {
+  color: #FFFFFF;
+}
+
+.veridian-review-link-7538:hover {
+  background: var(--veridian-navy-7538);
+  color: #FFFFFF;
+}
+
+/* Checkboxes remain next to their associated text. */
+
+.veridian-commercial-review-7538
+.veridian-review-confirmation-7538 {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  width: auto;
+  margin: 12px 0;
+  padding: 5px 0;
+  line-height: 1.5;
+}
+
+.veridian-commercial-review-7538
+.veridian-review-confirmation-7538
+input[type="checkbox"] {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  margin: 0;
+  accent-color: var(--veridian-teal-7538);
+}
+
+.veridian-review-confirmation-7538 span {
+  min-width: 0;
+}
+
+/* Consistent table readability and financial alignment. */
+
+.veridian-commercial-review-7538 table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.veridian-commercial-review-7538 th {
+  text-align: left;
+  background: #E4EEEE;
+}
+
+.veridian-commercial-review-7538 th,
+.veridian-commercial-review-7538 td {
+  padding: 8px 10px;
+  vertical-align: top;
+}
+
+/* Smartphone usability. */
+
+@media (max-width: 640px) {
+
+  button,
+  a.veridian-review-link-7538 {
+    min-height: 44px;
+  }
+
+  .veridian-commercial-review-7538 article {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .veridian-commercial-review-7538 article button,
+  .veridian-commercial-review-7538
+  article .veridian-review-link-7538 {
+    width: 100%;
+  }
+
+  .veridian-commercial-review-7538 section {
+    padding: 10px;
+  }
+
+  .veridian-commercial-review-7538 h2 {
+    font-size: 1.15rem;
+  }
+
+  .veridian-commercial-review-7538 h3 {
+    font-size: 1rem;
+  }
+}
+
+/* END VERIDIAN SHARED WORKSPACE POLISH 7538 */
+
+
+/* VERIDIAN SALES ENTRY POLISH 7539 */
+
+.veridian-scope-builder-7539
+.veridian-scope-option-7539 {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  line-height: 1.35;
+}
+
+.veridian-scope-builder-7539
+.veridian-scope-option-7539
+input[type="checkbox"] {
+  flex: 0 0 22px !important;
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  margin: 0 !important;
+  accent-color: #087F75;
+}
+
+.veridian-scope-builder-7539
+div:has(> .veridian-scope-option-7539) {
+  gap: 3px !important;
+  margin-bottom: 12px !important;
+}
+
+.veridian-derived-work-type-7539 {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  margin: 4px 0;
+  border-left: 3px solid #087F75;
+  background: #F7F8F5;
+  color: #142B3B;
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+
+  .veridian-scope-builder-7539
+  .veridian-scope-option-7539 {
+    min-height: 44px !important;
+  }
+
+  .veridian-scope-builder-7539
+  .veridian-scope-option-7539
+  input[type="checkbox"] {
+    flex-basis: 24px !important;
+    width: 24px !important;
+    height: 24px !important;
+  }
+}
+
+/* END VERIDIAN SALES ENTRY POLISH 7539 */
+
+
+/* VERIDIAN STRUCTURED ADDRESSES 7540 */
+
+.veridian-address-7540 {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0,2fr) 90px minmax(0,1fr);
+  gap: 12px;
+  border: 1px solid #829DAA;
+  border-radius: 6px;
+  padding: 14px;
+  margin: 8px 0;
+  min-width: 0;
+}
+
+.veridian-address-7540 legend {
+  color: #142B3B;
+  font-weight: 700;
+  padding: 0 6px;
+}
+
+.veridian-address-7540 label {
+  min-width: 0;
+  margin: 0;
+}
+
+.veridian-address-7540 input,
+.veridian-address-7540 select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.veridian-address-7540
+.address-street-7540 {
+  grid-column: 1 / -1;
+}
+
+.veridian-project-customer-7540 {
+  grid-column: 1 / -1;
+  border: 1px solid #829DAA;
+  border-radius: 6px;
+  padding: 14px;
+  background: #F7F8F5;
+}
+
+.veridian-project-customer-7540 h3 {
+  color: #142B3B;
+  margin: 0 0 6px;
+}
+
+.veridian-same-billing-7540 {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  line-height: 1.4;
+  margin: 8px 0;
+}
+
+.veridian-same-billing-7540
+input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  flex: 0 0 24px;
+  accent-color: #087F75;
+  margin: 0;
+}
+
+label[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+
+  .veridian-address-7540 {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  }
+
+  .veridian-address-7540
+  label:nth-of-type(2) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* END VERIDIAN STRUCTURED ADDRESSES 7540 */
+
+
+/* VERIDIAN MSR SECTION VALIDATION 7541 */
+
+.veridian-validation-7541 {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  width: 100%;
+  flex: 1 0 100%;
+  background: #FFF5DC;
+  border: 1px solid #C39A58;
+  border-left: 5px solid #D97706;
+  color: #142B3B;
+  border-radius: 5px;
+  padding: 12px 16px;
+  margin: 10px 0;
+  line-height: 1.5;
+}
+
+.veridian-validation-7541 strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.veridian-validation-7541 ul {
+  margin: 6px 0 8px;
+  padding-left: 22px;
+}
+
+.veridian-validation-7541 p {
+  margin: 6px 0 0;
+}
+
+.veridian-validation-7541 button {
+  margin: 5px 0 10px;
+}
+
+@media (max-width: 640px) {
+  .veridian-validation-7541 {
+    padding: 10px 12px;
+  }
+}
+
+/* END VERIDIAN MSR SECTION VALIDATION 7541 */
+
+
+/* VERIDIAN ROLE WORKSPACE POLISH 7542 */
+
+/* Instructions and history controls share one baseline. */
+
+.veridian-msr-instructions-5686 > summary,
+.veridian-customer-instructions > summary,
+.veridian-project-instructions-5678 > summary,
+.sales-more-5960b > summary,
+.veridian-scope-builder-7539 details > summary {
+  box-sizing: border-box;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px 14px !important;
+  line-height: 1.35;
+  border-radius: 5px !important;
+  vertical-align: middle;
+  font-weight: 600;
+}
+
+.actions {
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Readable project and customer identification. */
+
+.sales-recent-project-5960b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sales-recent-project-5960b h3,
+.sales-recent-project-5960b strong {
+  line-height: 1.35;
+}
+
+.sales-recent-project-5960b p {
+  line-height: 1.45;
+}
+
+/* Compact review confirmations, while retaining
+   sufficient space for comfortable selection. */
+
+section[aria-label="Submitted MSR review"] {
+  min-width: 0;
+}
+
+section[aria-label="Submitted MSR review"] label:has(
+  input[type="checkbox"]
+) {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 34px;
+  margin: 4px 0;
+  padding: 3px 0;
+}
+
+section[aria-label="Submitted MSR review"]
+input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  margin: 0;
+  accent-color: #087F75;
+}
+
+/* Historical document rows remain readable without
+   competing visually with current required actions. */
+
+.document-row {
+  box-sizing: border-box;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+
+.document-row > div {
+  min-width: 0;
+}
+
+.document-row span {
+  line-height: 1.4;
+}
+
+.document-row > a {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Existing notification colors retain their meanings. */
+
+.veridian-notification--action-required,
+.veridian-notification--awaiting-others,
+.veridian-notification--completed {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+
+  .veridian-msr-instructions-5686 > summary,
+  .veridian-customer-instructions > summary,
+  .veridian-project-instructions-5678 > summary,
+  .sales-more-5960b > summary,
+  .veridian-scope-builder-7539 details > summary {
+    min-height: 44px;
+  }
+
+  section[aria-label="Submitted MSR review"]
+  label:has(input[type="checkbox"]) {
+    min-height: 44px;
+  }
+
+  .document-row {
+    flex-wrap: wrap;
+  }
+
+  .document-row > a {
+    white-space: normal;
+  }
+
+}
+
+/* END VERIDIAN ROLE WORKSPACE POLISH 7542 */
+
+
+/* VERIDIAN APPROVED MSR POLISH 7543 */
+
+.veridian-approved-msr-7543 {
+  box-sizing: border-box;
+  border: 1px solid #829DAA;
+  border-radius: 6px;
+  padding: 12px;
+  margin: 14px 0;
+  min-width: 0;
+}
+
+.veridian-approved-msr-7543 > summary {
+  cursor: pointer;
+  color: #142B3B;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 5px 0;
+}
+
+.veridian-approved-record-7543 {
+  padding: 12px 0 4px;
+  min-width: 0;
+}
+
+.veridian-approved-status-7543 {
+  border-left: 5px solid #087F75;
+  background: #F7F8F5;
+  border-radius: 4px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  color: #142B3B;
+}
+
+.veridian-approved-status-7543 strong {
+  color: #087F75;
+  font-size: 1.05rem;
+}
+
+.veridian-approved-status-7543 p {
+  margin: 5px 0;
+  line-height: 1.45;
+}
+
+.veridian-msr-readable-7543 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.veridian-msr-readable-7543 h4 {
+  color: #142B3B;
+  margin: 18px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #829DAA;
+}
+
+.veridian-msr-readable-7543 dl {
+  display: grid;
+  grid-template-columns: minmax(145px, 220px) minmax(0, 1fr);
+  gap: 0;
+  margin: 10px 0 16px;
+}
+
+.veridian-msr-readable-7543 dt,
+.veridian-msr-readable-7543 dd {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(130,157,170,0.35);
+  line-height: 1.45;
+}
+
+.veridian-msr-readable-7543 dt {
+  font-weight: 600;
+  color: #142B3B;
+  background: #F7F8F5;
+}
+
+.veridian-msr-readable-7543 dd {
+  min-width: 0;
+}
+
+.veridian-msr-readable-7543 p {
+  line-height: 1.5;
+}
+
+.veridian-msr-readable-7543 table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.veridian-msr-readable-7543 th {
+  text-align: left;
+}
+
+.veridian-msr-readable-7543 td,
+.veridian-msr-readable-7543 th {
+  padding: 8px 10px;
+  vertical-align: top;
+  line-height: 1.4;
+}
+
+/* Compact approval checkboxes in the MSR workspace.
+   Keep the existing control state and event handlers. */
+
+section:has(> h3):has(
+  input[type="checkbox"]
+) > label:has(> input[type="checkbox"]) {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 34px;
+  margin: 4px 0;
+  padding: 3px 0;
+}
+
+@media (max-width: 640px) {
+
+  .veridian-approved-msr-7543 {
+    padding: 10px;
+  }
+
+  .veridian-approved-msr-7543 > summary {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 10px 0;
+  }
+
+  .veridian-msr-readable-7543 dl {
+    grid-template-columns: minmax(0,1fr);
+  }
+
+  .veridian-msr-readable-7543 dt {
+    padding-bottom: 4px;
+    border-bottom: 0;
+  }
+
+  .veridian-msr-readable-7543 dd {
+    padding-top: 4px;
+    margin-bottom: 5px;
+  }
+
+  section:has(> h3):has(
+    input[type="checkbox"]
+  ) > label:has(> input[type="checkbox"]) {
+    min-height: 44px;
+  }
+
+}
+
+/* END VERIDIAN APPROVED MSR POLISH 7543 */
+
+
+/* VERIDIAN EXECUTIVE RESPONSIBILITIES 7544 */
+
+.veridian-executive-actions-7544 {
+  box-sizing: border-box;
+  border: 1px solid #C39A58;
+  border-radius: 7px;
+  margin: 16px 0 22px;
+  padding: 0 14px 14px;
+  min-width: 0;
+}
+
+.veridian-executive-action-heading-7544 {
+  box-sizing: border-box;
+  background: #E7AB46;
+  color: #142B3B;
+  margin: 0 -14px 14px;
+  padding: 12px 16px;
+  border-radius: 6px 6px 0 0;
+  line-height: 1.35;
+}
+
+.veridian-executive-action-group-7544 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+
+.veridian-executive-action-group-7544
++ .veridian-executive-action-group-7544 {
+  border-top: 1px solid #829DAA;
+  padding-top: 14px;
+}
+
+.veridian-executive-action-group-7544 > h3 {
+  color: #142B3B;
+  margin: 8px 0 12px;
+}
+
+.veridian-executive-action-group-7544
+> section {
+  margin: 10px 0;
+}
+
+.veridian-executive-action-group-7544
+.veridian-commercial-review-7538 {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+
+  .veridian-executive-actions-7544 {
+    padding: 0 10px 10px;
+  }
+
+  .veridian-executive-action-heading-7544 {
+    margin: 0 -10px 12px;
+    padding: 12px;
+    font-size: 1.2rem;
+  }
+
+  .veridian-executive-action-group-7544
+  > section {
+    min-width: 0;
+  }
+}
+
+/* END VERIDIAN EXECUTIVE RESPONSIBILITIES 7544 */
+
+
+/* VERIDIAN FINAL WORKSPACE ORGANIZATION 7545 */
+
+.veridian-executive-actions-7544
+article {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.veridian-executive-actions-7544
+article h3 {
+  color: #142B3B;
+  margin: 6px 0;
+  line-height: 1.4;
+}
+
+.veridian-executive-actions-7544
+article p {
+  margin: 5px 0;
+  line-height: 1.45;
+}
+
+.veridian-executive-actions-7544
+section[aria-label="Installation Manager assignment"] {
+  margin: 12px 0 !important;
+  padding: 12px !important;
+}
+
+.veridian-executive-actions-7544
+section[aria-label="Installation Manager assignment"]
+> h2 {
+  font-size: 1.15rem;
+  color: #142B3B;
+}
+
+.error[role="alert"],
+[role="alert"].error {
+  box-sizing: border-box;
+  max-width: 100%;
+  border-left: 5px solid #D97706;
+  background: #FFF5DC;
+  color: #142B3B;
+  border-radius: 5px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+
+  .veridian-executive-actions-7544 article {
+    padding: 10px;
+  }
+
+  .veridian-executive-actions-7544
+  article button {
+    max-width: 100%;
+  }
+
+  .error[role="alert"],
+  [role="alert"].error {
+    padding: 10px 12px;
+  }
+}
+
+/* END VERIDIAN FINAL WORKSPACE ORGANIZATION 7545 */
+
+
+/* VERIDIAN CUSTOMER FIRST 7546 */
+
+.sales-recent-project-5960b h3,
+.veridian-executive-actions-7544 article h4 {
+  color: #142B3B;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sales-recent-project-5960b p.muted,
+.veridian-executive-actions-7544 article p.muted {
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.veridian-executive-actions-7544
+section[aria-label="Installation Manager assignment"] {
+  background: #FFFFFF !important;
+  border-color: #829DAA !important;
+}
+
+.veridian-executive-actions-7544
+section[aria-label="Installation Manager assignment"] h4 {
+  font-size: 1.05rem;
+}
+
+@media (max-width: 640px) {
+
+  .sales-recent-project-5960b,
+  .veridian-executive-actions-7544 article {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+}
+
+/* END VERIDIAN CUSTOMER FIRST 7546 */
+
+
+/* STEP 1907P-7652B: Shared control alignment */
+
+.veridian-msr-toolbar-7652B {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+
+.veridian-msr-toolbar-7652B > details,
+.veridian-msr-toolbar-7652B > div:has(> button) {
+  margin: 0 !important;
+  padding: 0;
+  align-self: flex-start;
+}
+
+.veridian-msr-toolbar-7652B > button,
+.veridian-msr-toolbar-7652B > details > summary,
+.veridian-msr-toolbar-7652B > div > button {
+  box-sizing: border-box;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  vertical-align: top;
+  min-height: 40px;
+  height: 40px;
+  margin: 0 !important;
+  padding: 8px 14px !important;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  border-radius: 5px !important;
+}
+
+.veridian-msr-toolbar-7652B > details[open],
+.veridian-msr-toolbar-7652B > div:has(> section) {
+  flex-basis: 100%;
+}
+
+details:has(> .dashboard-completion-preflight)
+  > .dashboard-completion-preflight {
+  display: block;
+  position: static;
+  margin: 12px 0 0 !important;
+}
+
+details:has(> .dashboard-completion-preflight)
+  > button[aria-label^="Review installation readiness"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: static;
+  box-sizing: border-box;
+  min-height: 40px;
+  margin: 12px 0 0 !important;
+}
+
+details:has(> .dashboard-completion-preflight)
+  > .dashboard-completion-preflight
+  > .veridian-completion-review-button {
+  position: static;
+  box-sizing: border-box;
+  min-height: 40px;
+  margin: 0 !important;
+}
+
+@media (max-width: 640px) {
+  .veridian-msr-toolbar-7652B > button,
+  .veridian-msr-toolbar-7652B > details > summary,
+  .veridian-msr-toolbar-7652B > div > button {
+    min-height: 44px;
+    height: 44px;
+  }
+}
+

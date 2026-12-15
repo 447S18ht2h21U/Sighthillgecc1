@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from .models import CompletionEnvelopeAttempt
 from .completion_envelope_inspection import inspect_attempt
-from .docusign_api import private
+from .shared_api_utilities_7818 import private
 
 
 def secure_responses(view):

@@ -480,71 +480,66 @@ def shared_signed_record(project, msr, manager):
 
 def signed_record(project, msr, manager):
 
-    if str(project.pk) == str(PROJECT_ID):
+    from .native_completion_evidence_7778 import (
+        retained,
+    )
 
-        # Keep the original historical identity restrictions.
-        signature = historical_verified_signature(
-            project, msr, manager
-        )
+    from .native_certificate_context_7768 import (
+        native_context,
+    )
 
-        source_actor, selected, approved, context, expected = (
-            certificate_source(manager, project.pk, retained_only=True)
-        )
+    from .models import Document
 
-        require(
-            source_actor.pk == manager.pk
-            and selected.pk == project.pk
-            and approved.pk == msr.pk,
-            "Historical signed certificate binding differs.",
-        )
+    record = retained(project, msr, manager)
 
-        record = retained_certificate(msr, context)
+    require(
+        record is not None,
+        "Verified native Completion Certificate required.",
+    )
 
-        require(
-            record is not None
-            and str(record.pk) == signature["record_id"]
-            and record.digest == signature["record_digest"],
-            "Historical signed certificate identity differs.",
-        )
+    current = native_context(
+        actor=manager,
+        project_id=project.pk,
+    )
 
-        return record
+    document = Document.objects.get(
+        pk=record.data["document_id"],
+    )
 
-    return shared_signed_record(project, msr, manager)
+    require(
+        current == document.values["context"]
+        and current["binding_digest"]
+            == record.data["project_context_digest"],
+        "Current installation evidence differs from signed certificate.",
+    )
+
+    return record
 
 
 def verified_signature(project, msr, manager):
 
-    if str(project.pk) == str(PROJECT_ID):
-
-        return historical_verified_signature(
-            project, msr, manager
-        )
-
-    record = shared_signed_record(
-        project, msr, manager
-    )
+    record = signed_record(project, msr, manager)
 
     data = record.data
 
-    metadata = data["provider_metadata"]
+    require(
+        data["signature_source"] == "NATIVE"
+        and data["native_evidence_verified"] is True
+        and data["signed_documents_retained"] is True
+        and data["operational_signature_verified"] is False,
+        "Verified native signature evidence required.",
+    )
 
     return {
         "record_id": str(record.pk),
         "record_digest": record.digest,
-        "envelope_id": data["binding"]["envelope_id"],
-        "provider_status": data["provider_status"],
-        "provider_authenticated": data["provider_authenticated"],
+        "signature_source": "NATIVE",
+        "native_evidence_verified": True,
         "signed_documents_retained": True,
-        "documents": [
-            {
-                key: value
-                for key, value in item.items()
-                if key != "pdf_base64"
-            }
-            for item in data["documents"]
-        ],
-        "signed_at": metadata["signed_at"],
-        "completed_at": metadata["completed_at"],
+        "signed_document_id": data["signed_document_id"],
+        "signed_pdf_sha256": data["signed_pdf_sha256"],
+        "signature_sha256": data["signature_sha256"],
+        "signed_at": data["signed_at"],
         "management_document_review_required": True,
         "operational_signature_verified": False,
     }

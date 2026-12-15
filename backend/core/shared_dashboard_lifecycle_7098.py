@@ -79,6 +79,168 @@ def empty_projection():
     }
 
 
+
+def retained_lifecycle_7893(project, result):
+    """Read an established completion transaction without rebuilding history."""
+    from .documents import canonical_hash
+    from .automatic_fictional_receipt_6835 import (
+        SOURCE_KIND,
+        PDF_KIND,
+        SOURCE_STATUS,
+        STATUS,
+        SAFE_FLAGS,
+        SOURCE_ACTION,
+        PDF_ACTION,
+        verify_record,
+    )
+    from .dashboard_services import get_project_payment_breakdown
+    from decimal import Decimal, InvalidOperation
+
+    rows = list(
+        ProjectEvidence.objects.filter(
+            msr__project_id=project.pk,
+            kind__in=(SOURCE_KIND, PDF_KIND),
+        ).order_by("pk")
+    )
+
+    if not rows:
+        return None
+
+    sources = [
+        row for row in rows
+        if row.kind == SOURCE_KIND
+    ]
+
+    receipts = [
+        row for row in rows
+        if row.kind == PDF_KIND
+    ]
+
+    if len(sources) != 1 or len(receipts) != 1:
+        return None
+
+    validated = sources[0]
+    receipt = receipts[0]
+
+    if (
+        validated.msr_id != project.current_approved_id
+        or receipt.msr_id != project.current_approved_id
+    ):
+        return None
+
+    data = validated.data
+    pdf = receipt.data
+
+    if not isinstance(data, dict) or not isinstance(pdf, dict):
+        return None
+
+    projection = data.get("source")
+
+    if not isinstance(projection, dict):
+        return None
+
+    certificate = projection.get("certificate", {})
+
+    if not isinstance(certificate, dict):
+        return None
+
+    if not (
+        data.get("status") == SOURCE_STATUS
+        and data.get("project_id") == str(project.pk)
+        and data.get("msr_id") == str(project.current_approved_id)
+        and data.get("automatic_validation") is True
+        and data.get("source_digest") == canonical_hash(projection)
+        and data.get("validated_by") == str(validated.created_by_id)
+        and projection.get("project_id") == str(project.pk)
+        and projection.get("msr_id") == str(project.current_approved_id)
+        and projection.get("classification") == CLASSIFICATION
+        and projection.get("development_only") is True
+        and projection.get("read_only") is True
+        and projection.get("inspection_approved") is True
+        and bool(projection.get("inspection_decisions"))
+        and bool(projection.get("equipment_rows"))
+        and bool(projection.get("payment_rows"))
+        and projection.get("approved_total")
+            == projection.get("payment_total")
+        and projection.get("remaining_balance") == "0.00"
+        and certificate.get("signature_source") == "NATIVE"
+        and certificate.get("native_evidence_verified") is True
+        and bool(certificate.get("record_id"))
+        and bool(certificate.get("record_digest"))
+        and bool(certificate.get("signed_document_id"))
+        and bool(certificate.get("signed_pdf_sha256"))
+        and projection.get("snapshot_sha256")
+            == canonical_hash(project.current_approved.snapshot)
+        and certificate.get("signed_documents_retained") is True
+        and certificate.get("operational_signature_verified") is False
+        and all(
+            projection.get(key) is False
+            for key in FALSE_AUTHORITY
+            if key != "installation_authorized"
+        )
+        and all(
+            data.get(key) is value
+            for key, value in SAFE_FLAGS.items()
+        )
+        and all(
+            pdf.get(key) is value
+            for key, value in SAFE_FLAGS.items()
+        )
+        and pdf.get("status") == STATUS
+        and pdf.get("project_id") == str(project.pk)
+        and pdf.get("msr_id") == str(project.current_approved_id)
+        and pdf.get("transaction_id") == data.get("transaction_id")
+        and bool(data.get("transaction_id"))
+        and pdf.get("source_id") == str(validated.pk)
+        and pdf.get("source_record_digest") == validated.digest
+        and pdf.get("source_digest") == data.get("source_digest")
+        and pdf.get("retained_by") == str(receipt.created_by_id)
+        and pdf.get("automatic_preparation") is True
+        and pdf.get("page_count") == 1
+        and bool(pdf.get("pdf_sha256"))
+    ):
+        return None
+
+    try:
+        verify_record(validated, SOURCE_ACTION)
+        verify_record(receipt, PDF_ACTION)
+
+        current_payment = sum(
+            get_project_payment_breakdown(project).values(),
+            Decimal("0.00"),
+        )
+
+        approved_total = Decimal(projection["approved_total"])
+
+        if (
+            approved_total <= 0
+            or current_payment != approved_total
+        ):
+            return None
+
+    except (
+        ValidationError,
+        PermissionDenied,
+        InvalidOperation,
+        KeyError,
+        TypeError,
+        ValueError,
+    ):
+        return None
+
+    result.update({
+        "inspection_evidence_verified": True,
+        "sandbox_certificate_verified": True,
+        "fictional_full_payment_verified": True,
+        "completion_evidence_verified": True,
+        "fictional_receipt_retained": True,
+        "status": "FICTIONAL_COMPLETION_EVIDENCE_VERIFIED",
+        "receipt_status": "FICTIONAL_RECEIPT_VERIFIED_NOT_ISSUED",
+    })
+
+    return result
+
+
 def project_projection(actor, project):
 
     from .shared_project_eligibility_6703 import (
@@ -121,6 +283,11 @@ def project_projection(actor, project):
     if project.pending_id is not None:
         result["status"] = "CURRENT_REVISION_REQUIRES_REVIEW"
         return result
+
+    retained = retained_lifecycle_7893(project, result)
+
+    if retained is not None:
+        return retained
 
     # Existing evidence kinds are only candidate selectors.
     # They do not establish any verified milestone.

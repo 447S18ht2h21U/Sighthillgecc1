@@ -130,6 +130,18 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
         require_management(request.user)
 
         if request.method == "GET":
+            from .shared_project_eligibility_6703 import financial_project_directory, require_approved_project_record
+            from .project_expense_categories_6845 import category_inventory
+            projects = []
+            for project in financial_project_directory(request.user).select_related("customer"):
+                if project.state == "COMPLETED" or project.pending_id is not None:
+                    continue
+                try:
+                    require_approved_project_record(project)
+                except ValidationError:
+                    continue
+                projects.append({"project_id": str(project.pk), "project_code": project.code,
+                                 "customer_name": project.customer.legal_name})
             records = list_arrangements(request.user)
 
             for item in records:
@@ -153,6 +165,8 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
             response = Response({
                 "actor_role": request.user.role,
                 "recipients": available_recipients(request.user),
+                "projects": projects,
+                "expense_categories": [row for row in category_inventory() if not row["source_controlled"]],
                 "arrangements": records,
                 "development_only": True,
                 "payroll_authorized": False,
@@ -170,6 +184,10 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
 
             if operation == "submit":
                 class ArrangementInput(serializers.Serializer):
+                    scope = serializers.ChoiceField(choices=("STANDARD", "PROJECT_SPECIFIC"), required=False)
+                    project_id = serializers.UUIDField(required=False, allow_null=True)
+                    terms_format = serializers.ChoiceField(choices=("CATEGORIZED_COMPENSATION_6849",), required=False)
+                    additional_categories = serializers.ListField(child=serializers.DictField(), required=False, max_length=100)
                     effective_date = serializers.DateField()
                     rows = serializers.ListField(
                         child=serializers.DictField(),

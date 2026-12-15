@@ -76,6 +76,20 @@ def technician_description(user):
 
 def existing_appointment(project):
 
+    from .installation_appointment_revision_7696 import (
+        current_appointment_revision,
+    )
+
+    original = _original_appointment_7696(project)
+
+    return current_appointment_revision(
+        project,
+        original,
+    )
+
+
+def _original_appointment_7696(project):
+
     rows = list(
         ProjectEvidence.objects.filter(
             msr_id=project.current_approved_id,
@@ -145,6 +159,20 @@ def future_appointment_payment(project, readiness):
     )
 
     proposed = max(earliest, tomorrow)
+
+    if readiness.get("fictional_expedited_date_exception"):
+
+        requested = date.fromisoformat(
+            readiness["expedited_requested_date"]
+        )
+
+        normal = date.fromisoformat(
+            readiness["earliest_normal_installation_date"]
+        )
+
+        if proposed != requested and proposed < normal:
+
+            proposed = normal
 
     result = assess_scheduling_payment(project, proposed)
 
@@ -263,21 +291,129 @@ def verify_appointment_readiness(record, current):
         current_payload.pop(key)
 
     if original_payload != current_payload:
-        raise ValidationError(
-            "The fictional appointment requires reconciliation "
-            "because its commercial or assignment requirements "
-            "have changed."
-        )
+
+        # Only the exact, explicitly recognized scheduling
+        # consequences of expedited review may differ here.
+        # Commercial identities, assignment evidence and all
+        # other readiness requirements remain immutable.
+
+        scheduling_fields = {
+            "earliest_fictional_installation_date",
+            "fictional_expedited_date_exception",
+            "both_expedited_decisions_approved",
+            "required_expedited_decisions_approved",
+            "expedited_decision_digests",
+            "reviewed_expedited_pdf_sha256",
+        }
+
+        changed_fields = {
+            key
+            for key in (
+                set(original_payload) | set(current_payload)
+            )
+            if original_payload.get(key)
+                != current_payload.get(key)
+        }
+
+        if (
+            not changed_fields
+            or not changed_fields.issubset(scheduling_fields)
+        ):
+            raise ValidationError(
+                "The fictional appointment requires reconciliation "
+                "because its commercial or assignment requirements "
+                "have changed."
+            )
+
+        # Presence of an evidence field is itself part of
+        # the retained schema. Do not silently equate an
+        # absent key with an explicitly recorded null.
+
+        if set(original_payload) != set(current_payload):
+            raise ValidationError(
+                "Appointment readiness schema requires reconciliation."
+            )
+
+        for payload in (
+            original_payload,
+            current_payload,
+        ):
+            if payload.get("expedited_authorized", False) is not False:
+                raise ValidationError(
+                    "Operational expedited authority is not permitted."
+                )
+
+        try:
+            scheduled = date.fromisoformat(
+                record.data["scheduled_date"]
+            )
+
+            original_normal = date.fromisoformat(
+                original_payload[
+                    "earliest_normal_installation_date"
+                ]
+            )
+
+            current_normal = date.fromisoformat(
+                current_payload[
+                    "earliest_normal_installation_date"
+                ]
+            )
+
+            current_earliest = date.fromisoformat(
+                current_payload[
+                    "earliest_fictional_installation_date"
+                ]
+            )
+
+        except (KeyError, TypeError, ValueError):
+            raise ValidationError(
+                "Appointment date evidence requires reconciliation."
+            ) from None
+
+        # A normal appointment must remain permissible under
+        # both the retained and current normal-date rules.
+        # Early appointments remain subject to exact evidence
+        # matching and are never grandfathered by this exception.
+
+        if (
+            original_normal != current_normal
+            or scheduled < original_normal
+            or scheduled < current_normal
+            or scheduled < current_earliest
+            or type(original_payload.get(
+                "fictional_expedited_date_exception"
+            )) is not bool
+            or type(current_payload.get(
+                "fictional_expedited_date_exception"
+            )) is not bool
+        ):
+            raise ValidationError(
+                "The existing appointment date requires reconciliation."
+            )
 
     return True
 
 
-def appointment_state(*, actor, project_id):
+def appointment_state(*, actor, project_id, use_retained_readiness=False):
 
-    readiness = assess(
-        actor=actor,
-        project_id=project_id,
-    )
+    readiness = None
+
+    if use_retained_readiness:
+        from .retained_readiness_7874 import (
+            retained_ordinary_readiness,
+        )
+
+        readiness = retained_ordinary_readiness(
+            actor=actor,
+            project_id=project_id,
+        )
+
+    if readiness is None:
+        readiness = assess(
+            actor=actor,
+            project_id=project_id,
+        )
 
     project = Project.objects.get(pk=readiness['project_id'])
 
@@ -419,6 +555,24 @@ def record_appointment(*, actor, project_id, data):
             "Choose a date on or after the earliest "
             "permitted fictional installation date."
         )
+
+    if readiness.get("fictional_expedited_date_exception"):
+
+        requested = date.fromisoformat(
+            readiness["expedited_requested_date"]
+        )
+
+        normal = date.fromisoformat(
+            readiness["earliest_normal_installation_date"]
+        )
+
+        if scheduled < normal and scheduled != requested:
+
+            raise ValidationError(
+                "Expedited scheduling applies only to the exact "
+                "customer-requested date. Otherwise choose a date "
+                "on or after the normal installation date."
+            )
 
     scheduling_payment = assess_scheduling_payment(
         project, scheduled

@@ -35,6 +35,15 @@ from .fictional_installation_appointment_6466 import (
 def scheduling_queue(actor):
     require_environment()
 
+    from .native_commercial_completion_7408 import (
+        NATIVE_COMPLETION_GROUPS,
+        REVISED_NATIVE_GROUP,
+    )
+
+    from .approved_commercial_package_7471 import (
+        CONDITIONAL_GROUP,
+    )
+
     actor = User.objects.filter(
         pk=getattr(actor, "pk", None),
         is_active=True,
@@ -100,7 +109,25 @@ def scheduling_queue(actor):
             "scheduling_available": False,
         }
 
-        if assignment.release_package.plan.group == "NATIVE_COMMERCIAL":
+        # STEP 1907P-7566:
+        # Revised native projects use the shared fictional
+        # readiness and appointment services.
+        #
+        # The readiness reader independently verifies
+        # commercial completion, distribution, assignment,
+        # simulated cancellation dates and payment requirements.
+        #
+        # Earlier native packages remain restricted.
+
+        if (
+            assignment.release_package.plan.group
+                in NATIVE_COMPLETION_GROUPS
+            and assignment.release_package.plan.group
+                not in (
+                    REVISED_NATIVE_GROUP,
+                    CONDITIONAL_GROUP,
+                )
+        ):
 
             from .installation_readiness import installation_readiness
             from .native_signing_storage_7365 import (
@@ -151,8 +178,9 @@ def scheduling_queue(actor):
 
             tasks.append(item)
 
-            # Native projects must never enter the historical
-            # DocuSign-dependent fictional appointment path.
+            # Earlier native packages remain restricted.
+            # Revised native packages use the version-aware
+            # shared fictional readiness reader below.
             continue
 
         try:
@@ -163,10 +191,20 @@ def scheduling_queue(actor):
                 # not establish current installation readiness.
                 # Reuse immutable appointment and readiness validation.
                 try:
-                    current = assess(
+                    from .retained_readiness_7874 import (
+                        retained_ordinary_readiness,
+                    )
+
+                    current = retained_ordinary_readiness(
                         actor=actor,
                         project_id=project.pk,
                     )
+
+                    if current is None:
+                        current = assess(
+                            actor=actor,
+                            project_id=project.pk,
+                        )
 
                     if (
                         current["project_id"] != str(project.pk)

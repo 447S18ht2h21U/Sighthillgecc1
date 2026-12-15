@@ -121,6 +121,31 @@ def current_binding(project_id):
 
     contract = contracts[0]
 
+    revised = (
+        completion["source"]
+        == "VERIDIAN_APPROVED_COMMERCIAL_SIGNING"
+    )
+
+    if revised:
+
+        require(
+            contract["signature_count"] == 1
+            and contract["sales_associate_signed_at"] is None,
+            "Revised Agreement signature policy differs.",
+        )
+
+        contract_pdf_sha256 = contract[
+            "distribution_pdf_sha256"
+        ]
+
+        gecc_signed_at = None
+
+    else:
+
+        contract_pdf_sha256 = contract["signed_pdf_sha256"]
+
+        gecc_signed_at = contract["gecc_signed_at"]
+
     require_age_verification(record.snapshot)
 
     state = str(
@@ -141,9 +166,9 @@ def current_binding(project_id):
         "package_digest": completion["package_digest"],
         "completion_sha256": completion["completion_sha256"],
         "signed_contract_id": contract["signed_document_id"],
-        "signed_contract_sha256": contract["signed_pdf_sha256"],
+        "signed_contract_sha256": contract_pdf_sha256,
         "customer_signed_at": contract["customer_signed_at"],
-        "gecc_signed_at": contract["gecc_signed_at"],
+        "gecc_signed_at": gecc_signed_at,
         "installation_state": state,
         "customer_age_category": record.snapshot[CATEGORY],
         "age_verified_at": record.snapshot[VERIFIED_AT],
@@ -206,9 +231,13 @@ def checked_payload(binding, data):
             binding["customer_signed_at"]
         ).astimezone(EASTERN)
 
-        gecc_signed = datetime.fromisoformat(
-            binding["gecc_signed_at"]
-        ).astimezone(EASTERN)
+        gecc_signed = (
+            datetime.fromisoformat(
+                binding["gecc_signed_at"]
+            ).astimezone(EASTERN)
+            if binding["gecc_signed_at"] is not None
+            else None
+        )
 
         age_verified = datetime.fromisoformat(
             binding["age_verified_at"]
@@ -234,8 +263,8 @@ def checked_payload(binding, data):
 
     require(
         transaction_date >= max(
-            customer_signed.date(),
-            gecc_signed.date(),
+            [customer_signed.date()]
+            + ([gecc_signed.date()] if gecc_signed else [])
         )
         and transaction_date <= now.date(),
         "The legal transaction date requires reconciliation.",

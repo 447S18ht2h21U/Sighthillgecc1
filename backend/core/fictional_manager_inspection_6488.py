@@ -97,13 +97,14 @@ def require_manager(actor):
     return current
 
 
-def require_context(actor, project_id):
+def require_context(actor, project_id, *, use_retained_readiness=False):
 
     actor = require_manager(actor)
 
     state = appointment_state(
         actor=actor,
         project_id=project_id,
+        use_retained_readiness=use_retained_readiness,
     )
 
     readiness = state["readiness"]
@@ -328,7 +329,7 @@ def report_details(project, work):
 def inspection_state(*, actor, project_id):
 
     actor, project, assignment, appointment = require_context(
-        actor, project_id
+        actor, project_id, use_retained_readiness=True
     )
 
     reports = completed_reports(project, appointment)

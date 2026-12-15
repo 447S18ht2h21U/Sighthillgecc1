@@ -27,6 +27,8 @@ from .approved_sow_population_7469 import (
     display_money,
 )
 
+from .versioned_document_masters_7523 import policy_for_fingerprint, latest_development_policy
+
 
 VERSION = "APPROVED-INV-7469"
 
@@ -129,6 +131,7 @@ def populate_invoice(
     deposit,
     balance,
     other_description=None,
+    master_sha256=None,
 ):
 
     invoice_date = date.fromisoformat(
@@ -185,7 +188,11 @@ def populate_invoice(
                 "Unexpected customer-facing equipment fields."
             )
 
-    policy = document_policy("INVOICE")
+    policy = (
+        latest_development_policy("INVOICE")
+        if master_sha256 is None
+        else policy_for_fingerprint("INVOICE", master_sha256)
+    )
 
     if policy["fresh_signature_count"] != 0:
         raise ValueError(
@@ -195,7 +202,8 @@ def populate_invoice(
     fields = {}
 
     with open_approved_document(
-        "INVOICE"
+        "INVOICE",
+        master_sha256=policy["template_sha256"],
     ) as pdf:
 
         page = pdf[0]

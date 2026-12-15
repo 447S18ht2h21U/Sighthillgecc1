@@ -16,6 +16,8 @@ type Project = {
   location: string;
   state: string;
   customer: string;
+  pending?: {status:string}|null;
+  current_approved?: {status:string}|null;
 };
 
 type Props = {
@@ -34,6 +36,7 @@ export function SalesWorkspace5690({
   onOpenProject, onCustomers, onProjectStatus, onPayroll,
 }: Props) {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [signingFocused7513,setSigningFocused7513]=useState(false);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -98,22 +101,37 @@ export function SalesWorkspace5690({
   };
 
   const assignedDrafts=projects.filter(project=>
-    project.state==='DRAFT'
+    project.state!=='CANCELLED'&&(
+      project.pending!==undefined
+        ? ['DRAFT','REJECTED'].includes(
+            project.pending?.status??''
+          )
+        : ['DRAFT','REJECTED'].includes(project.state)
+    )
   );
 
   const assignedSubmitted=projects.filter(project=>
-    project.state==='SUBMITTED'
+    project.state!=='CANCELLED'&&(
+      project.pending!==undefined
+        ? project.pending?.status==='SUBMITTED'
+        : project.state==='SUBMITTED'
+    )
   );
 
   const assignedApproved=projects.filter(project=>
-    project.state==='APPROVED'
+    project.state!=='CANCELLED'&&
+    !project.pending&&(
+      project.current_approved!==undefined
+        ? project.current_approved?.status==='APPROVED'
+        : project.state==='APPROVED'
+    )
   );
 
   const recentGroups=[
     {
       title:'Action Required',
       className:'veridian-notification--action-required',
-      description:'Drafts awaiting sales preparation.',
+      description:'Drafts and returned MSRs awaiting sales preparation.',
       rows:assignedDrafts,
       action:'Continue sale',
     },
@@ -125,9 +143,9 @@ export function SalesWorkspace5690({
       action:'Open project',
     },
     {
-      title:'Completed',
-      className:'veridian-notification--completed',
-      description:'Approved MSRs. Sales preparation completed; the customer project is not necessarily complete.',
+      title:'Approved MSRs',
+      className:'veridian-notification--awaiting-others',
+      description:'Approved MSR records. Commercial approval, signing and distribution are separate responsibilities.',
       rows:assignedApproved,
       action:'Open project',
     },
@@ -136,7 +154,56 @@ export function SalesWorkspace5690({
   return (
     <section className="sales-home-5960b sales-associate-home-7232" aria-label="Sales Home">
 
-      <NativeCommercialSigning7396 api={api} />
+      <NativeCommercialSigning7396
+        api={api}
+        embedded7513
+        preparationTasks7514={<>
+          <h3>Sales preparation ({assignedDrafts.length})</h3>
+
+          {loading&&
+            <p role="status">Checking assigned sales preparation...</p>}
+
+          {error&&
+            <p role="alert" className="error">
+              Sales preparation responsibilities could not be checked.
+            </p>}
+
+          {!loading&&!error&&assignedDrafts.length===0&&
+            <p>No sales preparation requires your attention.</p>}
+
+          {!loading&&!error&&assignedDrafts.map(project=>
+            <article key={project.id}
+              className="sales-recent-project-5960b">
+              <div>
+                <strong>
+                  {customerNames[project.customer]||
+                    'Customer name unavailable'}
+                </strong>
+                <p>{project.location}</p>
+                <p className="muted">{project.code}</p>
+              </div>
+              <button type="button"
+                onClick={()=>onOpenProject(project.id)}>
+                Continue sale
+              </button>
+            </article>
+          )}
+        </>}
+        onFocusChange7513={setSigningFocused7513}
+        projectIdentity7513={Object.fromEntries(
+          projects.map(project=>[
+            project.id,
+            {
+              customer:
+                customerNames[project.customer]||
+                'Customer name unavailable',
+              location:project.location,
+            }
+          ])
+        )}
+      />
+
+      {!signingFocused7513&&<>
 
       <details className="sales-summary-instructions-7232">
         <summary>About your sales responsibilities</summary>
@@ -153,7 +220,9 @@ export function SalesWorkspace5690({
         Assigned sales responsibilities could not be fully checked.
       </p>}
 
-      {!loading&&!error&&recentGroups.map(group=>{
+      {!loading&&!error&&recentGroups
+        .filter(group=>group.title!=='Action Required')
+        .map(group=>{
         const records = <>
           <p>{group.description}</p>
 
@@ -167,8 +236,8 @@ export function SalesWorkspace5690({
                       {customerNames[project.customer]||
                        'Customer name unavailable'}
                     </strong>
-                    <p>{project.code}</p>
                     <p>{project.location}</p>
+                    <p className="muted">{project.code}</p>
                   </div>
 
                   <button type="button" className="quiet"
@@ -268,6 +337,7 @@ export function SalesWorkspace5690({
         </div>
       ))}
     </details>
+      </>}
     </section>
   );
 }

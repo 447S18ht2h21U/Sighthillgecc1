@@ -46,6 +46,10 @@ from .native_signing_storage_7365 import (
 
 ACTION = "commercial_signing.native_handoff_verified"
 
+AUTOMATIC_ACTION_7622 = (
+    "commercial_signing.automatic_handoff_verified"
+)
+
 
 def require(condition, message):
 
@@ -80,11 +84,35 @@ def executive(actor):
     return current
 
 
-def native_context(actor, project):
+def native_evidence_context_7622(project):
+    from .shared_read_only_verification_7683 import snapshot_read, inventory_snapshot_active
+
+    if not inventory_snapshot_active():
+        return _native_evidence_fresh_7704(project)
+
+    def verify():
+        package, completion, binding = _native_evidence_fresh_7704(project)
+        return (str(package.pk), completion, binding)
+
+    package_id, completion, binding = snapshot_read(
+        project_id=project.pk,
+        operation="native-installation-evidence-7704",
+        evidence_key=(str(project.current_approved_id), str(project.pending_id),
+                      str(project.sales_associate_id), str(project.state),
+                      str(project.sales_status),
+                      str(project.current_approved.status) if project.current_approved_id else None,
+                      str(project.current_approved.project_id) if project.current_approved_id else None),
+        verify=verify,
+    )
+    package = ReleasePackage.objects.get(
+        pk=package_id, plan__msr_id=project.current_approved_id,
+    )
+    return package, completion, binding
+
+
+def _native_evidence_fresh_7704(project):
 
     require_development_isolation()
-
-    actor = executive(actor)
 
     require(
         project.state not in {
@@ -107,13 +135,32 @@ def native_context(actor, project):
         plan__msr_id=msr.pk,
     )
 
-    if actor.pk in {
-        package.created_by_id,
-        package.plan.created_by_id,
-        project.sales_associate_id,
-    }:
-        raise PermissionDenied(
-            "Independent executive assignment is required."
+    distribution = None
+
+    if completion["source"] == "VERIDIAN_APPROVED_COMMERCIAL_SIGNING":
+
+        from .approved_commercial_distribution_7482 import (
+            verify_simulated_distribution,
+        )
+
+        distribution = verify_simulated_distribution(
+            package_id=package.pk,
+            employee_id=project.sales_associate_id,
+            package_digest=package.digest,
+            completion=completion,
+        )
+
+    if completion["source"] == "VERIDIAN_CONDITIONAL_COMMERCIAL_SIGNING":
+
+        from .approved_commercial_distribution_7482 import (
+            conditional_verify_simulated_distribution,
+        )
+
+        distribution = conditional_verify_simulated_distribution(
+            package_id=package.pk,
+            employee_id=project.sales_associate_id,
+            package_digest=package.digest,
+            completion=completion,
         )
 
     binding = {
@@ -130,10 +177,35 @@ def native_context(actor, project):
         "installation_authorized": False,
     }
 
+    if distribution is not None:
+
+        binding["distribution"] = distribution
+
+    return package, completion, binding
+
+
+def native_context(actor, project):
+
+    actor = executive(actor)
+
+    package, completion, binding = (
+        native_evidence_context_7622(project)
+    )
+
+    if actor.pk in {
+        package.created_by_id,
+        package.plan.created_by_id,
+        project.sales_associate_id,
+    }:
+
+        raise PermissionDenied(
+            "Independent executive assignment is required."
+        )
+
     return actor, package, completion, binding
 
 
-def matching_verification(project, binding):
+def manual_matching_verification_7622(project, binding):
 
     events = AuditEvent.objects.filter(
         entity_id=project.pk,
@@ -395,6 +467,270 @@ def assign_native_installation_manager(
             "previous_assignment_id": previous_id,
             "reassignment_reason": reason,
             "source": "VERIDIAN_NATIVE_SIGNING",
+            "sandbox_only": True,
+            "installation_authorized": False,
+        },
+    )
+
+    return assignment, True
+
+
+def automatic_verification_payload_7622(
+    project,
+    binding,
+    manager_id,
+):
+
+    return {
+        "binding": binding,
+        "binding_digest": canonical_hash(binding),
+        "package_id": binding["package_id"],
+        "msr_id": binding["msr_id"],
+        "commercial_approval_id": binding["approval_id"],
+        "commercial_approval_digest": binding["approval_digest"],
+        "triggered_by_id": str(project.sales_associate_id),
+        "installation_manager_id": str(manager_id),
+        "decision": "COMPLETED",
+        "documents_verified": True,
+        "verification_method": "AUTOMATIC_SERVER_VERIFICATION",
+        "executive_review_performed": False,
+        "customer_delivery_verified": False,
+        "installation_authorized": False,
+        "production_authorized": False,
+    }
+
+
+def matching_automatic_verification_7622(
+    project,
+    binding,
+):
+
+    from .msr_installation_preference_7577 import (
+        MANAGER_FIELD,
+    )
+
+    manager_id = project.current_approved.snapshot.get(
+        MANAGER_FIELD
+    )
+
+    events = list(AuditEvent.objects.filter(
+        entity_id=project.pk,
+        action=AUTOMATIC_ACTION_7622,
+        payload__binding_digest=canonical_hash(binding),
+    ).order_by("-sequence")[:2])
+
+    require(
+        len(events) <= 1,
+        "Duplicate automatic handoff requires reconciliation.",
+    )
+
+    if not events:
+
+        return None
+
+    event = events[0]
+
+    require(
+        manager_id
+        and event.actor_id == project.sales_associate_id
+        and event.payload == automatic_verification_payload_7622(
+            project,
+            binding,
+            manager_id,
+        ),
+        "Automatic handoff evidence requires reconciliation.",
+    )
+
+    return event
+
+
+def matching_verification(project, binding):
+
+    manual = manual_matching_verification_7622(
+        project,
+        binding,
+    )
+
+    automatic = matching_automatic_verification_7622(
+        project,
+        binding,
+    )
+
+    require(
+        not (manual and automatic),
+        "Conflicting assignment verification requires reconciliation.",
+    )
+
+    return manual or automatic
+
+
+@transaction.atomic
+def automatic_manager_transfer_7622(
+    *,
+    project_id,
+    employee_id,
+    expected_package_id,
+    expected_package_digest,
+):
+
+    from .msr_installation_preference_7577 import (
+        MANAGER_FIELD,
+        require_consulted_installation_manager,
+    )
+
+    require_development_isolation()
+
+    project = Project.objects.select_for_update().get(
+        pk=project_id
+    )
+
+    associate = User.objects.filter(
+        pk=employee_id,
+        pk__isnull=False,
+        is_active=True,
+        role=Role.SALES_ASSOCIATE,
+    ).first()
+
+    if (
+        associate is None
+        or associate.pk != project.sales_associate_id
+    ):
+
+        raise PermissionDenied(
+            "Assigned active Sales Associate required."
+        )
+
+    package, completion, binding = (
+        native_evidence_context_7622(project)
+    )
+
+    require(
+        str(package.pk) == str(expected_package_id)
+        and package.digest == expected_package_digest,
+        "Commercial package has changed.",
+    )
+
+    require(
+        completion["source"] in {
+            "VERIDIAN_APPROVED_COMMERCIAL_SIGNING",
+            "VERIDIAN_CONDITIONAL_COMMERCIAL_SIGNING",
+        }
+        and completion["commercial_signing_verified"] is True
+        and completion["installation_authorized"] is False
+        and isinstance(binding.get("distribution"), dict)
+        and binding["distribution"].get("status")
+            == "SIMULATED_ACCEPTED"
+        and binding["distribution"].get(
+            "customer_delivery_verified"
+        ) is False,
+        "Verified simulated commercial distribution is required.",
+    )
+
+    existing = active_assignment(project)
+
+    event = matching_verification(project, binding)
+
+    if existing:
+
+        require(
+            event is not None
+            and existing.msr_id == project.current_approved_id
+            and existing.release_package_id == package.pk
+            and existing.review_event_id == event.pk
+            and existing.sandbox_only is True
+            and existing.ended_by_id is None
+            and existing.end_reason == "",
+            "Existing assignment requires reconciliation.",
+        )
+
+        # Preserve subsequent authorized reassignment.
+        # Do not automatically replace an existing manager.
+
+        return existing, False
+
+    if not project.current_approved.snapshot.get(MANAGER_FIELD):
+
+        # Existing historical MSRs continue through the
+        # original authorized executive assignment process.
+
+        return None, False
+
+    manager = require_consulted_installation_manager(
+        project.current_approved.snapshot
+    )
+
+    manager = active_managers().select_for_update().filter(
+        pk=manager.pk
+    ).first()
+
+    require(
+        manager is not None,
+        "The selected Installation Manager is no longer active.",
+    )
+
+    scheduled = scheduled_manager_ids(project)
+
+    require(
+        not scheduled or scheduled == {manager.pk},
+        "Existing installation schedule requires reconciliation.",
+    )
+
+    require(
+        event is None,
+        "Existing verification without assignment requires reconciliation.",
+    )
+
+    payload = automatic_verification_payload_7622(
+        project,
+        binding,
+        manager.pk,
+    )
+
+    audit(
+        associate,
+        AUTOMATIC_ACTION_7622,
+        project.pk,
+        payload,
+    )
+
+    event = matching_automatic_verification_7622(
+        project,
+        binding,
+    )
+
+    require(
+        event is not None
+        and event.payload == payload,
+        "Automatic verification could not be retained.",
+    )
+
+    assignment = InstallationManagerAssignment.objects.create(
+        project=project,
+        msr=project.current_approved,
+        release_package=package,
+        review_event=event,
+        installation_manager=manager,
+        assigned_by=associate,
+        sandbox_only=True,
+    )
+
+    audit(
+        associate,
+        "installation_manager.assigned",
+        assignment.pk,
+        {
+            "project_id": str(project.pk),
+            "msr_id": str(project.current_approved_id),
+            "package_id": str(package.pk),
+            "package_digest": package.digest,
+            "review_event_id": str(event.pk),
+            "binding_digest": canonical_hash(binding),
+            "installation_manager_id": str(manager.pk),
+            "previous_assignment_id": None,
+            "reassignment_reason": "",
+            "source": "VERIDIAN_AUTOMATIC_TRANSFER",
+            "triggered_by_id": str(associate.pk),
+            "executive_review_performed": False,
             "sandbox_only": True,
             "installation_authorized": False,
         },

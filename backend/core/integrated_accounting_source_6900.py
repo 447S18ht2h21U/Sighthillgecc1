@@ -279,12 +279,82 @@ def integrated_accounting_source(*, actor, project_id):
         project_id=project_id,
     )
 
-    ap = integrated_ap_accounting(
+    from . import shared_vendor_balances_6877 as balances
+
+    project = balances.checked_project(project_id)
+
+    prepared = balances.retained_record(
+        project,
+        balances.PREPARATION,
+    )
+
+    approved = balances.checked_approval(
+        project,
+        prepared,
+    )
+
+    payroll = integrated_payroll_accounting(
         actor=current,
         project_id=project_id,
     )
 
-    payroll = integrated_payroll_accounting(
+    if approved is None:
+
+        # Expense recognition and vendor settlement are
+        # distinct financial responsibilities.
+        #
+        # Missing settlement information does not erase
+        # established revenue, expenses or compensation.
+
+        result = {
+            "policy_version":
+                "INTEGRATED_ACCOUNTING_PARTIAL_7938",
+            "classification":
+                "FICTIONAL_PARTIAL_ACCOUNTING_PROJECTION",
+            "project_id": receipt["project_id"],
+            "msr_id": receipt["msr_id"],
+            "receipt_financial_source": receipt,
+            "approved_vendor_expense_source": vendor,
+            "payroll_accounting": payroll,
+            "vendor_accounting": None,
+            "approved_retail_price":
+                receipt["approved_retail_price"],
+            "confirmed_customer_funds":
+                receipt["confirmed_customer_funds"],
+            "approved_total_expenses":
+                vendor["approved_total_expenses"],
+            "approved_noncompensation_expenses":
+                vendor["approved_noncompensation_expenses"],
+            "approved_compensation_expenses":
+                vendor["approved_compensation_expenses"],
+            "company_profit":
+                vendor["company_profit"],
+            "vendor_balance_prepared":
+                prepared is not None,
+            "vendor_balance_approved": False,
+            "vendor_settlement_accounting_available": False,
+            "vendor_balance_reconciliation_required":
+                prepared is None,
+            "vendor_balance_independent_approval_required":
+                prepared is not None,
+            "actual_outstanding_vendor_balance": None,
+            "corporate_accounting_complete": False,
+            "financial_information_available": True,
+            "journal_creation_available": False,
+            "financial_posting_authorized": False,
+            "actual_payment_authorized": False,
+            "operational_posting_enabled": False,
+            "read_only": True,
+            "development_only": True,
+        }
+
+        result["partial_accounting_digest"] = (
+            canonical_hash(result)
+        )
+
+        return result
+
+    ap = integrated_ap_accounting(
         actor=current,
         project_id=project_id,
     )

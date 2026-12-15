@@ -15,6 +15,8 @@ from .approved_document_policy_7469 import (
     verify_preserved_master_signature,
 )
 
+from .versioned_document_masters_7523 import pdf_for_fingerprint
+
 
 VERSION = "APPROVED-PDF-7469"
 
@@ -76,6 +78,35 @@ def checked_text(value):
         ) from None
 
     return value
+
+
+def checked_scope_text(value):
+    """Normalize ordinary paragraph separators for PDF fields.
+
+    Preserve the words and their separation. Do not accept
+    unrelated control characters or unsupported characters.
+    """
+
+    if not isinstance(value, str):
+        raise ValueError("Scope of Work must contain text.")
+
+    value = value.replace("\r\n", "\n")
+    value = value.replace("\r", "\n")
+    value = value.replace("\t", " ")
+
+    if any(
+        ord(char) < 32 and char != "\n"
+        for char in value
+    ):
+        raise ValueError("Unsupported Scope of Work control character.")
+
+    normalized = " ".join(
+        line.strip()
+        for line in value.split("\n")
+        if line.strip()
+    )
+
+    return checked_text(normalized)
 
 
 def checked_rectangle(page, coordinates):
@@ -161,14 +192,18 @@ def put_text(
     )
 
 
-def open_approved_document(kind):
+def open_approved_document(kind, *, master_sha256=None):
 
     if kind not in EXPECTED_GEOMETRY:
         raise ValueError(
             "Unsupported commercial document type."
         )
 
-    content = approved_pdf(kind)
+    content = (
+        approved_pdf(kind)
+        if master_sha256 is None
+        else pdf_for_fingerprint(kind, master_sha256)
+    )
 
     pdf = fitz.open(
         stream=content,

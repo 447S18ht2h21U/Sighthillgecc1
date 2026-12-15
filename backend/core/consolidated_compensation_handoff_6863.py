@@ -16,9 +16,6 @@ from rest_framework.exceptions import ValidationError
 
 from .documents import canonical_hash
 
-from .verified_pdf_extraction_6300 import (
-    pdf_extraction_scope,
-)
 
 from . import fictional_expense_workspace_6662 as workspace
 
@@ -243,26 +240,51 @@ def grouped_compensation(calculation):
     }
 
 
-@pdf_extraction_scope
 @transaction.atomic
 def compensation_handoff(*, actor, project_id):
 
-    actor, project, msr, source = workspace.context(
-        actor,
-        project_id,
+    actor, project, msr, manager, assignment = (
+        workspace.management_context(actor, project_id)
     )
 
     require(
-        str(project.pk) not in HISTORICAL
-        and source["receipt_source_type"]
-            == "AUTOMATIC_RECEIPT",
+        str(project.pk) not in HISTORICAL,
         "Current consolidated expense source required.",
     )
 
-    statement = workspace.retained_statement(
-        project,
+    statement = workspace.single_record(
         msr,
-        source,
+        workspace.STATEMENT_KIND,
+    )
+
+    require(
+        statement is not None,
+        "Approved expense statement required.",
+    )
+
+    workspace.verify_record(
+        statement,
+        workspace.STATEMENT_ACTION,
+    )
+
+    data = statement.data
+
+    require(
+        data.get("status") == "FICTIONAL_EXPENSE_PREPARED"
+        and data.get("project_id") == str(project.pk)
+        and data.get("msr_id") == str(msr.pk)
+        and data.get("prepared_by") == str(statement.created_by_id)
+        and data.get("preparer_role") in ("CEO", "COMPTROLLER")
+        and data.get("fictional_confirmed") is True
+        and data.get("all_expenses_confirmed") is True
+        and data.get("no_overlap_confirmed") is True
+        and all(
+            data.get(key) == value
+            for key, value in workspace.SAFE_FLAGS.items()
+        )
+        and isinstance(data.get("source_digest"), str)
+        and bool(data["source_digest"]),
+        "Retained expense statement identity differs.",
     )
 
     approval = workspace.retained_approval(
@@ -272,10 +294,13 @@ def compensation_handoff(*, actor, project_id):
     )
 
     require(
-        statement is not None
-        and approval is not None,
+        approval is not None,
         "Independent consolidated expense approval required.",
     )
+
+    source = {
+        "source_digest": data["source_digest"],
+    }
 
     calculation = statement.data["calculation"]
 

@@ -362,11 +362,13 @@ export function NativeInstallationAssignment7424({
   function projectIdentity(row:ProjectRow){
 
     return <>
-      <h4 style={{margin:'0 0 6px'}}>{row.project_code}</h4>
-      <p style={{margin:'4px 0',fontWeight:700}}>
-        {row.customer_name}
-      </p>
+      <h4 style={{margin:'0 0 6px'}}>
+        {row.customer_name||'Customer name unavailable'}
+      </h4>
       <p style={{margin:'4px 0'}}>{row.location}</p>
+      <p className="muted" style={{margin:'4px 0'}}>
+        {row.project_code}
+      </p>
     </>;
   }
 
@@ -532,7 +534,7 @@ export function NativeInstallationAssignment7424({
           padding:'10px 14px',
           borderRadius:5,
         }}>
-          Action Required ({inventory.action_required.length})
+          Assignments required ({inventory.action_required.length})
         </h3>
 
         {inventory.action_required.length===0

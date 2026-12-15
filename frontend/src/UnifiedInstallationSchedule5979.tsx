@@ -1,3 +1,12 @@
+import {
+  InstallationAppointmentManagement7697,
+  verifyAppointmentInventory7697,
+} from './InstallationAppointmentManagement7697';
+
+import type {
+  AppointmentInventory7697,
+} from './InstallationAppointmentManagement7697';
+
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -118,6 +127,9 @@ export function UnifiedInstallationSchedule5979({
   const [projects, setProjects] = useState<Project[]>([]);
   const [technicians, setTechnicians] = useState<Employee[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
+
+  const [appointmentInventory, setAppointmentInventory] =
+    useState<AppointmentInventory7697 | null>(null);
   const [assignments, setAssignments] = useState<
     Record<string, Assignment[]>
   >({});
@@ -143,6 +155,7 @@ export function UnifiedInstallationSchedule5979({
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [revision, setRevision] = useState(0);
   const inFlight = useRef(false);
+  const inventoryGeneration = useRef(0);
 
   async function readAll<T>(path: string): Promise<T[]> {
     const result: T[] = [];
@@ -167,33 +180,58 @@ export function UnifiedInstallationSchedule5979({
 
   useEffect(() => {
     let active = true;
+    inventoryGeneration.current += 1;
 
     setLoading(true);
     setLoadError('');
     setManagerEligible(false);
+    setAppointmentInventory(null);
+    setProjects([]);
+    setTechnicians([]);
+    setSchedules([]);
+    setAssignments({});
+    setAssignmentErrors({});
 
     void (async () => {
       try {
         const [
-          projectRows,
-          technicianRows,
-          scheduleRows,
-          managers,
-        ] = await Promise.all([
+          projectResult,
+          technicianResult,
+          scheduleResult,
+          managerResult,
+          appointmentResult,
+        ] = await Promise.allSettled([
           readAll<Project>('operational-projects/'),
           api<Employee[]>('technicians/'),
           readAll<Schedule>('installation-schedules/'),
           api<Employee[]>('installation-managers/'),
+          api<AppointmentInventory7697>(
+            'installation-appointments/'
+          ).then(verifyAppointmentInventory7697),
         ]);
 
         if (!active) return;
 
-        setProjects(projectRows);
-        setTechnicians(technicianRows);
+        const failed = [
+          ['Projects', projectResult],
+          ['Technicians', technicianResult],
+          ['Schedules', scheduleResult],
+          ['Manager authority', managerResult],
+          ['Appointments', appointmentResult],
+        ] as const;
+        const unavailable = failed.filter(([, result]) => result.status === 'rejected');
+        if (unavailable.length) {
+          setLoadError(unavailable.map(([name]) => name).join(', ') +
+            ' unavailable. Scheduling changes are disabled. Refresh to retry.');
+        }
+        const scheduleRows = scheduleResult.status === 'fulfilled' ? scheduleResult.value : [];
+        if (projectResult.status === 'fulfilled') setProjects(projectResult.value);
+        if (technicianResult.status === 'fulfilled') setTechnicians(technicianResult.value);
         setSchedules(scheduleRows);
-        setManagerEligible(
-          managers.some(manager => manager.id === actorId)
-        );
+        if (appointmentResult.status === 'fulfilled') setAppointmentInventory(appointmentResult.value);
+        if (managerResult.status === 'fulfilled') {
+          setManagerEligible(managerResult.value.some(manager => manager.id === actorId));
+        }
 
         const projectIds = Array.from(new Set(
           scheduleRows.filter(
@@ -230,8 +268,19 @@ export function UnifiedInstallationSchedule5979({
       }
     })();
 
-    return () => { active = false; };
+    return () => { active = false; inventoryGeneration.current += 1; };
   }, [api, actorId, revision]);
+
+  async function refreshAppointments() {
+    const generation = inventoryGeneration.current;
+    const result = verifyAppointmentInventory7697(
+      await api<AppointmentInventory7697>('installation-appointments/')
+    );
+    if (generation !== inventoryGeneration.current) {
+      throw new Error('The scheduling workspace changed. Reopen current records.');
+    }
+    setAppointmentInventory(result);
+  }
 
   const existingProjectIds = new Set(
     schedules.filter(schedule =>
@@ -239,8 +288,18 @@ export function UnifiedInstallationSchedule5979({
     ).map(schedule => schedule.project)
   );
 
+  for (const row of appointmentInventory?.upcoming || []) {
+    existingProjectIds.add(row.project_id);
+  }
+
+  for (const row of appointmentInventory?.review_required || []) {
+    existingProjectIds.add(row.project_id);
+  }
+
   const selectableProjects = projects.filter(project =>
-    project.state !== 'CANCELLED' &&
+    appointmentInventory !== null &&
+    !['CANCELLED', 'COMPLETED', 'LOST', 'INACTIVE']
+      .includes(project.state) &&
     !existingProjectIds.has(project.id)
   );
 
@@ -582,7 +641,7 @@ export function UnifiedInstallationSchedule5979({
             </button>
           </div>}
 
-        {!loading && selectableProjects.length === 0 &&
+        {!loading && !loadError && selectableProjects.length === 0 &&
           <p>No unscheduled projects are currently available.</p>}
 
         {!fictionalMode && <>
@@ -598,7 +657,7 @@ export function UnifiedInstallationSchedule5979({
         <div className="unified-technicians-5979">
           <h3>3. Assign technicians</h3>
 
-          {technicians.length === 0 && !loading &&
+          {technicians.length === 0 && !loading && !loadError &&
             <p>No authorized technicians are available for selection.</p>}
 
           {technicians.map(technician =>
@@ -663,9 +722,23 @@ export function UnifiedInstallationSchedule5979({
 
       {loading
         ? <p>Loading installation records...</p>
-        : loadError
-          ? <p>Installation records are unavailable.</p>
-          : scheduleRows(upcoming)}
+        : <>
+              {!appointmentInventory &&
+                <p role="alert">Appointment records are unavailable.</p>}
+              {appointmentInventory &&
+                <InstallationAppointmentManagement7697
+                  readOnly={Boolean(loadError) || !managerEligible}
+                  api={api}
+                  inventory={appointmentInventory}
+                  onRefresh={refreshAppointments}
+                />}
+
+              {upcoming.length > 0 &&
+                <details className="unified-history-5979">
+                  <summary>Existing operational schedules</summary>
+                  {scheduleRows(upcoming)}
+                </details>}
+            </>}
 
       <details className="unified-history-5979">
         <summary>Installation history</summary>
@@ -673,7 +746,7 @@ export function UnifiedInstallationSchedule5979({
           Technician details show currently active assignments,
           not reconstructed historical work records.
         </p>
-        {!loading && !loadError && scheduleRows(history)}
+        {!loading && (history.length > 0 || !loadError) && scheduleRows(history)}
       </details>
 
       <details className="unified-history-5979">
@@ -682,7 +755,7 @@ export function UnifiedInstallationSchedule5979({
           Review, add or end assignments for an existing project.
         </p>
         <button type="button" className="quiet"
-          disabled={busy}
+          disabled={busy || loading || Boolean(loadError) || !managerEligible}
           onClick={onExistingAssignments}>
           Open technician assignments
         </button>

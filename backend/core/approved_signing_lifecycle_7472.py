@@ -17,14 +17,37 @@ from .native_signed_pdf_7345 import (
 
 from .documents import canonical_hash
 
+from .versioned_document_masters_7523 import policy_for_fingerprint, latest_development_policy
+
 VERSION = "APPROVED-SIGNING-7472"
 
 CONSENT_VERSION = "FICTIONAL-TEST-7472"
+
+CURRENT_CONSENT_VERSION = "GECC-CONSENT-20261211-7521"
+
+CONSENT_WORDING = {
+    CONSENT_VERSION:
+        "I consent to sign this fictional document electronically.",
+    CURRENT_CONSENT_VERSION:
+        "I have reviewed this document and agree to sign it electronically. "
+        "I understand that my electronic signature represents my acceptance "
+        "of this document.",
+}
+
+
+def consent_wording(version):
+
+    if version not in CONSENT_WORDING:
+        raise ValueError("Unknown electronic signing consent version.")
+
+    return CONSENT_WORDING[version]
+
 
 COMMERCIAL_KINDS = (
     "SCOPE_OF_WORK",
     "INVOICE",
     "CONTRACT",
+    "EXPEDITED_SERVICE",
 )
 
 ROLE_STAGE = {
@@ -38,14 +61,25 @@ STORAGE_ROLE = {
 }
 
 
-def signing_policy(kind):
+def signing_policy(
+    kind,
+    *,
+    consent_version=CONSENT_VERSION,
+    master_sha256=None,
+):
+
+    consent_wording(consent_version)
 
     if kind not in COMMERCIAL_KINDS:
         raise ValueError(
             "Unsupported commercial signing document."
         )
 
-    policy = document_policy(kind)
+    policy = (
+        document_policy(kind)
+        if master_sha256 is None
+        else policy_for_fingerprint(kind, master_sha256)
+    )
 
     roles = tuple(
         policy["fresh_signatures"]
@@ -78,7 +112,7 @@ def signing_policy(kind):
             for role in roles
         },
         "consent_version": (
-            CONSENT_VERSION if roles else None
+            consent_version if roles else None
         ),
         "development_only": True,
         "production_authorized": False,
@@ -97,8 +131,14 @@ def checked_policy(policy):
             "Signing policy is required."
         )
 
+    version = policy.get("consent_version")
+
     expected = signing_policy(
-        policy.get("kind")
+        policy.get("kind"),
+        consent_version=(
+            CONSENT_VERSION if version is None else version
+        ),
+        master_sha256=policy.get("original_template_sha256"),
     )
 
     if policy != expected:

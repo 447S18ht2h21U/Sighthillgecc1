@@ -23,16 +23,46 @@ function standardTerms(option: string): string {
   return '';
 }
 
+function normalizeMoney7512(input: string): string | null {
+  const match = input.trim().match(/^(\d+)(?:\.(\d*))?$/);
+
+  if (!match) return null;
+
+  const fraction = match[2] ?? '';
+
+  if (fraction.slice(2).replace(/0/g, '') !== '') {
+    return null;
+  }
+
+  const whole = BigInt(match[1]).toString();
+
+  return whole + '.' + fraction.slice(0, 2).padEnd(2, '0');
+}
+
+function displayMoney7512(input: string): string {
+  const normalized = normalizeMoney7512(input);
+
+  if (normalized === null) return 'Check price amounts';
+
+  const [whole, fraction] = normalized.split('.');
+
+  return '$' + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    + '.' + fraction;
+}
+
 function calculateTotal(
   base: string,
   discount: string,
   tax: string
 ): string | null {
   function cents(input: string): bigint | null {
-    const match = input.trim().match(/^(\d+)(?:\.(\d{1,2}))?$/);
-    if (!match) return null;
-    return BigInt(match[1]) * 100n +
-      BigInt((match[2] ?? '').padEnd(2, '0'));
+    const normalized = normalizeMoney7512(input);
+
+    if (normalized === null) return null;
+
+    const [whole, fraction] = normalized.split('.');
+
+    return BigInt(whole) * 100n + BigInt(fraction);
   }
 
   const a = cents(base);
@@ -68,6 +98,35 @@ export function SalesPricing5762<T extends PricingData>({
       onChange({ ...value, payment_terms: terms });
     }
   }, [value.payment_option]);
+
+  useEffect(() => {
+    const base = normalizeMoney7512(value.base_price);
+    const discount = normalizeMoney7512(value.discount);
+    const tax = normalizeMoney7512(value.tax);
+
+    if (base === null || discount === null || tax === null) {
+      return;
+    }
+
+    const total = calculateTotal(base, discount, tax);
+
+    if (total === null) return;
+
+    if (
+      base !== value.base_price ||
+      discount !== value.discount ||
+      tax !== value.tax ||
+      total !== value.total_price
+    ) {
+      onChange({
+        ...value,
+        base_price: base,
+        discount,
+        tax,
+        total_price: total,
+      });
+    }
+  }, []);
 
   const calculated = calculateTotal(
     value.base_price,
@@ -115,7 +174,34 @@ export function SalesPricing5762<T extends PricingData>({
                 inputMode="decimal"
                 value={value[key]}
                 onChange={event => updatePrice(key, event.target.value)}
+                onBlur={event => {
+                  const normalized =
+                    normalizeMoney7512(event.target.value);
+
+                  if (
+                    normalized !== null &&
+                    normalized !== value[key]
+                  ) {
+                    updatePrice(key, normalized);
+                  }
+                }}
+                aria-invalid={
+                  normalizeMoney7512(value[key]) === null
+                }
+                aria-describedby={
+                  normalizeMoney7512(value[key]) === null
+                    ? 'money-error-7512-' + key
+                    : undefined
+                }
               />
+              {normalizeMoney7512(value[key]) === null &&
+                <small
+                  id={'money-error-7512-' + key}
+                  role="alert"
+                  style={{color:'#B42318',display:'block'}}>
+                  Enter a nonnegative amount with no more than
+                  two decimal places.
+                </small>}
             </label>
           ))}
           <div style={{
@@ -126,8 +212,8 @@ export function SalesPricing5762<T extends PricingData>({
           }}>
             <strong>Total Selling Price</strong>
             <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>
-              {value.total_price
-                ? '$' + value.total_price
+              {calculated !== null && matchingTotal
+                ? displayMoney7512(calculated)
                 : 'Check price amounts'}
             </div>
           </div>

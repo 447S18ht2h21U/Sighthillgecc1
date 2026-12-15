@@ -1,3 +1,4 @@
+import {CommercialManagement7532} from './CommercialManagement7532';
 import { useEffect, useState } from 'react';
 
 import {
@@ -56,7 +57,11 @@ export function SalesManagerHome5964({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
-  const [reviewOnly, setReviewOnly] = useState(false);
+
+  const [recentProjects, setRecentProjects] = useState<Project[]>([]);
+  const [recentOpen, setRecentOpen] = useState(false);
+  const [recentLoading, setRecentLoading] = useState(false);
+  const [recentError, setRecentError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -65,74 +70,58 @@ export function SalesManagerHome5964({
     setError('');
     setProjects([]);
 
-    async function loadProjects() {
+    async function loadSubmitted() {
       try {
         const found: Project[] = [];
-        const seen = new Set<string>();
         let page = 1;
 
-        while (true) {
-          if (page > 100) {
-            throw new Error(
-              'The project list exceeds the current review limit. Use Manage sales.'
-            );
-          }
-
+        while (active) {
           const result = await api<ProjectPage>(
-            'projects/?sort=NEWEST&page=' + page
+            'projects/?state=SUBMITTED&page=' + page
           );
 
           if (!active) return;
 
-          if (
-            !result ||
-            !Array.isArray(result.results) ||
-            (
-              result.next !== null &&
-              typeof result.next !== 'string'
-            )
-          ) {
-            throw new Error(
-              'The sales review inventory could not be verified.'
-            );
-          }
+          found.push(...result.results);
 
-          for (const project of result.results) {
-            if (
-              !project ||
-              !project.id ||
-              !project.code ||
-              typeof project.state !== 'string' ||
-              seen.has(project.id)
-            ) {
-              throw new Error(
-                'The sales review inventory requires reconciliation.'
-              );
-            }
-
-            seen.add(project.id);
-            found.push(project);
-          }
-
-          if (result.next === null) break;
+          if (!result.next) break;
           page++;
         }
 
         if (active) setProjects(found);
       } catch (err) {
-        if (active) {
-          setError((err as Error).message);
-          setProjects([]);
-        }
+        if (active) setError((err as Error).message);
       } finally {
         if (active) setLoading(false);
       }
     }
 
-    void loadProjects();
+    void loadSubmitted();
 
     return () => { active = false; };
   }, [api, revision, actorId]);
+
+  useEffect(() => {
+    if (!recentOpen) return;
+
+    let active = true;
+    setRecentLoading(true);
+    setRecentError('');
+    setRecentProjects([]);
+
+    api<ProjectPage>('projects/?sort=NEWEST&page=1')
+      .then(result => {
+        if (active) setRecentProjects(result.results);
+      })
+      .catch(err => {
+        if (active) setRecentError((err as Error).message);
+      })
+      .finally(() => {
+        if (active) setRecentLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [api, revision, actorId, recentOpen]);
 
   const awaitingReview = projects.filter(project =>
     project.state !== 'CANCELLED' &&
@@ -143,9 +132,11 @@ export function SalesManagerHome5964({
     )
   );
 
-  const visibleProjects = reviewOnly
-    ? awaitingReview
-    : projects.slice(0, 5);
+  const visibleProjects = recentProjects
+    .filter(project=>
+      !awaitingReview.some(item=>item.id===project.id)
+    )
+    .slice(0,5);
 
   const actions = [
     {
@@ -155,7 +146,12 @@ export function SalesManagerHome5964({
         : error
           ? 'Review list unavailable. Use Manage sales.'
           : awaitingReview.length + ' assigned sales awaiting review.',
-      action: () => setReviewOnly(true),
+      action: () => {
+        document.getElementById('submitted-sales-7514')
+          ?.scrollIntoView({block:'start'});
+        document.getElementById('submitted-sales-7514')
+          ?.focus();
+      },
     },
     {
       title: 'Manage sales',
@@ -198,7 +194,14 @@ export function SalesManagerHome5964({
           </button>
         </div>
 
+        <CommercialManagement7532
+          api={api}
+          actorId={actorId}
+          revision={revision}/>
+
         <section
+          id="submitted-sales-7514"
+          tabIndex={-1}
           aria-label="Submitted sales requiring review"
           aria-busy={loading}>
 
@@ -216,8 +219,8 @@ export function SalesManagerHome5964({
         {error&&<div role="alert">
           <strong>Assigned sales review status unavailable.</strong>
           <p>
-            The review inventory could not be fully checked.
-            Additional sales may require your attention.
+            Submitted sales could not be loaded.
+            Refresh sales reviews to try again.
           </p>
         </div>}
 
@@ -229,14 +232,14 @@ export function SalesManagerHome5964({
             className="sales-recent-project-5960b">
 
             <div>
-              <strong>{project.code}</strong>
-              <p>
+              <strong>
                 {customerNames[project.customer]||
                  project.customer_name||
                  project.pending?.snapshot?.customer||
                  'Customer name unavailable'}
-              </p>
+              </strong>
               <p>{project.location}</p>
+              <p className="muted">{project.code}</p>
             </div>
 
             <button type="button"
@@ -271,11 +274,7 @@ export function SalesManagerHome5964({
           <button type="button"
             className="sales-home-card-5960b"
             key={item.title}
-            onClick={item.action}
-            aria-pressed={
-              item.title === 'Sales awaiting review'
-                ? reviewOnly : undefined
-            }>
+            onClick={item.action}>
             <strong>{item.title}</strong>
             <span>{item.detail}</span>
           </button>
@@ -283,47 +282,29 @@ export function SalesManagerHome5964({
       </div>
 
       <details className="sales-secondary-projects-7232"
-        key={reviewOnly ? 'sales-review-list' : 'sales-recent-list'}
-        open={reviewOnly ? true : undefined}>
-        <summary>{reviewOnly
-          ? 'Sales awaiting review'
-          : 'Recent sales projects'}</summary>
+        onToggle={event=>setRecentOpen(event.currentTarget.open)}>
+        <summary>Recent sales projects</summary>
 
       <div className="sales-recent-heading-5960b">
-        <h2>{reviewOnly
-          ? 'Sales awaiting review'
-          : 'Recent sales projects'}</h2>
+        <h2>Recent sales projects</h2>
 
         <div className="manager-list-actions-5964">
           <button type="button" className="quiet"
-            onClick={() => setReviewOnly(value => !value)}>
-            {reviewOnly
-              ? 'Show recent projects'
-              : 'Show Action Required'}
-          </button>
-
-          <button type="button" className="quiet"
-            disabled={loading}
-            onClick={() => {
-              setLoading(true);
-              setError('');
-              setRevision(value => value + 1);
-            }}>
+            disabled={recentLoading}
+            onClick={()=>setRevision(value=>value+1)}>
             Refresh
           </button>
         </div>
       </div>
 
-      {loading && <p role="status">Loading sales projects...</p>}
+      {recentLoading && <p role="status">Loading sales projects...</p>}
 
-      {error && <p role="alert" className="error">{error}</p>}
+      {recentError && <p role="alert" className="error">{recentError}</p>}
 
-      {!loading && !error && visibleProjects.length === 0 &&
-        <p>{reviewOnly
-          ? 'No assigned submitted sales found in the available project list.'
-          : 'No projects to display.'}</p>}
+      {!recentLoading && !recentError && visibleProjects.length === 0 &&
+        <p>No other recent projects to display.</p>}
 
-      {!loading && !error && visibleProjects.map(project => (
+      {!recentLoading && !recentError && visibleProjects.map(project => (
         <div className="sales-recent-project-5960b"
           key={project.id}>
           <div>

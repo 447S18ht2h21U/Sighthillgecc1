@@ -44,7 +44,7 @@ LOGGER = logging.getLogger(__name__)
 
 FAILURE_ACTION = "receipt.automatic_preparation_failed"
 
-COMPLETED_KIND = "SHARED_CERT_SIGNED_6738"
+from .native_completion_evidence_7778 import KIND as COMPLETED_KIND
 
 EVENT_TYPES = {
     "BANK_CONFIRMATION",

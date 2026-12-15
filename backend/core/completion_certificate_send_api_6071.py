@@ -15,7 +15,7 @@ from rest_framework.exceptions import (
     ValidationError,
 )
 
-from .docusign_api import private
+from .shared_api_utilities_7818 import private
 
 from rest_framework.response import Response
 

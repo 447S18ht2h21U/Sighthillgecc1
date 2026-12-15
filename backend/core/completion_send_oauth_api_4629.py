@@ -3,7 +3,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .completion_send_oauth_4627 import begin as begin_sender
-from .docusign_api import private
+from .shared_api_utilities_7818 import private
 
 
 @api_view(["POST"])

@@ -60,7 +60,7 @@ function compose(selected: string[], custom: string): string {
   const standard = WORK_OPTIONS
     .filter(option => selected.includes(option.label))
     .map(option => option.description);
-  return [...standard, custom.trim()].filter(Boolean).join('\n\n');
+  return [...standard, custom].filter(Boolean).join('\n\n');
 }
 
 export function ScopeWorkBuilder({
@@ -75,11 +75,17 @@ export function ScopeWorkBuilder({
     .filter(option => parts.includes(option.description))
     .map(option => option.label);
 
-  const custom = parts
-    .filter(part => !WORK_OPTIONS.some(option =>
-      option.description === part
-    ))
-    .join('\n\n');
+  let custom = value || '';
+
+  for (const option of WORK_OPTIONS) {
+    const prefix = option.description;
+
+    if (custom === prefix) {
+      custom = '';
+    } else if (custom.startsWith(prefix + '\n\n')) {
+      custom = custom.slice(prefix.length + 2);
+    }
+  }
 
   const changeSelection = (label: string, checked: boolean) => {
     const next = checked
@@ -91,6 +97,7 @@ export function ScopeWorkBuilder({
   return (
     <section
       aria-label="Scope of Work Builder"
+      className="veridian-scope-builder-7539"
       style={{
         gridColumn: '1 / -1',
         border: '1px solid #829DAA',
@@ -104,6 +111,7 @@ export function ScopeWorkBuilder({
       <div style={{display:'flex',flexDirection:'column',gap:14,marginBottom:18}}>
         {WORK_OPTIONS.map(option => (
           <label
+            className="veridian-scope-option-7539"
             key={option.label}
             style={{
               display:'flex',

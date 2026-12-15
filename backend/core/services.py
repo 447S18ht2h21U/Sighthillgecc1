@@ -62,8 +62,26 @@ COMMERCIAL_DOCUMENT_FIELDS_7469 = {
     "payment_method",
 }
 
+from .msr_customer_authority_7499 import (
+    FIELDS as AUTHORITY_FIELDS_7499,
+    prepare_authority_edit,
+    validate_authority,
+    require_authority,
+    clear_authority,
+)
+
+from .msr_installation_preference_7577 import (
+    FIELDS as INSTALLATION_PREFERENCE_FIELDS_7577,
+    validate_preference,
+    prepare_preference_edit,
+    require_preference,
+    verify_submission_preference,
+)
+
 SNAPSHOT_FIELDS = (
     SNAPSHOT_FIELDS | COMMERCIAL_DOCUMENT_FIELDS_7469
+    | AUTHORITY_FIELDS_7499
+    | INSTALLATION_PREFERENCE_FIELDS_7577
 )
 
 COMMERCIAL_WORK_TYPES_7469 = (
@@ -102,6 +120,8 @@ def validate_snapshot(data, complete=False):
         raise ValidationError('Invalid or unknown commercial fields.')
     result = copy.deepcopy(data)
     validate_age_fields(result)
+    validate_authority(result)
+    validate_preference(result)
 
     # New commercial document information.
     # Existing approved historical snapshots remain valid.
@@ -208,7 +228,8 @@ def validate_snapshot(data, complete=False):
                 'Other terms require a separate approved authorization workflow before submission.'
         })
     if complete:
-        required = SNAPSHOT_FIELDS - COMMERCIAL_DOCUMENT_FIELDS_7469 - AGE_FIELDS - {'commercial_notes', 'contact', 'customer_phone', 'customer_email', 'project_city', 'project_state', 'project_zip', 'other', 'marketing_promotion'}
+        required = SNAPSHOT_FIELDS - COMMERCIAL_DOCUMENT_FIELDS_7469 - AGE_FIELDS - AUTHORITY_FIELDS_7499 - {'commercial_notes', 'contact', 'customer_phone', 'customer_email', 'project_city', 'project_state', 'project_zip', 'other', 'marketing_promotion'} - {'preferred_installation_date', 'expedited_customer_explanation'}
+        required = required - {"consulted_installation_manager_id"}
         missing = [key for key in required if key not in result or (isinstance(result[key], str) and not result[key].strip())]
         if missing:
             raise ValidationError({'required': sorted(missing)})
@@ -264,7 +285,7 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
     ref = MSR.objects.get(pk=msr_id)
     project = Project.objects.select_for_update().get(pk=ref.project_id)
     record = MSR.objects.select_for_update().get(pk=msr_id)
-    authorize(actor, project, approval=action in {'approve', 'reject'})
+    authorize(actor, project, approval=action in {'approve', 'reject', 'return_for_correction'})
     if project.state == 'CANCELLED' or project.pending_id != record.id:
         raise ValidationError('This is not the active draft. Approved records require a revision.')
     if type(expected_sequence) is not int or expected_sequence != record.edit_sequence:
@@ -327,6 +348,20 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
             incoming=snapshot,
         )
 
+        snapshot = prepare_authority_edit(
+            actor=actor,
+            project=project,
+            previous=record.snapshot,
+            incoming=snapshot,
+        )
+
+        snapshot = prepare_preference_edit(
+            actor=actor,
+            project=project,
+            previous=record.snapshot,
+            incoming=snapshot,
+        )
+
         if manager_correction:
             from .msr_catalog_selection_guard_4558 import verify_new_equipment_selections
 
@@ -340,6 +375,7 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
 
             require_commercial_document_fields_7469(corrected_snapshot)
             require_age_verification(corrected_snapshot)
+            require_authority(project, corrected_snapshot)
 
             if corrected_snapshot == before_snapshot:
                 raise ValidationError({
@@ -414,8 +450,58 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
         record.snapshot = validate_snapshot(record.snapshot, complete=True)
         require_commercial_document_fields_7469(record.snapshot)
         require_age_verification(record.snapshot)
+        require_authority(project, record.snapshot)
+
+        from .msr_installation_preference_7577 import (
+            require_consulted_installation_manager,
+        )
+
+        require_preference(record.snapshot)
+        require_consulted_installation_manager(record.snapshot)
+        verify_submission_preference(
+            snapshot=record.snapshot,
+            now=timezone.now(),
+        )
         record.status = project.state = 'SUBMITTED'
         record.submitted_at = timezone.now()
+    elif action == 'withdraw_for_correction':
+        if (
+            not actor.is_active
+            or actor.role != Role.SALES_ASSOCIATE
+            or actor.pk != project.sales_associate_id
+        ):
+            raise PermissionDenied(
+                'Only the assigned Sales Associate may withdraw this MSR.'
+            )
+
+        if record.status != 'SUBMITTED':
+            raise ValidationError(
+                'Only an MSR awaiting approval may be withdrawn.'
+            )
+
+        reason = 'Sales Associate withdrew the MSR for correction.'
+
+        record.status = 'DRAFT'
+        project.state = 'REVISED' if record.source_id else 'DRAFT'
+
+    elif action == 'return_for_correction':
+        if record.status != 'SUBMITTED':
+            raise ValidationError(
+                'Only submitted records can be returned for correction.'
+            )
+        if not actor.is_active:
+            raise PermissionDenied('An active reviewer is required.')
+        if actor.id in {record.created_by_id, record.prepared_by_id}:
+            raise PermissionDenied(
+                'A different authorized reviewer must return this record.'
+            )
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 2000:
+            raise ValidationError(
+                'Explain what the Sales Associate needs to correct.'
+            )
+        record.status = 'DRAFT'
+        project.state = 'REVISED' if record.source_id else 'DRAFT'
+
     elif action in {'approve', 'reject'}:
         if record.status != 'SUBMITTED':
             raise ValidationError('Only submitted records can be reviewed.')
@@ -427,6 +513,7 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
         if action == 'approve':
             require_commercial_document_fields_7469(record.snapshot)
             require_age_verification(record.snapshot)
+            require_authority(project, record.snapshot)
             record.approved_at, record.approved_by = timezone.now(), actor
             project.current_approved, project.pending = record, None
     else:
@@ -467,16 +554,194 @@ def transition(actor, msr_id, action, expected_sequence, snapshot=None, reason='
         },
     )
     if routine_commercial_approval:
+        from .documents import canonical_hash
+
         from .automatic_commercial_preparation_6792 import (
-            prepare_after_approval,
+            ACTION as MANAGER_CONFIRMATION_ACTION,
+            confirmation_payload,
         )
 
-        prepare_after_approval(
-            actor,
-            record.pk,
-            customer_confirmations,
-            reviewed_snapshot_digest,
+        from .adult_customer_verification_5401 import (
+            signing_age_reference,
         )
+
+
+        from .msr_customer_authority_7499 import (
+            RECORDED_BY,
+            RECORDED_AT,
+        )
+
+        from .models import User
+
+        require_authority(project, record.snapshot)
+
+        if canonical_hash(record.snapshot) != reviewed_snapshot_digest:
+            raise ValidationError(
+                'The MSR changed. Review the current information.'
+            )
+
+        associate = User.objects.get(
+            pk=project.sales_associate_id,
+            is_active=True,
+            role=Role.SALES_ASSOCIATE,
+        )
+
+        customer = {
+            'name': str(
+                record.snapshot.get('contact')
+                or record.snapshot.get('customer')
+                or ''
+            ).strip(),
+            'email': str(
+                record.snapshot.get('customer_email') or ''
+            ).strip(),
+        }
+
+        if not customer['name'] or not customer['email']:
+            raise ValidationError(
+                'Confirm the customer name and email.'
+            )
+
+        from django.core.validators import validate_email
+        from django.core.exceptions import (
+            ValidationError as DjangoValidationError,
+        )
+
+        try:
+            validate_email(customer['email'])
+        except DjangoValidationError:
+            raise ValidationError(
+                'Enter a valid customer email.'
+            )
+
+        if customer['email'].casefold() == associate.email.casefold():
+            raise ValidationError(
+                'Customer and employee identities must be distinct.'
+            )
+
+        # Preserve the actual manager confirmations.
+        audit(
+            actor,
+            MANAGER_CONFIRMATION_ACTION,
+            project.pk,
+            confirmation_payload(
+                actor,
+                project,
+                record,
+                customer_confirmations,
+            ),
+        )
+
+        adult = signing_age_reference(
+            actor,
+            project,
+            record,
+        )
+
+        if adult is None:
+            raise ValidationError(
+                'Existing customer age verification is required.'
+            )
+
+        # Bind the previously recorded SA attestation to the
+        # exact approved MSR. Do not impersonate the employee
+        # or create a new customer attestation at approval.
+
+        from .msr_customer_authority_7499 import (
+            CONFIRMED,
+        )
+
+        source_event = None
+
+        for event in AuditEvent.objects.filter(
+            actor_id=associate.pk,
+            entity_id=project.pk,
+            action='msr.edit',
+            payload__msr_id=str(record.pk),
+        ).order_by('-sequence'):
+
+            saved = event.payload.get('snapshot', {})
+
+            if (
+                saved.get(CONFIRMED) is True
+                and saved.get(RECORDED_BY)
+                    == record.snapshot.get(RECORDED_BY)
+                and saved.get(RECORDED_AT)
+                    == record.snapshot.get(RECORDED_AT)
+            ):
+                source_event = event
+                break
+
+        if source_event is None:
+            raise ValidationError(
+                'The original Sales Associate confirmation '
+                'requires reconciliation.'
+            )
+
+        audit(
+            actor,
+            'msr.customer_authority_source_referenced',
+            project.pk,
+            {
+                'msr_id': str(record.pk),
+                'snapshot_sha256': reviewed_snapshot_digest,
+                'associate_id': str(associate.pk),
+                'original_confirmation_at':
+                    record.snapshot[RECORDED_AT],
+                'source_audit_id': str(source_event.pk),
+                'source_audit_digest': source_event.digest,
+                'adult_evidence_id': str(adult.pk),
+                'customer': customer,
+                'basis': 'EXISTING_SALES_ASSOCIATE_ATTESTATION',
+                'independent_ownership_verified': False,
+                'signing_authorized': False,
+            },
+        )
+
+        # Document preparation and actual document review
+        # are separate from MSR approval.
+        # Never invoke the obsolete commercial signing plan
+        # or create an unperformed document review.
+
+    # Native commercial workflow: prepare and hand off the
+    # exact approved MSR without a second Sales Manager task.
+    if (
+        routine_commercial_approval
+        and record.snapshot.get("installation_preference")
+            in ("EARLY_SERVICE", "NORMAL_SERVICE")
+    ):
+        import logging
+        from .approved_commercial_package_7471 import (
+            automatic_commercial_handoff_7656,
+        )
+
+        try:
+            with transaction.atomic():
+                automatic_commercial_handoff_7656(
+                    project_id=project.pk,
+                    manager_id=actor.pk,
+                )
+
+        except Exception as exc:
+            # Roll back the entire preparation savepoint.
+            # Preserve the approved MSR and expose recovery.
+            logging.getLogger(__name__).exception(
+                "Automatic commercial preparation failed "
+                "for project %s", project.pk
+            )
+
+            audit(
+                actor,
+                "approved_commercial.automatic_handoff_failed",
+                project.pk,
+                {
+                    "msr_id": str(record.pk),
+                    "msr_version": record.number,
+                    "failure_type": type(exc).__name__,
+                    "independent_approval_required": True,
+                    "signing_authorized": False,
+                },
+            )
 
     return record
 
@@ -489,7 +754,7 @@ def revise(actor, project_id, reason, expected_approved_id):
     if str(project.current_approved_id) != expected_approved_id:
         raise ValidationError({'conflict': 'The approved version changed. Refresh first.'})
     number = (project.versions.aggregate(n=Max('number'))['n'] or 0) + 1
-    draft = MSR.objects.create(project=project, number=number, source=project.current_approved, revision_reason=reason, created_by=actor, prepared_by=actor, snapshot=clear_age_verification(copy.deepcopy(project.current_approved.snapshot)))
+    draft = MSR.objects.create(project=project, number=number, source=project.current_approved, revision_reason=reason, created_by=actor, prepared_by=actor, snapshot=clear_authority(clear_age_verification(copy.deepcopy(project.current_approved.snapshot))))
     project.pending, project.state = draft, 'REVISED'
     project.save()
     audit(actor, 'msr.revised', project.id, {'msr_id': str(draft.id), 'source': str(draft.source_id), 'version': number, 'reason': reason})

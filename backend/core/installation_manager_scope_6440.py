@@ -36,23 +36,61 @@ def sandbox_assignment_environment():
 
 
 def verified_native_assignment_projects(actor):
+    from .shared_read_only_verification_7683 import snapshot_read
 
-    from .documents import canonical_hash
+    ids, _ = snapshot_read(
+        actor_id=actor.pk, project_id="manager-assignment-scope",
+        operation="verified-native-assignments-7704",
+        evidence_key=(str(actor.pk), str(actor.role), bool(actor.is_active)),
+        verify=lambda: _verified_native_assignments_fresh_7704(actor),
+        cache_if=lambda result: result[1],
+    )
+    return [Project._meta.pk.to_python(value) for value in ids]
 
+
+def _verified_native_assignments_fresh_7704(actor):
+    """Retrieve authorized assignments from retained database records."""
+
+    from django.db.models import Count
+    from .native_commercial_completion_7408 import (
+        NATIVE_COMPLETION_GROUPS,
+    )
     from .native_installation_handoff_7417 import (
         ACTION,
-        matching_verification,
-        native_context,
+        AUTOMATIC_ACTION_7622,
     )
-
     from .native_signing_storage_7365 import (
         require_development_isolation,
     )
 
     try:
         require_development_isolation()
-    except (PermissionDenied, ValidationError):
-        return []
+    except (PermissionDenied, ValidationError, ValueError):
+        return [], False
+
+    if not (
+        getattr(actor, "is_authenticated", False)
+        and getattr(actor, "is_active", False)
+        and getattr(actor, "role", None)
+            == Role.INSTALLATION_MANAGER
+    ):
+        return [], False
+
+    if not User.objects.filter(
+        pk=actor.pk,
+        role=Role.INSTALLATION_MANAGER,
+        is_active=True,
+    ).exists():
+        return [], False
+
+    duplicate_projects = (
+        InstallationManagerAssignment.objects
+        .filter(ended_at__isnull=True)
+        .values("project_id")
+        .annotate(total=Count("pk"))
+        .filter(total__gt=1)
+        .values("project_id")
+    )
 
     candidates = InstallationManagerAssignment.objects.filter(
         installation_manager_id=actor.pk,
@@ -65,53 +103,107 @@ def verified_native_assignment_projects(actor):
         msr__status="APPROVED",
         project__pending_id__isnull=True,
         release_package__plan__msr_id=F("msr_id"),
-        release_package__plan__group="NATIVE_COMMERCIAL",
+        release_package__plan__group__in=NATIVE_COMPLETION_GROUPS,
         review_event__entity_id=F("project_id"),
-        review_event__action=ACTION,
+        review_event__action__in=(
+            ACTION,
+            AUTOMATIC_ACTION_7622,
+        ),
         review_event__payload__decision="COMPLETED",
         review_event__payload__documents_verified=True,
-    ).select_related(
-        "project",
-        "project__current_approved",
-        "release_package",
-        "review_event",
-        "review_event__actor",
+    ).exclude(
+        project_id__in=Subquery(duplicate_projects),
+    ).exclude(
+        project__state__in=(
+            "CANCELLED", "LOST", "INACTIVE", "COMPLETED",
+        ),
+    ).exclude(
+        project__sales_status__in=(
+            "CANCELLED", "LOST", "INACTIVE",
+        ),
+    ).values_list(
+        "project_id",
+        "review_event__payload",
+        "msr_id",
+        "release_package_id",
+        "release_package__digest",
+        "review_event__action",
+        "review_event__actor_id",
+        "project__sales_associate_id",
     )
 
+    from .documents import canonical_hash
+
     verified = []
+    complete = True
 
-    for assignment in candidates:
+    for (
+        project_id,
+        payload,
+        msr_id,
+        package_id,
+        package_digest,
+        action,
+        reviewer_id,
+        associate_id,
+    ) in candidates:
 
-        try:
+        binding = payload.get("binding")
 
-            reviewer = assignment.review_event.actor
-
-            _, package, completion, binding = native_context(
-                reviewer,
-                assignment.project,
-            )
-
-            event = matching_verification(
-                assignment.project,
-                binding,
-            )
-
-            if (
-                event is not None
-                and event.pk == assignment.review_event_id
-                and package.pk == assignment.release_package_id
-                and assignment.review_event.payload.get(
-                    "binding_digest"
-                ) == canonical_hash(binding)
-                and completion["commercial_signing_verified"] is True
-                and completion["installation_authorized"] is False
-            ):
-                verified.append(assignment.project_id)
-
-        except (PermissionDenied, ValidationError):
+        if (
+            not isinstance(binding, dict)
+            or binding.get("project_id") != str(project_id)
+            or binding.get("msr_id") != str(msr_id)
+            or binding.get("package_id") != str(package_id)
+            or binding.get("package_digest") != package_digest
+            or binding.get("purpose") != "NATIVE_COMMERCIAL_HANDOFF"
+            or binding.get("sandbox_only") is not True
+            or binding.get("installation_authorized") is not False
+            or payload.get("package_id") != str(package_id)
+            or payload.get("installation_authorized") is not False
+            or payload.get("binding_digest") != canonical_hash(binding)
+        ):
+            complete = False
             continue
 
-    return verified
+        if action == AUTOMATIC_ACTION_7622:
+            if (
+                reviewer_id != associate_id
+                or payload.get("triggered_by_id") != str(reviewer_id)
+                or payload.get("msr_id") != str(msr_id)
+                or payload.get("production_authorized") is not False
+                or payload.get("commercial_approval_id")
+                    != binding.get("approval_id")
+                or payload.get("commercial_approval_digest")
+                    != binding.get("approval_digest")
+            ):
+                complete = False
+                continue
+        elif (
+            payload.get("reviewed_by_id") != str(reviewer_id)
+            or payload.get("reviewer_role") not in {
+                "CEO", "COMPTROLLER",
+            }
+        ):
+            complete = False
+            continue
+
+        digest = payload.get("binding_digest")
+
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or any(
+                character not in "0123456789abcdef"
+                for character in digest.lower()
+            )
+        ):
+            complete = False
+            continue
+
+        verified.append(str(project_id))
+
+    return verified, complete
 
 
 def permanent_installation_manager_scope(actor):

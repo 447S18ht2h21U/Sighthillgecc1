@@ -5,6 +5,12 @@ and installation evidence. Historical approved PDF unchanged.
 """
 
 from decimal import Decimal
+from types import SimpleNamespace
+
+from .versioned_document_masters_7523 import (
+    latest_development_policy,
+    pdf_for_fingerprint,
+)
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
@@ -211,9 +217,64 @@ def render_revised_fictional_receipt(actor, project):
 
 
 def _render_validated_receipt(project, review, approval):
+
+    revised_presentation = (
+        approval.kind == "AUTOMATIC_RECEIPT_SOURCE_6835"
+    )
     msr = project.current_approved
 
     reference = verify_approved_final_receipt()
+
+    historical_graphic_reference = reference
+
+    if revised_presentation:
+
+        master_policy = latest_development_policy(
+            "FINAL_RECEIPT"
+        )
+
+        if master_policy["fresh_signatures"]:
+            raise ValidationError(
+                "Final Receipt must not require signatures."
+            )
+
+        master_content = pdf_for_fingerprint(
+            "FINAL_RECEIPT",
+            master_policy["template_sha256"],
+        )
+
+        with fitz.open(
+            stream=master_content,
+            filetype="pdf",
+        ) as master:
+
+            if (
+                master.page_count != 1
+                or tuple(master[0].rect) != (0, 0, 792, 612)
+            ):
+                raise ValidationError(
+                    "Revised Final Receipt geometry differs."
+                )
+
+            visible = " ".join(
+                master[0].get_text().split()
+            )
+
+            if (
+                "Equipment warranties are provided by the manufacturer."
+                    not in visible
+                or "GECC provides a one-year warranty on labor."
+                    not in visible
+                or "10-year equipment warranty" in visible
+            ):
+                raise ValidationError(
+                    "Approved Final Receipt warranty differs."
+                )
+
+        reference = SimpleNamespace(
+            content=master_content,
+            sha256=master_policy["template_sha256"],
+        )
 
     common = customer_document_data(msr.snapshot)
 
@@ -408,7 +469,9 @@ def _render_validated_receipt(project, review, approval):
             package["system_type"], "residential system"
         )
 
-    logo, license_graphic = reference_graphics(reference)
+    logo, license_graphic = reference_graphics(
+        historical_graphic_reference
+    )
 
     # Use the retained financial review date for this
     # fictional preview, not a new commercial issue date.
@@ -448,7 +511,8 @@ def _render_validated_receipt(project, review, approval):
     )
 
     text(
-        pen, "HVAC RECEIPT",
+        pen,
+        "FINAL RECEIPT" if revised_presentation else "HVAC RECEIPT",
         WIDTH / 2, 573, 19, True,
         align="center",
     )
@@ -532,8 +596,14 @@ def _render_validated_receipt(project, review, approval):
     )
 
     warranty = paragraph(
-        "Warranties: GECC offers 10-year equipment warranty "
-        "& 1-year warranty on work performed.",
+        (
+            "Equipment warranties are provided by the manufacturer. "
+            "GECC provides a one-year warranty on labor."
+            if revised_presentation
+            else
+            "Warranties: GECC offers 10-year equipment warranty "
+            "& 1-year warranty on work performed."
+        ),
         size=9,
         bold=True,
         alignment=1,
@@ -549,8 +619,14 @@ def _render_validated_receipt(project, review, approval):
 
     text(
         pen,
-        "Refer to the Project Scope of Work Agreement "
-        "for Terms & Conditions",
+        (
+            "Refer to the Project Scope of Work Agreement "
+            "for warranty terms and conditions."
+            if revised_presentation
+            else
+            "Refer to the Project Scope of Work Agreement "
+            "for Terms & Conditions"
+        ),
         WIDTH / 2, y - 13, 9, True,
         align="center",
     )
@@ -666,7 +742,7 @@ def _render_validated_receipt(project, review, approval):
         summary_width, HEIGHT
     )
 
-    survey_height = 84
+    survey_height = 24 if revised_presentation else 84
 
     bottom = y - max(summary_height, survey_height)
 
@@ -693,44 +769,45 @@ def _render_validated_receipt(project, review, approval):
         "center",
     )
 
-    pen.setStrokeColor(RED)
+    if not revised_presentation:
+        pen.setStrokeColor(RED)
 
-    pen.rect(
-        MARGIN,
-        y - survey_height,
-        survey_width,
-        survey_height - 21,
-        stroke=1,
-        fill=0,
-    )
-
-    text(
-        pen, "SURVEY:",
-        MARGIN + 8, y - 33, 9, True, RED,
-    )
-
-    questions = (
-        "Did we clean up after our work?",
-        "Were we professional?",
-        "Would you refer us to a friend?",
-    )
-
-    for index, question in enumerate(questions):
-        baseline = y - 46 - index * 14
-
-        text(
-            pen, question,
-            MARGIN + 8, baseline,
-            8.5, True, RED,
+        pen.rect(
+            MARGIN,
+            y - survey_height,
+            survey_width,
+            survey_height - 21,
+            stroke=1,
+            fill=0,
         )
 
         text(
-            pen, "Yes / No ______",
-            MARGIN + survey_width - 8,
-            baseline, 8.5,
-            color=RED,
-            align="right",
+            pen, "SURVEY:",
+            MARGIN + 8, y - 33, 9, True, RED,
         )
+
+        questions = (
+            "Did we clean up after our work?",
+            "Were we professional?",
+            "Would you refer us to a friend?",
+        )
+
+        for index, question in enumerate(questions):
+            baseline = y - 46 - index * 14
+
+            text(
+                pen, question,
+                MARGIN + 8, baseline,
+                8.5, True, RED,
+            )
+
+            text(
+                pen, "Yes / No ______",
+                MARGIN + survey_width - 8,
+                baseline, 8.5,
+                color=RED,
+                align="right",
+            )
 
     text(
         pen, "Page 1 of 1",
@@ -768,7 +845,11 @@ def _render_validated_receipt(project, review, approval):
         "receipt_date": receipt_date.isoformat(),
         "preview_number": receipt_number,
         "page_count": 1,
-        "layout_version": "REVISED_6148",
+        "layout_version": (
+            "FINAL_RECEIPT_7526"
+            if revised_presentation
+            else "REVISED_6148"
+        ),
         "status": "FICTIONAL_PREVIEW_NOT_ISSUED",
         "development_only": True,
         "receipt_retention_authorized": False,

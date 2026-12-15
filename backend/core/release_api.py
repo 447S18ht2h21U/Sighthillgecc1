@@ -5,9 +5,9 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.exceptions import NotFound
 from .api import project_scope
-from .docusign_api import private
+from .shared_api_utilities_7818 import private
 from .models import MSR, ProjectEvidence, ReleasePackage, Role
-from .sandbox_api import scoped_plan
+from .shared_api_utilities_7818 import scoped_plan
 from . import release
 
 

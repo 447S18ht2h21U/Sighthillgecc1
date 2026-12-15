@@ -21,6 +21,7 @@ from .approved_commercial_projection_7469 import (
 from .approved_pdf_population_7469 import (
     checked_text,
 )
+from .approved_pdf_population_7469 import checked_scope_text
 
 from .approved_sow_population_7469 import (
     WORK_TYPES,
@@ -69,7 +70,7 @@ def project_commercial_source(snapshot):
     if work_type not in WORK_TYPES:
         raise ValueError("Approved work classification required.")
 
-    scope = checked_text(source.get("scope"))
+    scope = checked_scope_text(source.get("scope"))
 
     method = source.get("payment_method")
 
@@ -102,25 +103,11 @@ def project_commercial_source(snapshot):
         financial["document_population_blockers"]
     )
 
-    if len(equipment) > 8:
-
-        blockers.append(
-            "Extended equipment schedule required."
-        )
-
-    if source.get("materials"):
-
-        blockers.append(
-            "Approved material details require "
-            "customer document presentation."
-        )
-
-    if source.get("commercial_notes"):
-
-        blockers.append(
-            "Approved commercial notes require "
-            "customer document presentation."
-        )
+    # Equipment and material details are included in
+    # the incorporated SOW schedule.
+    #
+    # Internal management notes remain in the approved
+    # source snapshot and are not customer promises.
 
     # Preserve quantities explicitly in customer-facing rows.
     # Never infer purchase prices or installation-stage serials.

@@ -42,8 +42,12 @@ type Job = {
 
 type BlockedAssignment7043 = {
   project_id: string;
-  project_code: string;
-  status: 'AWAITING_INSTALLATION_READINESS';
+  project_code?: string;
+  message?: string;
+  status:
+    | 'AWAITING_INSTALLATION_READINESS'
+    | 'APPOINTMENT_REVIEW_REQUIRED'
+    | 'WORK_EVIDENCE_REVIEW_REQUIRED';
   action_required: false;
   installation_authorized: false;
   work_submission_available: false;
@@ -143,9 +147,26 @@ export function TechnicianJobs6475({
           !item ||
           typeof item.project_id !== 'string' ||
           !item.project_id.trim() ||
-          typeof item.project_code !== 'string' ||
-          !item.project_code.trim() ||
-          item.status !== 'AWAITING_INSTALLATION_READINESS' ||
+          (
+            item.project_code !== undefined &&
+            (
+              typeof item.project_code !== 'string' ||
+              !item.project_code.trim()
+            )
+          ) ||
+          (
+            item.status === 'AWAITING_INSTALLATION_READINESS' &&
+            !item.project_code
+          ) ||
+          (
+            item.message !== undefined &&
+            typeof item.message !== 'string'
+          ) ||
+          ![
+            'AWAITING_INSTALLATION_READINESS',
+            'APPOINTMENT_REVIEW_REQUIRED',
+            'WORK_EVIDENCE_REVIEW_REQUIRED'
+          ].includes(item.status) ||
           item.action_required !== false ||
           item.installation_authorized !== false ||
           item.work_submission_available !== false
@@ -239,8 +260,11 @@ export function TechnicianJobs6475({
           {result.blocked_assignments.map(item => (
             <div key={item.project_id}
               className="veridian-notification--awaiting-others">
-              <strong>{item.project_code}</strong>
-              <p>Installation readiness requirements are incomplete.</p>
+              <strong>{item.project_code || 'Assigned project'}</strong>
+              <p>{
+                item.message ||
+                'Installation readiness requirements are incomplete.'
+              }</p>
               <p>Do not begin work. Contact your Installation Manager.</p>
             </div>
           ))}
@@ -273,7 +297,14 @@ export function TechnicianJobs6475({
 
           <strong>{job.customer_name}</strong>
 
-          <strong style={{ color: '#087F75' }}>
+          <strong style={{
+            color: job.action_required
+              ? '#795719'
+              : job.status === 'INSPECTION_APPROVED' ||
+                job.status === 'COMPLETED'
+                ? '#087F75'
+                : '#142B3B'
+          }}>
             {statusLabel(job)}
           </strong>
 

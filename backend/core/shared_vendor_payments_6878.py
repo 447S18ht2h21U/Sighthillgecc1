@@ -115,7 +115,7 @@ def require_actor(actor, stage=None):
     return current
 
 
-def approved_source(current, project):
+def approved_source(current, project, *, validate_current=True):
 
     # Executive reads use the existing complete source validators.
     #
@@ -123,7 +123,7 @@ def approved_source(current, project):
     # approved retained balance records. They do not acquire
     # executive financial reporting privileges.
 
-    if current.role in EXECUTIVES:
+    if current.role in EXECUTIVES and validate_current:
 
         source = checked_source(
             current,
@@ -798,7 +798,11 @@ def vendor_payment_review(*, actor, project_id):
 
     project = checked_project(project_id)
 
-    source = approved_source(current, project)
+    source = approved_source(
+        current,
+        project,
+        validate_current=False,
+    )
 
     return review_result(
         current,

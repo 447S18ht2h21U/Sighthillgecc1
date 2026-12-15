@@ -1,3 +1,4 @@
+import { RetainedCompletionReview8001 } from './RetainedCompletionReview8001';
 import {useEffect,useState} from 'react';
 
 type API=<T>(
@@ -101,7 +102,7 @@ function localDate(value:string){
   return `${month}/${day}/${year}`;
 }
 
-export function FictionalCompletionReview6594({
+function LegacyCompletionReview6594({
   api,projectId,msrId,
 }:{
   api:API;
@@ -702,4 +703,26 @@ export function FictionalCompletionReview6594({
     </>}
 
   </section>;
+}
+
+
+export function FictionalCompletionReview6594(props: {
+  api: API;
+  projectId: string;
+  msrId: string;
+}) {
+
+  const historical =
+    props.projectId === 'be368760-9d10-4157-8e8c-2eb3a6ade90e' ||
+    props.projectId === '1a7a89c6-213d-459c-b45a-7d1bc5a34586';
+
+  return historical
+    ? <LegacyCompletionReview6594
+        key={props.projectId}
+        {...props}
+      />
+    : <RetainedCompletionReview8001
+        key={props.projectId}
+        {...props}
+      />;
 }

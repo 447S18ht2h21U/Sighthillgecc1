@@ -275,19 +275,39 @@ def reconcile(
     fictional_confirmed,
 ):
 
-    actor, project, msr, source, binding = source_context(
-        actor,
-        project_id,
+    # Establish the authorized management context before
+    # acquiring a project lock. All financial evidence is
+    # subsequently verified against the locked project.
+    from .fictional_project_completion_review_6593 import (
+        management_context,
+    )
+    from .shared_read_only_verification_7683 import (
+        protected_revision_read_scope,
+    )
+
+    actor, project, msr, manager, assignment = (
+        management_context(actor, project_id)
+    )
+
+    require(
+        actor.role == "COMPTROLLER",
+        "Comptroller expense reconciliation required.",
     )
 
     Project.objects.select_for_update().get(
         pk=project.pk
     )
 
-    actor, project, msr, source, binding = source_context(
-        actor,
-        project_id,
-    )
+    # Reuse only verified read-only evidence in the
+    # existing isolated acceptance verification scope.
+    # The scope closes before expense writes.
+    with protected_revision_read_scope(
+        actor_id=manager.pk,
+    ):
+        actor, project, msr, source, binding = source_context(
+            actor,
+            project_id,
+        )
 
     from .fictional_expense_workspace_6662 import (
         STATEMENT_KIND,
@@ -464,10 +484,50 @@ def reconciled_source(
     project_id,
 ):
 
-    actor, project, msr, source, binding = source_context(
-        actor,
-        project_id,
+    from .fictional_project_completion_review_6593 import (
+        management_context,
     )
+    from .shared_read_only_verification_7683 import (
+        protected_revision_read_scope,
+    )
+
+    actor, project, msr, manager, assignment = (
+        management_context(actor, project_id)
+    )
+
+    require(
+        actor.role == "COMPTROLLER",
+        "Comptroller expense reconciliation required.",
+    )
+
+    from .shared_read_only_verification_7683 import (
+        inventory_snapshot_active,
+        _current_scope,
+    )
+
+    if inventory_snapshot_active():
+
+        active_scope = _current_scope.get()
+
+        require(
+            str(active_scope["actor_id"]) == str(manager.pk),
+            "Existing verification manager context differs.",
+        )
+
+        actor, project, msr, source, binding = source_context(
+            actor,
+            project_id,
+        )
+
+    else:
+
+        with protected_revision_read_scope(
+            actor_id=manager.pk,
+        ):
+            actor, project, msr, source, binding = source_context(
+                actor,
+                project_id,
+            )
 
     rows = retained_rows(
         project,

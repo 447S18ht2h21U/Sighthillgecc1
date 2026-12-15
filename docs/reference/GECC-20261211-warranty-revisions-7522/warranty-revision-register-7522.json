@@ -1,0 +1,93 @@
+{
+  "RegisterVersion": "GECC-20261211-WARRANTY-7522",
+  "Status": "DEVELOPMENT_REVISIONS_REGISTERED",
+  "BaseRegisterVersion": "GECC-20261210-7468E",
+  "BaseRegisterSHA256": "a736cab4d5edd22eec6d16c10fe7d2db850481bbee4d3ae02a479ec3d211ad2b",
+  "DocumentTypes": 3,
+  "Documents": [
+    {
+      "Kind": "INVOICE",
+      "Version": "20261107v5",
+      "PDF": {
+        "Filename": "GECC Invoice 20261107v5.pdf",
+        "SHA256": "513a71b481871b3a6ba290820a6462f3ca782fabd07d5587815bf10a01b435cb",
+        "Bytes": 166932
+      },
+      "PreviousMaster": {
+        "RegisterVersion": "GECC-20261210-7468E",
+        "Version": "20261107v4",
+        "PDF": {
+          "Filename": "GECC Invoice 20261107v4.pdf",
+          "SHA256": "8665f93c928f146bc3371dec7153ada731f39493be00b240d6b610c9e5bfeb6e",
+          "Bytes": 157380
+        }
+      },
+      "SigningPolicy": {
+        "FreshSignatures": [],
+        "Purpose": "COMMERCIAL_PAYMENT_STATEMENT"
+      },
+      "ApprovedWarranty": "Equipment warranties are provided by the manufacturer. GECC provides a one-year warranty on labor. Refer to the Project Scope of Work Agreement for warranty terms and conditions.",
+      "OwnerApprovedWarrantyWording": true,
+      "WarrantyLayoutReviewed": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "DEPOSIT_RECEIPT",
+      "Version": "20261107v6",
+      "PDF": {
+        "Filename": "GECC DEPOSIT Receipt 20261107v6.pdf",
+        "SHA256": "c7faee77d0ef22211c21c33729085c881f5eb9ce575ab33c84d070a288f1a3fd",
+        "Bytes": 146717
+      },
+      "PreviousMaster": {
+        "RegisterVersion": "GECC-20261210-7468E",
+        "Version": "20261107v5",
+        "PDF": {
+          "Filename": "GECC DEPOSIT Receipt 20261107v5.pdf",
+          "SHA256": "41bbf7a15274b169560811dc0261906f3e71f1924a63bd1907d8066e727f2b3e",
+          "Bytes": 139424
+        }
+      },
+      "SigningPolicy": {
+        "FreshSignatures": [],
+        "Purpose": "VERIFIED_DEPOSIT_ACKNOWLEDGEMENT"
+      },
+      "ApprovedWarranty": "Equipment warranties are provided by the manufacturer. GECC provides a one-year warranty on labor. Refer to the Project Scope of Work Agreement for warranty terms and conditions.",
+      "OwnerApprovedWarrantyWording": true,
+      "WarrantyLayoutReviewed": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    },
+    {
+      "Kind": "FINAL_RECEIPT",
+      "Version": "20261107v6",
+      "PDF": {
+        "Filename": "GECC FINAL Receipt 20261107v6.pdf",
+        "SHA256": "7e4418fcd3ea9ffaa27f4329ff9988f688ada878ceb2e80a7ecf7c9c82211608",
+        "Bytes": 146528
+      },
+      "PreviousMaster": {
+        "RegisterVersion": "GECC-20261210-7468E",
+        "Version": "20261107v5",
+        "PDF": {
+          "Filename": "GECC FINAL Receipt 20261107v5.pdf",
+          "SHA256": "3e771b53ec453e029d881d2a521ae39a3372407edda705f065728c8d52f8abac",
+          "Bytes": 139231
+        }
+      },
+      "SigningPolicy": {
+        "FreshSignatures": [],
+        "Purpose": "VERIFIED_FULL_PAYMENT_ACKNOWLEDGEMENT"
+      },
+      "ApprovedWarranty": "Equipment warranties are provided by the manufacturer. GECC provides a one-year warranty on labor. Refer to the Project Scope of Work Agreement for warranty terms and conditions.",
+      "OwnerApprovedWarrantyWording": true,
+      "WarrantyLayoutReviewed": true,
+      "OperationalActivationVerified": false,
+      "ProductionAuthorized": false
+    }
+  ],
+  "HistoricalMasterReplacementPermitted": false,
+  "OperationalActivationVerified": false,
+  "ProductionAuthorized": false
+}

@@ -22,6 +22,10 @@ from rest_framework.exceptions import ValidationError
 
 from .documents import canonical_hash
 
+from .versioned_document_masters_7523 import (
+    policy_for_fingerprint,
+)
+
 from .verified_pdf_extraction_6300 import (
     pdf_extraction_scope,
 )
@@ -102,8 +106,8 @@ def source(actor, project_id):
         and bool(review["payment_rows"])
         and bool(review["equipment_rows"])
         and bool(review["inspection_decisions"])
-        and review["certificate"]["provider_authenticated"] is True
-        and review["certificate"]["provider_status"] == "completed"
+        and review["certificate"]["signature_source"] == "NATIVE"
+        and review["certificate"]["native_evidence_verified"] is True
         and review["certificate"]["signed_documents_retained"] is True,
         "All four Receipt prerequisites must be satisfied.",
     )
@@ -289,7 +293,10 @@ def retained_pdf(actor, project_id):
             == validated.data["source_digest"]
         and data.get("retained_by") == str(row.created_by_id)
         and data.get("page_count") == 1
-        and data.get("layout_version") == "REVISED_6148"
+        and data.get("layout_version") in (
+            "REVISED_6148",
+            "FINAL_RECEIPT_7526",
+        )
         and data.get("automatic_preparation") is True
         and all(
             data.get(key) is value
@@ -312,6 +319,20 @@ def retained_pdf(actor, project_id):
         ) from None
 
     verify_pdf(content, data["pdf_sha256"])
+
+    if data.get("layout_version") == "FINAL_RECEIPT_7526":
+
+        policy = policy_for_fingerprint(
+            "FINAL_RECEIPT",
+            data["reference_sha256"],
+        )
+
+        require(
+            policy["document_version"] == "20261107v6"
+            and policy["fresh_signatures"] == []
+            and policy["production_authorized"] is False,
+            "Retained revised Final Receipt master differs.",
+        )
 
     require(
         len(content) == data["size_bytes"],
@@ -438,12 +459,41 @@ def prepare(*, actor, project_id):
             == projection["payment_total"]
         and generated["remaining_balance"] == "0.00"
         and generated["page_count"] == 1
-        and generated["layout_version"] == "REVISED_6148"
+        and generated["layout_version"] == "FINAL_RECEIPT_7526"
         and generated["receipt_issuance_authorized"] is False,
         "Generated automatic Receipt binding differs.",
     )
 
     verify_pdf(content, digest)
+
+    master_policy = policy_for_fingerprint(
+        "FINAL_RECEIPT",
+        generated["reference_sha256"],
+    )
+
+    require(
+        master_policy["document_version"] == "20261107v6"
+        and master_policy["fresh_signatures"] == [],
+        "Generated Final Receipt master differs.",
+    )
+
+    visible = " ".join(
+        PdfReader(
+            BytesIO(content),
+            strict=True,
+        ).pages[0].extract_text().split()
+    )
+
+    require(
+        "FINAL RECEIPT" in visible
+        and "Equipment warranties are provided by the manufacturer."
+            in visible
+        and "GECC provides a one-year warranty on labor."
+            in visible
+        and "10-year equipment warranty" not in visible
+        and "SURVEY:" not in visible,
+        "Revised Final Receipt presentation differs.",
+    )
 
     verify_visible(
         project,

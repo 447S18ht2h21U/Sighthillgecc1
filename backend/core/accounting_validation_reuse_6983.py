@@ -83,7 +83,20 @@ def accounting_validation_scope():
             "RELEASE SAVEPOINT ",
         )):
 
-            invalidate()
+            # Permit only explicitly recognized read-only
+            # database protection queries. Assignments and
+            # unrecognized PRAGMA statements still invalidate.
+            normalized = " ".join(
+                statement.rstrip(";").split()
+            )
+
+            if normalized not in {
+                "PRAGMA DATABASE_LIST",
+                "PRAGMA QUERY_ONLY",
+                "PRAGMA FOREIGN_KEYS",
+            }:
+
+                invalidate()
 
         try:
 

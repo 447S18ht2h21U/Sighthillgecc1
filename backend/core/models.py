@@ -9274,6 +9274,7 @@ class VeridianEmailIntent(_ImmutableEmailRecord):
                 condition=_email_models.Q(
                     document_kind__in=[
                         "COMMERCIAL_PACKAGE",
+                        "COMMERCIAL_PACKAGE_EXP",
                         "EXPEDITED_SERVICE_REQUEST",
                         "COMPLETION_FINANCED",
                         "COMPLETION_NON_FINANCED",

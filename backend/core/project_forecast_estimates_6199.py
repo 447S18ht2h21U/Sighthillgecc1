@@ -84,19 +84,41 @@ def require_project(project):
     return msr, price
 
 
-def normalize_estimates(expenses):
+def estimate_categories(actor, project):
+    from .project_compensation_approval_6169 import select_arrangement
+    from .fictional_forecast_contract_evidence_6204 import retained_forecast_contract
+    from .project_expense_categories_6845 import category_inventory
+    try:
+        contract = retained_forecast_contract(actor, project)
+        effective = date.fromisoformat(contract["fictional_execution_date"])
+    except ValidationError:
+        # Pre-contract estimate preparation only; the forecast independently
+        # requires verified contract evidence and exact matching categories.
+        effective = timezone.localdate()
+    selected = select_arrangement(actor, effective_on=effective,
+                                  known_at=timezone.now(), project_id=project.pk)
+    if selected and selected["terms"].get("expense_terms_format") == "CATEGORIZED_COMPENSATION_6849":
+        terms = selected["terms"]
+        covered = {row["expense_category"] for row in terms["rows"]}
+        return [dict(category=row["category"], label=row["label"])
+                for row in category_inventory(terms["additional_expense_categories"])
+                if row["category"] not in covered]
+    return [dict(category=code, label=code.replace("_", " ").title()) for code in EXPENSE_CATEGORIES]
+
+
+def normalize_estimates(expenses, required=EXPENSE_CATEGORIES):
 
     if (
         not isinstance(expenses, dict)
-        or set(expenses) != set(EXPENSE_CATEGORIES)
+        or set(expenses) != set(required)
     ):
         raise ValidationError(
-            "Enter all seven project expense estimates."
+            "Enter all required project expense estimates."
         )
 
     normalized = {}
 
-    for category in EXPENSE_CATEGORIES:
+    for category in required:
 
         item = expenses[category]
 
@@ -227,7 +249,7 @@ def validate_estimate(record, project):
     if (
         type(data.get("version")) is not int
         or data["version"] < 1
-        or normalize_estimates(data["expenses"])
+        or normalize_estimates(data["expenses"], data.get("estimate_categories", EXPENSE_CATEGORIES))
             != data["expenses"]
         or normalize_expected_date(
             data.get("expected_eligibility_date")
@@ -391,6 +413,7 @@ def estimate_history(actor, project):
         "project_code": project.code,
         "msr_id": str(msr.pk),
         "retail_price": format(price, ".2f"),
+        "estimate_category_inventory": estimate_categories(actor, project),
         "latest_estimate": latest,
         "current_approved_estimate": approved,
         "approval_available": approval_available,
@@ -445,7 +468,8 @@ def submit_forecast_estimate(
 
     history = estimate_history(actor, project)
 
-    normalized = normalize_estimates(expenses)
+    required = [row["category"] for row in estimate_categories(actor, project)]
+    normalized = normalize_estimates(expenses, required)
 
     expected = normalize_expected_date(
         expected_eligibility_date
@@ -486,6 +510,7 @@ def submit_forecast_estimate(
         "version": version,
         "retail_price": format(price, ".2f"),
         "expenses": normalized,
+        "estimate_categories": required,
         "estimated_total_expenses": format(total, ".2f"),
         "estimated_gross_profit": format(price-total, ".2f"),
         "expected_eligibility_date": expected,

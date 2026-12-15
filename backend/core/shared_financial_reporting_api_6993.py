@@ -42,7 +42,10 @@ from .shared_project_profitability_6959 import (
     shared_project_profitability,
 )
 
-from .integrated_accounting_source_6900 import verify_digest
+from .integrated_accounting_source_6900 import (
+    verify_digest,
+    integrated_accounting_source,
+)
 
 from .verified_pdf_extraction_6300 import pdf_extraction_scope
 
@@ -75,6 +78,11 @@ REPORTS = {
     "project-profitability": (
         shared_project_profitability,
         "profitability_digest",
+        "project",
+    ),
+    "project-accounting": (
+        integrated_accounting_source,
+        "accounting_source_digest",
         "project",
     ),
 }
@@ -143,8 +151,160 @@ def reporting_dates(query):
     return start, end
 
 
+def vendor_balance_workspace_7944(request, current):
+
+    from . import shared_vendor_balances_6877 as balances
+
+    if request.method == "GET":
+
+        if (
+            set(request.query_params.keys()) != {"project_id"}
+            or len(request.query_params.getlist("project_id")) != 1
+        ):
+
+            raise ValidationError(
+                "Select one project for vendor reconciliation."
+            )
+
+        try:
+
+            project_id = UUID(request.query_params["project_id"])
+
+        except (ValueError, TypeError):
+
+            raise ValidationError(
+                "Valid project reference required."
+            )
+
+        project = balances.checked_project(project_id)
+
+        source = balances.checked_source(current, project)
+
+        review = balances.review_result(
+            current,
+            project,
+            source,
+        )
+
+        result = {
+            "actor_role": current.role,
+            "project_id": str(project.pk),
+            "msr_id": str(project.current_approved_id),
+            "project_code": project.code,
+            "source": source,
+            "review": review,
+            "development_only": True,
+            "financial_posting_authorized": False,
+            "actual_payment_authorized": False,
+        }
+
+    else:
+
+        if request.query_params:
+
+            raise ValidationError(
+                "Unexpected vendor reconciliation parameters."
+            )
+
+        data = request.data
+
+        if not isinstance(data, dict):
+
+            raise ValidationError(
+                "Vendor reconciliation information required."
+            )
+
+        try:
+
+            project_id = UUID(str(data.get("project_id", "")))
+
+        except (ValueError, TypeError):
+
+            raise ValidationError(
+                "Valid project reference required."
+            )
+
+        operation = data.get("operation")
+
+        common = {
+            "actor": current,
+            "project_id": project_id,
+            "reviewed": data.get("reviewed"),
+            "fictional_confirmed": data.get("fictional_confirmed"),
+        }
+
+        if operation == "prepare":
+
+            if current.role != "COMPTROLLER":
+
+                raise PermissionDenied(
+                    "Comptroller vendor reconciliation required."
+                )
+
+            if set(data) != {
+                "operation",
+                "project_id",
+                "expected_source_digest",
+                "entries",
+                "reviewed",
+                "fictional_confirmed",
+            }:
+
+                raise ValidationError(
+                    "Complete vendor reconciliation entries required."
+                )
+
+            review = balances.prepare_vendor_balances(
+                **common,
+                expected_source_digest=data["expected_source_digest"],
+                entries=data["entries"],
+            )
+
+        elif operation == "approve":
+
+            if set(data) != {
+                "operation",
+                "project_id",
+                "expected_preparation_digest",
+                "reviewed",
+                "fictional_confirmed",
+            }:
+
+                raise ValidationError(
+                    "Complete independent approval information required."
+                )
+
+            review = balances.approve_vendor_balances(
+                **common,
+                expected_preparation_digest=(
+                    data["expected_preparation_digest"]
+                ),
+            )
+
+        else:
+
+            raise ValidationError(
+                "Unknown vendor reconciliation action."
+            )
+
+        result = {
+            "actor_role": current.role,
+            "project_id": str(project_id),
+            "review": review,
+            "development_only": True,
+            "financial_posting_authorized": False,
+            "actual_payment_authorized": False,
+        }
+
+    response = Response(result)
+
+    response["Cache-Control"] = "private, no-store"
+
+    return response
+
+
 @never_cache
-@api_view(["GET"])
+@api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 @pdf_extraction_scope
 def shared_financial_report(request, report_kind):
@@ -152,6 +312,23 @@ def shared_financial_report(request, report_kind):
     current = current_officer(request.user)
 
     require_isolated_reporting()
+
+    if report_kind == "vendor-balances":
+
+        from django.db import transaction
+
+        with transaction.atomic():
+
+            return vendor_balance_workspace_7944(
+                request,
+                current,
+            )
+
+    if request.method != "GET":
+
+        from rest_framework.exceptions import MethodNotAllowed
+
+        raise MethodNotAllowed(request.method)
 
     if report_kind not in REPORTS:
 
@@ -206,6 +383,37 @@ def shared_financial_report(request, report_kind):
     with accounting_validation_scope():
 
         report = service(**params)
+
+    if report_kind == "project-accounting":
+
+        if report.get("policy_version") == (
+            "INTEGRATED_ACCOUNTING_PARTIAL_7938"
+        ):
+
+            if not (
+                report.get("financial_information_available") is True
+                and report.get("corporate_accounting_complete") is False
+                and report.get("vendor_balance_approved") is False
+                and report.get("vendor_accounting") is None
+                and report.get("actual_outstanding_vendor_balance") is None
+                and report.get("journal_creation_available") is False
+                and report.get("actual_payment_authorized") is False
+            ):
+
+                raise ValidationError(
+                    "Incomplete accounting authority differs."
+                )
+
+            digest_key = "partial_accounting_digest"
+
+        if (
+            report.get("project_id") != str(params["project_id"])
+            or report.get("financial_posting_authorized") is not False
+        ):
+
+            raise ValidationError(
+                "Project accounting identity or authority differs."
+            )
 
     verify_digest(report, digest_key)
 

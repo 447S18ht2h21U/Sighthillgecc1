@@ -14,7 +14,7 @@ from rest_framework.response import Response
 
 from . import release
 
-from .docusign_api import private
+from .shared_api_utilities_7818 import private
 
 from .models import (
     CommercialSigningAttempt,

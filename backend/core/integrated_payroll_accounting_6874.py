@@ -465,14 +465,24 @@ def validated_payroll_accounting_source(
         project_id=project_id,
     )
 
-    net = net_payroll_review(
-        current,
-        project_id=project_id,
+    from .net_payroll_6256 import (
+        _net_from_verified_gross_7924,
     )
 
-    payment = payroll_payment_review(
+    from .payroll_payments_6257 import (
+        _payments_from_verified_net_7924,
+    )
+
+    net = _net_from_verified_gross_7924(
         current,
-        project_id=project_id,
+        project_id,
+        gross,
+    )
+
+    payment = _payments_from_verified_net_7924(
+        current,
+        project_id,
+        net,
     )
 
     result = accounting_projection(
@@ -505,7 +515,6 @@ def ensure_no_proposal_overlap(result):
         )
 
 
-@pdf_extraction_scope
 @transaction.atomic
 def integrated_payroll_accounting(
     *,

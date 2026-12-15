@@ -14,9 +14,6 @@ from rest_framework.exceptions import ValidationError
 
 from .documents import canonical_hash
 
-from .verified_pdf_extraction_6300 import (
-    pdf_extraction_scope,
-)
 
 from . import automatic_fictional_receipt_6835 as automatic
 
@@ -30,34 +27,119 @@ def require(condition, message):
 
 
 @reusable_accounting_reader
-@pdf_extraction_scope
 @transaction.atomic
 def financial_source(actor, project_id):
 
-    actor, project, msr, projection = automatic.source(
-        actor,
-        project_id,
+    from .fictional_project_completion_review_6593 import (
+        management_context,
     )
 
-    receipt = automatic.retained_pdf(
-        actor,
-        project.pk,
+    from .fictional_certificate_provider_protection_6513 import (
+        single_record,
+        verify_record,
     )
 
-    require(
-        receipt is not None,
-        "Automatic final Receipt preparation is incomplete.",
+    actor, project, msr, manager, assignment = (
+        management_context(actor, project_id)
     )
 
-    validated = automatic.validated_source(
-        project,
+    receipt = single_record(
         msr,
-        projection,
+        automatic.PDF_KIND,
+    )
+
+    validated = single_record(
+        msr,
+        automatic.SOURCE_KIND,
     )
 
     require(
-        validated is not None,
-        "Validated automatic Receipt source is unavailable.",
+        receipt is not None and validated is not None,
+        "Retained automatic Receipt evidence is incomplete.",
+    )
+
+    # Verify the established records themselves, not
+    # the historical business process that created them.
+
+    verify_record(
+        validated,
+        automatic.SOURCE_ACTION,
+    )
+
+    verify_record(
+        receipt,
+        automatic.PDF_ACTION,
+    )
+
+    established = validated.data
+
+    projection = established.get("source")
+
+    require(
+        isinstance(projection, dict)
+        and established.get("status")
+            == "AUTOMATIC_RECEIPT_SOURCE_VALIDATED"
+        and established.get("project_id") == str(project.pk)
+        and established.get("msr_id") == str(msr.pk)
+        and established.get("validated_by")
+            == str(validated.created_by_id)
+        and established.get("automatic_validation") is True
+        and established.get("source_digest")
+            == canonical_hash(projection)
+        and projection.get("project_id") == str(project.pk)
+        and projection.get("msr_id") == str(msr.pk)
+        and projection.get("snapshot_sha256")
+            == canonical_hash(msr.snapshot)
+        and projection.get("inspection_approved") is True
+        and projection.get("assignment_id") == str(assignment.pk)
+        and projection.get("manager_id") == str(manager.pk)
+        and receipt.data.get("status")
+            == "AUTOMATIC_FICTIONAL_RECEIPT_PREPARED"
+        and receipt.data.get("project_id") == str(project.pk)
+        and receipt.data.get("msr_id") == str(msr.pk)
+        and receipt.data.get("retained_by")
+            == str(receipt.created_by_id),
+        "Retained Receipt financial evidence differs.",
+    )
+
+    certificate = projection.get("certificate", {})
+
+    from .models import ProjectEvidence
+
+    certificate_record = ProjectEvidence.objects.filter(
+        pk=certificate.get("record_id"),
+        msr=msr,
+        digest=certificate.get("record_digest"),
+    ).first()
+
+    require(
+        certificate_record is not None
+        and canonical_hash(certificate_record.data)
+            == certificate_record.digest,
+        "Retained completion certificate identity differs.",
+    )
+
+    # Check the retained Receipt binary directly.
+    # No PDF extraction, rendering or document regeneration.
+
+    import base64
+    from hashlib import sha256
+
+    try:
+        content = base64.b64decode(
+            receipt.data["pdf_base64"],
+            validate=True,
+        )
+    except (KeyError, ValueError, TypeError):
+        raise ValidationError(
+            "Retained Receipt content is unavailable."
+        ) from None
+
+    require(
+        len(content) == receipt.data.get("size_bytes")
+        and sha256(content).hexdigest()
+            == receipt.data.get("pdf_sha256"),
+        "Retained Receipt fingerprint differs.",
     )
 
     data = receipt.data

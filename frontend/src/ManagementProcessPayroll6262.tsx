@@ -665,9 +665,149 @@ function EvidenceDetails({
   </details>;
 }
 
+type PayrollProject7916={
+  project_id:string;
+  project_code:string;
+  msr_id:string;
+};
+
+type PayrollDirectory7916={
+  projects:PayrollProject7916[];
+  development_only:boolean;
+  payroll_authorized:boolean;
+  financial_posting_authorized:boolean;
+  payment_release_authorized:boolean;
+};
+
 export function ManagementProcessPayroll6262({
-  api,
-}:{api:API}){
+  api,initialProjectId='',
+}:{
+  api:API;
+  initialProjectId?:string;
+}){
+
+  const apiRef=useRef(api);
+  apiRef.current=api;
+
+  const [directory,setDirectory]=useState<PayrollProject7916[]>([]);
+  const [selected,setSelected]=useState(initialProjectId);
+  const [directoryLoading,setDirectoryLoading]=useState(true);
+  const [directoryError,setDirectoryError]=useState('');
+  const [directoryRevision,setDirectoryRevision]=useState(0);
+  const [processing,setProcessing]=useState(false);
+
+  useEffect(()=>{
+    let active=true;
+
+    setDirectoryLoading(true);
+    setDirectoryError('');
+
+    void apiRef.current<PayrollDirectory7916>(
+      'customer-payments/shared-project-approvals/?kind=payroll-directory'
+    ).then(result=>{
+      if(
+        result.development_only!==true||
+        result.payroll_authorized!==false||
+        result.financial_posting_authorized!==false||
+        result.payment_release_authorized!==false||
+        !Array.isArray(result.projects)
+      ){
+        throw new Error('Payroll project directory requires review.');
+      }
+
+      const ids=new Set<string>();
+
+      for(const row of result.projects){
+        if(
+          !row.project_id||
+          !row.project_code||
+          !row.msr_id||
+          ids.has(row.project_id)
+        ){
+          throw new Error('Payroll project identity requires review.');
+        }
+        ids.add(row.project_id);
+      }
+
+      if(active){
+        setDirectory(result.projects);
+        setSelected(value=>ids.has(value)?value:'');
+      }
+    }).catch(reason=>{
+      if(active){
+        setDirectory([]);
+        setSelected('');
+        setDirectoryError(reason instanceof Error
+          ?reason.message
+          :'Payroll projects are unavailable.');
+      }
+    }).finally(()=>{
+      if(active)setDirectoryLoading(false);
+    });
+
+    return ()=>{active=false;};
+
+  },[directoryRevision]);
+
+  return <>
+    <div style={{marginBottom:16}}>
+      <label htmlFor="payroll-project-7916">
+        <strong>Payroll project</strong>
+      </label>
+      <div>
+        <select
+          id="payroll-project-7916"
+          value={selected}
+          disabled={directoryLoading||processing}
+          onChange={event=>setSelected(event.target.value)}
+        >
+          <option value="">Select a project</option>
+          {directory.map(row=>
+            <option
+              key={row.project_id}
+              value={row.project_id}
+            >
+              {row.project_code}
+            </option>
+          )}
+        </select>
+        <button
+          type="button"
+          disabled={directoryLoading||processing}
+          onClick={()=>setDirectoryRevision(value=>value+1)}
+        >
+          Refresh projects
+        </button>
+      </div>
+
+      {directoryLoading&&<p>Loading projects...</p>}
+      {directoryError&&<p role="alert">{directoryError}</p>}
+
+      {!directoryLoading&&!directoryError&&!selected&&
+        <p>Select the project whose Payroll you want to process.</p>
+      }
+    </div>
+
+    {selected&&!directoryLoading&&!directoryError&&
+      directory.some(row=>row.project_id===selected)&&
+      <SelectedPayroll7916
+        key={selected}
+        api={api}
+        projectId={selected}
+        onProcessing={setProcessing}
+      />
+    }
+  </>;
+}
+
+
+function SelectedPayroll7916({
+  api,projectId,onProcessing,
+}:{
+  api:API;
+  projectId:string;
+  onProcessing:(value:boolean)=>void;
+}){
 
   const apiRef=useRef(api);
   apiRef.current=api;
@@ -695,14 +835,28 @@ export function ManagementProcessPayroll6262({
 
     const get=apiRef.current;
 
+    const query='?project_id='+encodeURIComponent(projectId);
+
     void Promise.all([
-      get<Gross>('payroll-obligations/'),
-      get<Net>('net-payroll/'),
-      get<Payments>('payroll-payments/'),
-      get<Accounting>('payroll-accounting/'),
-      get<Settlement>('payroll-settlement-journals/'),
+      get<Gross>('payroll-obligations/'+query),
+      get<Net>('net-payroll/'+query),
+      get<Payments>('payroll-payments/'+query),
+      get<Accounting>('payroll-accounting/'+query),
+      get<Settlement>('payroll-settlement-journals/'+query),
     ]).then(([gross,net,payments,accounting,settlement])=>{
       if(active){
+
+        if(gross.source.project_id!==projectId){
+          throw new Error('Selected Payroll project differs.');
+        }
+
+        if(
+          payments.source&&
+          payments.source.project_id!==projectId
+        ){
+          throw new Error('Selected payment project differs.');
+        }
+
         setReport(validate({
           gross,net,payments,accounting,settlement,
         }));
@@ -718,7 +872,7 @@ export function ManagementProcessPayroll6262({
     });
 
     return ()=>{active=false;};
-  },[revision]);
+  },[revision,projectId]);
 
   const allSteps=report?steps(report):[];
 
@@ -832,8 +986,21 @@ export function ManagementProcessPayroll6262({
 
     submitting.current=true;
     setBusy(true);
+    onProcessing(true);
 
     const operation=task;
+
+    if(
+      ['journal_prepare','journal_approve'].includes(operation)
+    ){
+      submitting.current=false;
+      setBusy(false);
+      onProcessing(false);
+      setError(
+        'Use Corporate Accounting for journal operations until project binding is complete.'
+      );
+      return;
+    }
 
     const common={
       reviewed:true,
@@ -980,6 +1147,22 @@ export function ManagementProcessPayroll6262({
         next:'Keep this workspace open until the result is confirmed.',
       });
 
+      if([
+        'payroll-obligations/',
+        'net-payroll/',
+        'payroll-payments/',
+      ].includes(endpoint)){
+
+        if(report.gross.source.project_id!==projectId){
+          throw new Error('Payroll project changed. Refresh and review.');
+        }
+
+        payload={
+          ...payload,
+          project_id:projectId,
+        };
+      }
+
       const result=await apiRef.current<
         Record<string,unknown>
       >(endpoint,'POST',payload);
@@ -1055,6 +1238,7 @@ export function ManagementProcessPayroll6262({
 
     }finally{
       submitting.current=false;
+      onProcessing(false);
       setBusy(false);
       setTask(null);
       setRevision(value=>value+1);

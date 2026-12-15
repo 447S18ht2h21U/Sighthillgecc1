@@ -336,17 +336,20 @@ const amountStyle={
 };
 
 export function ManagementProjectPayroll6193({
-  api,weeklyRegister,
+  api,weeklyRegister,initialProjectId='',
 }:{
   api:API;
   weeklyRegister?:ReactNode;
+  initialProjectId?:string;
 }){
   const [data,setData]=useState<Report|null>(null);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
   const [revision,setRevision]=useState(0);
 
-  const [tab,setTab]=useState<Tab>('Payroll History');
+  const [tab,setTab]=useState<Tab>(
+    initialProjectId?'Process Payroll':'Payroll History'
+  );
 
   const legacyReportRequired7162=
     tab==='Period Summary'||
@@ -814,7 +817,10 @@ export function ManagementProjectPayroll6193({
     </>}
 
     {tab==='Process Payroll'&&
-      <ManagementProcessPayroll6262 api={api}/>
+      <ManagementProcessPayroll6262
+        api={api}
+        initialProjectId={initialProjectId}
+      />
     }
 
     {tab==='Weekly Payroll'&&

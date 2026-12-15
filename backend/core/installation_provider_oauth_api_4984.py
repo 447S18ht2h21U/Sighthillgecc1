@@ -11,7 +11,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from .docusign_api import private
+from .shared_api_utilities_7818 import private
 from .installation_provider_oauth_4979 import (
     _gate,
     begin,

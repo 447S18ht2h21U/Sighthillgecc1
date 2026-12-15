@@ -418,6 +418,34 @@ def payroll_settlement_journals(request):
     current=require_actor(request.user)
 
     if request.method=="GET":
+
+        project_id = request.query_params.get("project_id")
+
+        if project_id is not None:
+
+            from .payroll_obligations_6255 import designated_project, PROJECT_ID
+
+            project = designated_project(project_id=project_id)
+
+            historical_id = str(PROJECT_ID)
+
+            if str(project.pk) != historical_id:
+
+                return protected_response({
+                    "actor_role": current.role,
+                    "project_id": str(project.pk),
+                    "report_scope":
+                        "FICTIONAL_CONTROLLED_PAYROLL_SETTLEMENT_JOURNALS",
+                    "settlement_evidence_available": False,
+                    "journals": [],
+                    "settlement_accounting_complete": False,
+                    "additional_compensation_expense": "0.00",
+                    "actual_payment_authorized": False,
+                    "actual_deduction_remittance_authorized": False,
+                    "project_accounting_available": False,
+                    **SAFE_FLAGS,
+                })
+
         return protected_response(settlement_review(current))
 
     data=request.data

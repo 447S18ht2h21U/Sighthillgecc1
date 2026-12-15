@@ -5,7 +5,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from .completion_provider_oauth_4611 import begin
-from .docusign_api import private
+from .shared_api_utilities_7818 import private
 from .models import CompletionEnvelopeAttempt
 
 

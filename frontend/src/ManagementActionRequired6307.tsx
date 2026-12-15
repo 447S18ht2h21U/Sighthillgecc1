@@ -51,7 +51,8 @@ type Destination=
   'customerPayments'|
   'executiveCommercialReview'|
   'depositExceptions'|
-  'paymentDiscrepancies';
+  'paymentDiscrepancies'|
+  'payrollPreview';
 
 
 type ActionRow={
@@ -189,6 +190,9 @@ function reviewLabel(destination:Destination){
     case 'projectProfitability':
       return 'Open Project Profitability';
 
+    case 'payrollPreview':
+      return 'Open Process Payroll';
+
     case 'financialReports':
       return 'Review for approval';
 
@@ -218,6 +222,7 @@ export function ManagementActionRequired6307({
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
 
   const [refresh,setRefresh]=useState(0);
+  const [extendedChecks,setExtendedChecks]=useState(false);
 
   const [showSources,setShowSources]=useState(false);
 
@@ -293,6 +298,21 @@ export function ManagementActionRequired6307({
         ()=>accountingSource(api,actorRole),
       ],
     ];
+
+    if(!extendedChecks){
+      const essential = new Set([
+        'Customer payments',
+        'Commercial documents',
+        'Deposit exceptions',
+        'Compensation arrangements',
+      ]);
+
+      for(let index=tasks.length-1;index>=0;index--){
+        if(!essential.has(tasks[index][0])){
+          tasks.splice(index,1);
+        }
+      }
+    }
 
     // Keep completed checks visible while independent
     // responsibility sources continue loading.
@@ -424,6 +444,7 @@ export function ManagementActionRequired6307({
     authorized,
     revision,
     refresh,
+    extendedChecks,
     onChecking,
   ]);
 
@@ -444,7 +465,7 @@ export function ManagementActionRequired6307({
     currentSnapshot7146.checking7146;
 
   const totalSources7146=
-    currentSnapshot7146?.totalSources7146||9;
+    currentSnapshot7146?.totalSources7146||(extendedChecks?9:4);
 
   const pendingSources7146=
     Math.max(
@@ -551,6 +572,18 @@ export function ManagementActionRequired6307({
     </div>
 
 
+    {!extendedChecks&&
+      <div style={{margin:'12px 0'}}>
+        <p className="muted">
+          Essential responsibilities are checked automatically.
+          Additional financial responsibilities have not yet been checked.
+        </p>
+        <button type="button"
+          onClick={()=>setExtendedChecks(true)}>
+          Check additional financial responsibilities
+        </button>
+      </div>}
+
     {loading&&
       <ProcessingBanner6279
         title="Checking for outstanding work..."
@@ -599,12 +632,13 @@ export function ManagementActionRequired6307({
               :<div style={{marginTop:14}}>
 
               <strong style={{color:'#087F75'}}>
-                You're up to date
+                {extendedChecks?'You are up to date':'Essential checks complete'}
               </strong>
 
               <p>
-                No actions require your attention
-                in the connected workflows.
+                {extendedChecks
+                  ?'No actions require your attention in the checked workflows.'
+                  :'No actions identified in the essential workflows. Additional financial checks remain available.'}
               </p>
 
             </div>
@@ -828,8 +862,8 @@ export function ManagementActionRequired6307({
     }}>
 
       Financial approval checks currently use development records.
-      Project expense and payroll checks include retained historical
-      approvals and shared multi-project approval records.
+      Project expense and payroll checks retrieve applicable
+      approval records across existing projects.
       Customer payment checks cover authorized
       recorded payments. Commercial checks cover prepared current
       release packages, including Installation Manager assignment.
@@ -941,7 +975,7 @@ export function ManagementActionRequired6307({
           row=>row.category==='AWAITING_OTHERS'
         ).map(row=>
           <li key={row.project_id}>
-            {row.project_code+' - '+row.customer_name}
+            {row.customer_name+' - '+row.project_code}
             {' | '}{row.reason}
           </li>
         )}

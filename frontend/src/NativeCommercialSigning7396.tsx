@@ -13,13 +13,18 @@ type API = <T>(
 ) => Promise<T>;
 
 type DocumentItem = {
+  customer_signer_name?:string;
+  sales_associate_signer_name?:string;
   kind: string;
   label: string;
   document_id: string;
   document_sha256: string;
   page_count: number;
   signature_count: number;
+  date_initials_required?: boolean;
+  proposed_installation_date?: string | null;
   consent_version: string | null;
+  consent_text?:string|null;
   status: string;
   next_action: string | null;
   session_id: string | null;
@@ -34,9 +39,34 @@ type Workspace = {
   documents: DocumentItem[];
   commercial_completed: boolean;
   distribution_prepared: boolean;
+  conditional_package?: boolean;
+  distribution_available?: boolean;
   development_only: boolean;
   production_authorized: boolean;
 };
+
+type ProjectIdentity7513 = Record<string,{
+  customer:string;
+  location:string;
+}>;
+
+function SigningProjectIdentity7513({
+  workspace,
+  identities,
+}:{
+  workspace:Workspace;
+  identities:ProjectIdentity7513;
+}){
+  const identity=identities[workspace.project_id];
+
+  return <div className="signing-project-identity-7513">
+    {identity&&<>
+      <p><strong>{identity.customer}</strong></p>
+      <p>{identity.location}</p>
+    </>}
+    <p><strong>Project:</strong> {workspace.project_code}</p>
+  </div>;
+}
 
 type Inventory = {
   action_required: Workspace[];
@@ -78,16 +108,20 @@ function DocumentTransaction({
   api,
   workspace,
   document,
+  identities,
   onChanged,
   onBack,
 }: {
   api: API;
   workspace: Workspace;
   document: DocumentItem;
+  identities:ProjectIdentity7513;
   onChanged: (value: Workspace) => void;
   onBack: () => void;
 }) {
   const [signature, setSignature] = useState<SignatureData | null>(null);
+  const [dateInitials, setDateInitials] = useState<SignatureData | null>(null);
+  const [dateConfirmed, setDateConfirmed] = useState(false);
   const [consent, setConsent] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const [page, setPage] = useState(1);
@@ -108,6 +142,19 @@ function DocumentTransaction({
 
   const signatureRequired = customer || associate;
 
+  const dateInitialsRequired =
+    customer && document.date_initials_required === true;
+
+  const proposedDate = document.proposed_installation_date;
+
+  const dateInitialsReady =
+    !dateInitialsRequired ||
+    Boolean(proposedDate && dateInitials && dateConfirmed);
+
+  const signerName = customer
+    ? document.customer_signer_name
+    : document.sales_associate_signer_name;
+
   const reviewRequired =
     next === 'DOCUMENT_REVIEWED'
     || document.kind === 'INVOICE';
@@ -117,9 +164,17 @@ function DocumentTransaction({
 
   useEffect(() => {
     setSignature(null);
+    setDateInitials(null);
+    setDateConfirmed(false);
     setConsent(false);
     setReviewed(false);
-  }, [document.status, document.next_action]);
+  }, [
+    document.document_id,
+    document.document_sha256,
+    document.status,
+    document.next_action,
+    proposedDate,
+  ]);
 
   async function perform(
     action: string,
@@ -165,8 +220,12 @@ function DocumentTransaction({
         Back to Commercial Documents
       </button>
 
+      <SigningProjectIdentity7513
+        workspace={workspace}
+        identities={identities}
+      />
+
       <h2>{document.label}</h2>
-      <p><strong>Project:</strong> {workspace.project_code}</p>
 
       <p className="muted">
         Fictional development signing only.
@@ -283,17 +342,66 @@ function DocumentTransaction({
 
               {signatureRequired && (
                 <>
-                  <h3>
-                    {customer
-                      ? 'Customer Signature'
-                      : 'Sales Associate Signature'}
-                  </h3>
+                  <div className="veridian-guide-banner veridian-guide-banner--info">
+                    <strong>
+                      {customer?'Customer signer':'Sales Associate signer'}
+                    </strong>
 
+                    {signerName
+                      ? <p>{signerName}</p>
+                      : <p role="alert" className="error">
+                          Signer identity unavailable.
+                          Return to Commercial Documents and refresh.
+                        </p>}
+                  </div>
                   <p>
                     {customer
                       ? 'The customer must personally sign this document.'
                       : 'The assigned Sales Associate must personally sign.'}
                   </p>
+
+                  {dateInitialsRequired && (
+                    <section aria-label="Proposed installation date approval">
+                      <h3>Confirm Proposed Installation Date</h3>
+
+                      {proposedDate ? (
+                        <>
+                          <p>
+                            <strong>Proposed installation date:</strong>{' '}
+                            {proposedDate}
+                          </p>
+
+                          <NativeSignaturePad7339
+                            key={`${document.document_id}-${proposedDate}-initials`}
+                            label="Customer Initials"
+                            disabled={busy}
+                            onChange={setDateInitials}
+                          />
+
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={dateConfirmed}
+                              disabled={busy || !dateInitials}
+                              onChange={event =>
+                                setDateConfirmed(event.target.checked)
+                              }
+                            />
+                            {' '}I approve the proposed installation date.
+                          </label>
+
+                          <p className="muted">
+                            The customer must personally initial this date.
+                          </p>
+                        </>
+                      ) : (
+                        <p role="alert" className="error">
+                          Proposed installation date unavailable.
+                          Return to Commercial Documents and refresh.
+                        </p>
+                      )}
+                    </section>
+                  )}
 
                   <NativeSignaturePad7339
                     key={`${document.document_id}-${next}`}
@@ -313,12 +421,19 @@ function DocumentTransaction({
                         setConsent(event.target.checked)
                       }
                     />
-                    {' '}I consent to sign this fictional document electronically.
+                    {' '}{document.consent_text||
+                      'Electronic signing consent is unavailable. Refresh this document.'}
                   </label>
 
                   <button
                     type="button"
-                    disabled={busy || !signature || !consent}
+                                          disabled={
+                        busy || !signature || !consent ||
+                        !dateInitialsReady ||
+                        !signerName?.trim() ||
+                        !document.consent_text ||
+                        !document.consent_version
+                      }
                     onClick={() => void perform('ADVANCE', {
                       session_id: document.session_id,
                       stage: next,
@@ -326,6 +441,15 @@ function DocumentTransaction({
                         signature,
                         consent: true,
                         consent_version: document.consent_version,
+                        ...(dateInitialsRequired
+                          ? {
+                              date_initials: {
+                                proposed_date: proposedDate,
+                                confirmed: dateConfirmed,
+                                strokes: dateInitials,
+                              },
+                            }
+                          : {}),
                       },
                     })}
                   >
@@ -362,10 +486,12 @@ function DocumentTransaction({
 function PackageWorkspace({
   api,
   packageId,
+  identities,
   onBack,
 }: {
   api: API;
   packageId: string;
+  identities:ProjectIdentity7513;
   onBack: () => void;
 }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -391,7 +517,11 @@ function PackageWorkspace({
   }, [api, packageId]);
 
   async function distribute() {
-    if (!workspace || inFlight.current) return;
+    if (
+      !workspace ||
+      inFlight.current ||
+      workspace.distribution_available !== true
+    ) return;
 
     inFlight.current = true;
     setBusy(true);
@@ -436,6 +566,7 @@ function PackageWorkspace({
         api={api}
         workspace={workspace}
         document={selected}
+        identities={identities}
         onChanged={setWorkspace}
         onBack={() => setDocumentId(null)}
       />
@@ -463,7 +594,10 @@ function PackageWorkspace({
 
       {workspace && (
         <>
-          <p><strong>Project:</strong> {workspace.project_code}</p>
+          <SigningProjectIdentity7513
+            workspace={workspace}
+            identities={identities}
+          />
 
           {workspace.documents.map((document, index) => (
             <article
@@ -510,9 +644,24 @@ function PackageWorkspace({
             <section className="veridian-notification--completed">
               <h3>Commercial Documents Completed</h3>
 
-              <p>All three required signatures have been retained.</p>
+              <p>
+                All {workspace.documents.reduce(
+                  (total, document) => total + document.signature_count,
+                  0
+                )} required signatures have been retained.
+              </p>
 
-              {distributed ? (
+              {workspace.documents.some(
+                document => document.date_initials_required
+              ) && (
+                <p>Customer approval of the proposed installation date has been retained.</p>
+              )}
+
+              {workspace.distribution_available !== true ? (
+                <p className="veridian-notification--awaiting-others">
+                  Awaiting expedited service decisions and document distribution.
+                </p>
+              ) : distributed ? (
                 <p role="status">
                   Email simulation completed. No actual email sent.
                 </p>
@@ -541,8 +690,16 @@ function PackageWorkspace({
 
 export function NativeCommercialSigning7396({
   api,
+  embedded7513=false,
+  preparationTasks7514,
+  onFocusChange7513,
+  projectIdentity7513={},
 }: {
   api: API;
+  embedded7513?:boolean;
+  preparationTasks7514?:import('react').ReactNode;
+  onFocusChange7513?:(focused:boolean)=>void;
+  projectIdentity7513?:ProjectIdentity7513;
 }) {
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [packageId, setPackageId] = useState<string | null>(null);
@@ -571,8 +728,10 @@ export function NativeCommercialSigning7396({
         key={packageId}
         api={api}
         packageId={packageId}
+        identities={projectIdentity7513}
         onBack={() => {
           setPackageId(null);
+          onFocusChange7513?.(false);
           setRevision(value => value + 1);
         }}
       />
@@ -588,14 +747,20 @@ export function NativeCommercialSigning7396({
         className="sales-recent-project-5960b"
       >
         <div>
-          <strong>{item.project_code}</strong>
-          <p>{count} of 3 documents completed</p>
+          <SigningProjectIdentity7513
+            workspace={item}
+            identities={projectIdentity7513}
+          />
+          <p>{count} of {item.documents.length} documents completed</p>
         </div>
 
         <button
           type="button"
           className="quiet"
-          onClick={() => setPackageId(item.package_id)}
+          onClick={() => {
+            setPackageId(item.package_id);
+            onFocusChange7513?.(true);
+          }}
         >
           {item.commercial_completed
             ? 'Review Completed Documents'
@@ -606,8 +771,20 @@ export function NativeCommercialSigning7396({
   }
 
   return (
-    <section aria-label="Customer signing responsibilities">
-      <h2>Customer Document Signing</h2>
+    <section aria-label={embedded7513
+      ? 'Sales responsibilities'
+      : 'Customer signing responsibilities'}>
+
+      <h2>{embedded7513
+        ? 'Action Required'
+        : 'Customer Document Signing'}</h2>
+
+      {embedded7513&&
+        <div className="veridian-notification--action-required">
+          {preparationTasks7514}
+        </div>}
+
+      {embedded7513&&<h3>Customer document signing</h3>}
 
       <p className="muted">
         Fictional development signing responsibilities only.
@@ -630,7 +807,10 @@ export function NativeCommercialSigning7396({
       {inventory && (
         <>
           <section className="veridian-notification--action-required">
-            <h3>Action Required ({inventory.action_required.length})</h3>
+            <h3>{embedded7513
+              ? 'Documents ready for review and signing'
+              : 'Action Required'
+            } ({inventory.action_required.length})</h3>
 
             {inventory.action_required.length === 0
               ? <p>No customer documents ready for signing.</p>
@@ -638,7 +818,10 @@ export function NativeCommercialSigning7396({
           </section>
 
           <details className="veridian-notification--completed">
-            <summary>Completed ({inventory.completed.length})</summary>
+            <summary>{embedded7513
+              ? 'Completed customer documents'
+              : 'Completed'
+            } ({inventory.completed.length})</summary>
 
             {inventory.completed.length === 0
               ? <p>No completed signing responsibilities.</p>

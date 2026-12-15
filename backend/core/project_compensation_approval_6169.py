@@ -545,6 +545,9 @@ def submit_arrangement(
 
     require_management(actor)
 
+    if scope == "PROJECT_SPECIFIC" and actor.role != "COMPTROLLER":
+        raise ValidationError("The Comptroller must prepare project-specific compensation.")
+
     terms = normalize_scoped_arrangement_terms(
         actor,
         rows,

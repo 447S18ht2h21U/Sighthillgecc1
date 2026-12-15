@@ -39,6 +39,27 @@ def require_fact(condition, message):
 
 
 def retained_forecast_contract(actor, project):
+    """Verify native commercial evidence for development finance.
+
+    The reference date is derived from the retained Agreement
+    customer signature. No provider transaction or operational
+    financial authorization is created by this reader.
+    """
+
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from django.utils import timezone
+
+    from .native_commercial_completion_7408 import (
+        verified_native_commercial_completion,
+    )
+
+    from .native_signing_storage_7365 import (
+        require_development_isolation,
+    )
+
+    require_development_isolation()
 
     require_management(actor)
 
@@ -47,252 +68,120 @@ def retained_forecast_contract(actor, project):
     require_fact(
         msr is not None
         and msr.status == "APPROVED"
-        and msr.project_id == project.pk,
+        and msr.project_id == project.pk
+        and project.pending_id is None,
         "Current approved project agreement required.",
     )
 
-    attempts = list(
-        CommercialSigningAttempt.objects.filter(
-            package__plan__msr=msr
-        ).select_related(
-            "package",
-            "package__plan",
-        )
-    )
+    completion = verified_native_commercial_completion(msr)
 
     require_fact(
-        len(attempts) == 1,
-        "Unique current commercial signing attempt required.",
-    )
-
-    attempt = attempts[0]
-    package = attempt.package
-
-    require_fact(
-        attempt.state == "COMPLETED_RETAINED"
-        and bool(attempt.envelope_id)
-        and bool(attempt.account_id)
-        and attempt.first_send_started_at is not None
-        and attempt.package_digest == package.digest,
-        "Completed commercial signing package required.",
-    )
-
-    require_fact(
-        package.plan.msr_id == msr.pk,
-        "Signing package does not match current agreement.",
-    )
-
-    entries = package.payload.get("documents")
-
-    require_fact(
-        isinstance(entries, list)
-        and len(entries) == 2
-        and all(isinstance(item, dict) for item in entries)
-        and [item.get("kind") for item in entries]
-            == ["CONTRACT", "INVOICE"],
-        "Unexpected approved commercial document set.",
-    )
-
-    observations = list(
-        CommercialSigningObservation.objects.filter(
-            attempt=attempt
-        ).select_related(
-            "challenge"
-        ).order_by(
-            "created_at",
-            "pk",
-        )
-    )
-
-    require_fact(
-        bool(observations),
-        "Retained provider completion evidence required.",
-    )
-
-    observation = observations[-1]
-    data = observation.evidence
-    challenge = observation.challenge
-
-    require_fact(
-        isinstance(data, dict)
-        and canonical_hash(data) == observation.digest,
-        "Provider observation fingerprint differs.",
-    )
-
-    require_fact(
-        challenge.consumed_at is not None
-        and challenge.actor_id == observation.created_by_id
-        and isinstance(challenge.context, dict)
-        and challenge.context.get("operation")
-            == "COMMERCIAL_SANDBOX_READ"
-        and challenge.context.get("commercial_attempt_id")
-            == str(attempt.pk),
-        "Retained provider read authorization differs.",
-    )
-
-    require_fact(
-        data.get("purpose")
-            == "FICTIONAL_COMMERCIAL_SANDBOX_EVIDENCE"
-        and data.get("account_id") == attempt.account_id
-        and data.get("envelope_id") == attempt.envelope_id
-        and data.get("package_digest") == attempt.package_digest
-        and data.get("provider_status") == "completed"
-        and data.get("tokens_retained") is False
-        and data.get("operational_signature_authorized") is False
-        and data.get("installation_authorized") is False,
-        "Retained sandbox completion evidence differs.",
-    )
-
-    completed = validated_timestamp(
-        data.get("completed_at")
-    )
-
-    observed = validated_timestamp(
-        data.get("observed_at")
-    )
-
-    require_fact(
-        attempt.first_send_started_at
-            <= completed
-            <= observed,
-        "Commercial completion chronology requires review.",
-    )
-
-    signers = data.get("signers")
-
-    require_fact(
-        isinstance(signers, dict)
-        and set(signers) == {"1", "2"},
-        "Both designated signers must complete signing.",
-    )
-
-    signer_times = {
-        key: validated_timestamp(value)
-        for key, value in signers.items()
-    }
-
-    require_fact(
-        all(
-            attempt.first_send_started_at
-                <= value
-                <= completed
-            for value in signer_times.values()
-        ),
-        "Retained signer chronology requires review.",
-    )
-
-    hashes = data.get("retained_hashes")
-
-    require_fact(
-        isinstance(hashes, list)
-        and len(hashes) == 3
-        and all(isinstance(item, dict) for item in hashes),
-        "Retained document fingerprint inventory required.",
-    )
-
-    expected = {
-        item.get("document_id"): item.get("pdf_sha256")
-        for item in hashes
-    }
-
-    require_fact(
-        set(expected) == set(DOCUMENTS),
-        "Retained document fingerprint inventory differs.",
-    )
-
-    documents = list(
-        CommercialSigningDocument.objects.filter(
-            attempt=attempt
-        ).select_related(
-            "observation"
-        )
-    )
-
-    require_fact(
-        len(documents) == 3
-        and {item.document_id for item in documents}
-            == set(DOCUMENTS),
-        "Complete retained commercial document bundle required.",
-    )
-
-    document_sources = []
-
-    for document in documents:
-
-        content = bytes(document.content)
-        digest = sha256(content).hexdigest()
-
-        require_fact(
-            document.kind == DOCUMENTS[document.document_id]
-            and content.startswith(b"%PDF-")
-            and digest == document.pdf_sha256
-            and digest == expected[document.document_id]
-            and document.observation.attempt_id == attempt.pk,
-            "Retained commercial PDF evidence differs.",
-        )
-
-        original = document.observation
-        original_data = original.evidence
-
-        require_fact(
-            canonical_hash(original_data) == original.digest
-            and original_data.get("provider_status") == "completed"
-            and original_data.get("purpose")
-                == "FICTIONAL_COMMERCIAL_SANDBOX_EVIDENCE"
-            and original_data.get("envelope_id")
-                == attempt.envelope_id
-            and original_data.get("account_id")
-                == attempt.account_id
-            and original_data.get("package_digest")
-                == attempt.package_digest
-            and original_data.get("operational_signature_authorized")
-                is False
-            and original_data.get("installation_authorized")
-                is False,
-            "Original retained document observation differs.",
-        )
-
-        original_hashes = {
-            item.get("document_id"): item.get("pdf_sha256")
-            for item in original_data.get(
-                "retained_hashes", []
-            )
+        completion["source"] in {
+            "VERIDIAN_NATIVE_SIGNING",
+            "VERIDIAN_APPROVED_COMMERCIAL_SIGNING",
+            "VERIDIAN_CONDITIONAL_COMMERCIAL_SIGNING",
         }
+        and completion["project_id"] == str(project.pk)
+        and completion["msr_id"] == str(msr.pk)
+        and completion["commercial_signing_verified"] is True
+        and completion["development_only"] is True
+        and completion["legal_transaction_date_verified"] is False
+        and completion["installation_authorized"] is False,
+        "Verified native commercial evidence required.",
+    )
 
-        require_fact(
-            original_hashes == expected,
-            "Original retained document fingerprints differ.",
+    require_fact(
+        canonical_hash({
+            key: value
+            for key, value in completion.items()
+            if key != "completion_sha256"
+        }) == completion["completion_sha256"],
+        "Native commercial completion fingerprint differs.",
+    )
+
+    documents = completion["documents"]
+
+    agreements = [
+        item for item in documents
+        if item["kind"] == "CONTRACT"
+    ]
+
+    require_fact(
+        len(agreements) == 1,
+        "Unique retained native Agreement required.",
+    )
+
+    agreement = agreements[0]
+
+    require_fact(
+        bool(agreement["session_id"])
+        and bool(agreement["signed_document_id"])
+        and agreement["customer_signed_at"]
+            == completion["contract_customer_signed_at"],
+        "Native Agreement signature binding differs.",
+    )
+
+    try:
+
+        signed_at = datetime.fromisoformat(
+            agreement["customer_signed_at"]
         )
 
-        document_sources.append({
-            "document_record_id": str(document.pk),
-            "document_id": document.document_id,
-            "kind": document.kind,
-            "pdf_sha256": digest,
-            "observation_id": str(original.pk),
-        })
+        agreement_completed = datetime.fromisoformat(
+            agreement["completed_at"]
+        )
 
-    execution_date = completed.astimezone(
+        commercial_completed = datetime.fromisoformat(
+            completion["commercial_completed_at"]
+        )
+
+    except (KeyError, ValueError, TypeError):
+
+        require_fact(
+            False,
+            "Native Agreement chronology is unavailable.",
+        )
+
+    require_fact(
+        timezone.is_aware(signed_at)
+        and timezone.is_aware(agreement_completed)
+        and timezone.is_aware(commercial_completed)
+        and signed_at <= agreement_completed
+        <= commercial_completed <= timezone.now(),
+        "Native commercial signing chronology differs.",
+    )
+
+    execution_date = signed_at.astimezone(
         ZoneInfo("America/New_York")
     ).date()
 
+    # Existing financial consumers use observation_id as
+    # an evidence identity. For native signing this is the
+    # actual retained Agreement signing session identifier.
+    # It is not a CommercialSigningObservation record.
+
     result = {
+        "signature_source": "NATIVE",
+        "native_completion_source": completion["source"],
         "project_id": str(project.pk),
         "project_code": project.code,
         "msr_id": str(msr.pk),
         "msr_snapshot_digest": canonical_hash(msr.snapshot),
-        "attempt_id": str(attempt.pk),
-        "package_id": str(package.pk),
-        "package_digest": attempt.package_digest,
-        "observation_id": str(observation.pk),
-        "observation_digest": observation.digest,
-        "completed_at": completed.isoformat(),
+        "package_id": completion["package_id"],
+        "package_digest": completion["package_digest"],
+        "approval_id": completion["approval_id"],
+        "approval_digest": completion["approval_digest"],
+        "observation_id": agreement["session_id"],
+        "observation_digest": completion["completion_sha256"],
+        "evidence_identity_type": "NATIVE_SIGNING_SESSION",
+        "native_session_id": agreement["session_id"],
+        "native_signed_document_id": agreement["signed_document_id"],
+        "native_completion_sha256": completion["completion_sha256"],
+        "customer_signed_at": signed_at.isoformat(),
+        "completed_at": commercial_completed.isoformat(),
         "fictional_execution_date": execution_date.isoformat(),
-        "signer_count": len(signer_times),
-        "documents": sorted(
-            document_sources,
-            key=lambda item: item["document_id"],
-        ),
+        "reference_date_basis": "NATIVE_AGREEMENT_CUSTOMER_SIGNATURE",
+        "documents": documents,
         "retained_sandbox_evidence_verified": True,
         "development_only": True,
         "forecast_only": True,
@@ -307,3 +196,69 @@ def retained_forecast_contract(actor, project):
     result["evidence_digest"] = canonical_hash(result)
 
     return result
+
+
+# STEP 7853: Shared retained native financial evidence.
+#
+# Preserve the complete original verifier for initial
+# evidence establishment and projects not yet retained.
+
+_verify_original_native_forecast_contract = retained_forecast_contract
+
+from django.db import transaction as _native_financial_transaction_7853
+
+
+@_native_financial_transaction_7853.atomic
+def retained_forecast_contract(actor, project):
+
+    from .models import Project, ProjectEvidence
+
+    from .native_signing_storage_7365 import (
+        require_development_isolation,
+    )
+
+    require_development_isolation()
+
+    require_management(actor)
+
+    from .retained_native_financial_evidence_7852 import (
+        KIND,
+        read_verified_contract,
+    )
+
+    current = (
+        Project.objects.select_for_update()
+        .get(pk=project.pk)
+    )
+
+    require_fact(
+        current.current_approved_id is not None
+        and current.pending_id is None
+        and current.current_approved.status == "APPROVED"
+        and current.current_approved.project_id == current.pk,
+        "Current approved project agreement required.",
+    )
+
+    retained_exists = ProjectEvidence.objects.filter(
+        msr_id=current.current_approved_id,
+        kind=KIND,
+    ).exists()
+
+    if retained_exists:
+
+        # Never fall back to full verification when retained
+        # evidence is stale, invalid or unauthorized.
+
+        return read_verified_contract(
+            actor=actor,
+            project_id=current.pk,
+        )
+
+    # Existing projects without the new evidence record
+    # continue through the original verification service.
+    # A read operation does not create new evidence.
+
+    return _verify_original_native_forecast_contract(
+        actor,
+        current,
+    )

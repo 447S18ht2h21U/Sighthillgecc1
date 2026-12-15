@@ -1,3 +1,5 @@
+import {NativeInstallationAssignment7424} from './NativeInstallationAssignment7424';
+import {CommercialManagement7532} from './CommercialManagement7532';
 import {ProcessingBanner6279} from './ProcessingBanner6279';
 import {ExecutiveInstallationOversight7118}
   from './ExecutiveInstallationOversight7118';
@@ -440,13 +442,45 @@ export function FinancialManagementHome6113({
 
     {error&&<p role="alert" className="error">{error}</p>}
 
-    <ManagementActionRequired6307
+    
+    <section
+      className="veridian-executive-actions-7544"
+      aria-label="Executive action required">
+
+      <h2 className="veridian-executive-action-heading-7544">
+        Action Required
+      </h2>
+
+      <div className="veridian-executive-action-group-7544">
+
+        <h3>Commercial document review</h3>
+
+        <CommercialManagement7532
+        api={api}
+        executive
+        revision={revision}/>
+
+      </div>
+
+      <div className="veridian-executive-action-group-7544">
+
+        <NativeInstallationAssignment7424
+          api={api}
+          actorRole={actorRole}
+        />
+
+        <ManagementActionRequired6307
       api={api}
       actorRole={actorRole}
       revision={revision}
       onChecking={setActionChecking6307}
       onNavigate={onNavigate}
     />
+
+      </div>
+
+    </section>
+
 
     <section className="management-section-6113">
       <h2>What would you like to do?</h2>
@@ -633,8 +667,8 @@ export function FinancialManagementHome6113({
                 <tr key={project.id}>
                   <td>
                     <strong>{project.customer_name}</strong>
-                    <div>{project.code}</div>
-                    <small>{project.location}</small>
+                    <div>{project.location}</div>
+                    <small>{project.code}</small>
                   </td>
 
                   <td>{cents===null
@@ -758,9 +792,9 @@ export function FinancialManagementHome6113({
                     <td>
                       <strong>{project.customer_name}</strong>
 
-                      <div>{project.code}</div>
+                      <div>{project.location}</div>
 
-                      <small>{project.location}</small>
+                      <small>{project.code}</small>
 
                       <div>
                         <button type="button"

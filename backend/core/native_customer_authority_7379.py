@@ -380,6 +380,140 @@ def confirm_customer_authority(
     )
 
 
+
+
+def current_msr_authority(project, record, associate, customer, adult):
+    """Verify original SA evidence and its exact approval reference."""
+
+    from .msr_customer_authority_7499 import (
+        require_authority,
+        CONFIRMED,
+        RECORDED_BY,
+        RECORDED_AT,
+    )
+
+    from .msr_age_verification_5985 import normalized_identity
+
+    from .models import Role
+
+    require_authority(project, record.snapshot)
+
+    snapshot_digest = canonical_hash(record.snapshot)
+
+    if (
+        record.approved_at is None
+        or record.approved_by_id != project.reviewer_id
+        or adult.action != MSR_REFERENCE_ACTION
+        or customer["email"].casefold() == associate.email.casefold()
+    ):
+        raise ValidationError(
+            "Customer authority approval requires reconciliation."
+        )
+
+    validate_msr_age_reference(adult, project, record)
+
+    references = list(
+        AuditEvent.objects.filter(
+            action="msr.customer_authority_source_referenced",
+            entity_id=project.pk,
+            actor_id=project.reviewer_id,
+            payload__msr_id=str(record.pk),
+            payload__snapshot_sha256=snapshot_digest,
+        ).select_related("actor")[:2]
+    )
+
+    if len(references) != 1:
+        raise ValidationError(
+            "The exact approved customer authority reference is required."
+        )
+
+    reference = references[0]
+    payload = reference.payload
+
+    if (
+        reference.actor.role != Role.SALES_MANAGER
+        or payload.get("associate_id") != str(associate.pk)
+        or payload.get("original_confirmation_at")
+            != record.snapshot[RECORDED_AT]
+        or payload.get("adult_evidence_id") != str(adult.pk)
+        or payload.get("customer") != customer
+        or payload.get("basis")
+            != "EXISTING_SALES_ASSOCIATE_ATTESTATION"
+        or payload.get("independent_ownership_verified") is not False
+        or payload.get("signing_authorized") is not False
+    ):
+        raise ValidationError(
+            "Customer authority reference integrity failed."
+        )
+
+    source = AuditEvent.objects.filter(
+        pk=payload.get("source_audit_id"),
+        actor_id=associate.pk,
+        entity_id=project.pk,
+        action="msr.edit",
+        payload__msr_id=str(record.pk),
+    ).first()
+
+    if (
+        source is None
+        or source.digest != payload.get("source_audit_digest")
+        or source.sequence >= reference.sequence
+        or source.created_at > record.approved_at
+    ):
+        raise ValidationError(
+            "Original Sales Associate confirmation is unavailable."
+        )
+
+    saved = source.payload.get("snapshot")
+
+    if (
+        not isinstance(saved, dict)
+        or saved.get(CONFIRMED) is not True
+        or saved.get(RECORDED_BY) != str(associate.pk)
+        or saved.get(RECORDED_AT) != record.snapshot[RECORDED_AT]
+        or normalized_identity(saved)
+            != normalized_identity(record.snapshot)
+        or any(
+            saved.get(key) != record.snapshot.get(key)
+            for key in (
+                "project_location",
+                "project_city",
+                "project_state",
+                "project_zip",
+                "customer_age_category",
+                "customer_age_verified_by",
+                "customer_age_verified_at",
+            )
+        )
+    ):
+        raise ValidationError(
+            "Original customer confirmation no longer matches this MSR."
+        )
+
+    authority = {
+        "customer": customer,
+        "adult_verification_evidence_id": str(adult.pk),
+        "adult_verification_synthetic": False,
+        "customer_representation_id": str(reference.pk),
+        "customer_representation_digest": canonical_hash(payload),
+        "project_id": str(project.pk),
+        "msr_id": str(record.pk),
+        "snapshot_sha256": snapshot_digest,
+        "adult_evidence_sha256": canonical_hash(adult.payload),
+        "authority_basis": "CUSTOMER_REPRESENTATION",
+        "independent_ownership_verified": False,
+        "development_only": True,
+        "original_confirmation_id": str(source.pk),
+        "original_confirmation_digest": source.digest,
+        "authority_source": "VERSIONED_MSR",
+    }
+
+    return {
+        **authority,
+        "authority_sha256": canonical_hash(authority),
+    }
+
+
 def current_customer_authority(
     project,
     record,
@@ -409,6 +543,17 @@ def current_customer_authority(
         record,
         associate,
     )
+
+    from .msr_customer_authority_7499 import FIELDS
+
+    if any(key in record.snapshot for key in FIELDS):
+        return current_msr_authority(
+            project,
+            record,
+            associate,
+            customer,
+            adult,
+        )
 
     synthetic = adult.action == SYNTHETIC_ACTION
 

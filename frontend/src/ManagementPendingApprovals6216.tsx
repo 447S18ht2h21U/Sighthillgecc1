@@ -8,7 +8,8 @@ type Destination=
   'compensationPlans'|
   'forecastEstimateReview'|
   'projectProfitability'|
-  'accountsPayable';
+  'accountsPayable'|
+  'payrollPreview';
 
 type ApprovalRow={
   id:string;
@@ -37,8 +38,7 @@ type RecordData=Record<string,unknown>;
 
 const base='customer-payments/';
 
-const designatedProject=
-  'be368760-9d10-4157-8e8c-2eb3a6ade90e';
+
 
 function record(value:unknown):RecordData{
   if(
@@ -203,52 +203,6 @@ export async function estimateSource(api:API,actorRole:string):Promise<Source>{
   };
 }
 
-async function historicalProjectSource(
-  api:API,
-  kind:'expense'|'payroll',
-):Promise<Source>{
-
-  const name=kind==='expense'
-    ?'Project expense statements'
-    :'Project payroll preparation';
-
-  const data=record(await api<unknown>(
-    base+'project-'+kind+'-approval/?project='+
-    encodeURIComponent(designatedProject)
-  ));
-
-  verifyDevelopment(data);
-
-  if(data.project_id!==designatedProject){
-    throw new Error('Approval project identification differs.');
-  }
-
-  const rows:ApprovalRow[]=[];
-
-  if(approvalAvailable(data.approval_available)){
-
-    if(data.retained_approval!==null){
-      throw new Error('Retained approval status differs.');
-    }
-
-    rows.push({
-      id:designatedProject+':'+kind,
-      label:'101-SA-2026-10-05',
-      detail:kind==='expense'
-        ?'Project expense statement requires independent approval.'
-        :'Prepared project payroll requires independent approval.',
-      destination:'projectProfitability',
-      projectId:designatedProject,
-    });
-  }
-
-  return {
-    name,
-    rows,
-    unavailable:false,
-  };
-}
-
 export async function projectSource(
   api:API,
   kind:'expense'|'payroll',
@@ -270,30 +224,11 @@ export async function projectSource(
 
   let unavailable=false;
 
-  const [historical,shared]=await Promise.allSettled([
-    historicalProjectSource(api,kind),
+  const [shared]=await Promise.allSettled([
     api<unknown>(
       base+'shared-project-approvals/?kind='+kind
     ),
   ]);
-
-  if(historical.status==='fulfilled'){
-
-    rows.push(...historical.value.rows);
-
-    if(historical.value.unavailable){
-      unavailable=true;
-    }
-
-    if(historical.value.note){
-      notes.push(historical.value.note);
-    }
-
-  }else{
-
-    unavailable=true;
-    notes.push('Historical approval coverage requires review.');
-  }
 
   if(shared.status==='rejected'){
 
@@ -346,8 +281,8 @@ export async function projectSource(
 
         requiredString(item.project_code);
 
-        if(id===designatedProject||ids.has(id)){
-          throw new Error('Duplicate or historical shared approval identity.');
+        if(ids.has(id)){
+          throw new Error('Duplicate shared approval identity.');
         }
 
         ids.add(id);
@@ -359,10 +294,26 @@ export async function projectSource(
 
         verifyDevelopment(item);
 
+        const payrollStages=[
+          'GROSS_PREPARATION',
+          'GROSS_APPROVAL',
+          'NET_PREPARATION',
+          'NET_APPROVAL',
+          'PAYMENT_PREPARE',
+          'PAYMENT_AUTHORIZE',
+          'PAYMENT_RECORD',
+          'PAYMENT_CONFIRM',
+        ];
+
+        const currentPayroll=kind==='payroll'&&
+          payrollStages.includes(String(item.approval_stage));
+
         if(
           approvalAvailable(item.approval_available)!==true||
-          item.preparer_role===data.actor_role||
-          !['CEO','COMPTROLLER'].includes(String(item.preparer_role))
+          (!currentPayroll&&(
+            item.preparer_role===data.actor_role||
+            !['CEO','COMPTROLLER'].includes(String(item.preparer_role))
+          ))
         ){
           throw new Error('Independent shared approval eligibility differs.');
         }
@@ -376,8 +327,20 @@ export async function projectSource(
           label:requiredString(item.project_code),
           detail:kind==='expense'
             ?'Project expense statement requires independent approval.'
-            :'Prepared project payroll requires independent approval.',
-          destination:'projectProfitability',
+            :({
+              GROSS_PREPARATION:'Prepare gross compensation.',
+              GROSS_APPROVAL:'Approve gross compensation.',
+              NET_PREPARATION:'Prepare net compensation.',
+              NET_APPROVAL:'Approve net compensation.',
+              PAYMENT_PREPARE:'Prepare recipient payments.',
+              PAYMENT_AUTHORIZE:'Authorize recipient payments.',
+              PAYMENT_RECORD:'Record payment transactions.',
+              PAYMENT_CONFIRM:'Confirm payment settlements.',
+            } as Record<string,string>)[String(item.approval_stage)]
+              ||'Prepared project payroll requires independent approval.',
+          destination:currentPayroll
+            ?'payrollPreview'
+            :'projectProfitability',
           projectId,
         });
       }
@@ -437,7 +400,7 @@ export async function projectSource(
   };
 }
 
-export async function vendorApprovalSource(
+async function legacyVendorApprovalSource7944(
   api:API,
   actorRole:string,
 ):Promise<Source>{
@@ -544,6 +507,155 @@ export async function vendorApprovalSource(
 }
 
 
+
+export async function vendorApprovalSource(
+  api:API,
+  actorRole:string,
+):Promise<Source>{
+
+  const results=await Promise.allSettled([
+    legacyVendorApprovalSource7944(api,actorRole),
+    api<unknown>(
+      base+'shared-project-approvals/?kind=vendor-balances'
+    ),
+  ]);
+
+  const rows:ApprovalRow[]=[];
+  const notes:string[]=[];
+  let unavailable=false;
+
+  const legacy=results[0];
+
+  if(legacy.status==='fulfilled'){
+    rows.push(...legacy.value.rows);
+    unavailable=legacy.value.unavailable;
+    if(legacy.value.note)notes.push(legacy.value.note);
+  }else{
+    unavailable=true;
+    notes.push('Existing vendor approval information is unavailable.');
+  }
+
+  const shared=results[1];
+
+  if(shared.status==='rejected'){
+    unavailable=true;
+    notes.push('Vendor reconciliation responsibilities are unavailable.');
+  }else{
+    try{
+      const data=record(shared.value);
+
+      verifyDevelopment(data);
+
+      if(
+        data.approval_kind!=='vendor-balances'||
+        data.actor_role!==actorRole||
+        data.financial_posting_authorized!==false||
+        data.payment_release_authorized!==false
+      ){
+        throw new Error('Vendor responsibility identity differs.');
+      }
+
+      const pending=records(data.pending_approvals);
+      const waiting=records(data.awaiting_other_reviewer);
+      const unresolved=records(data.review_required);
+      const completed=data.completed_count;
+
+      if(
+        typeof completed!=='number'||
+        !Number.isSafeInteger(completed)||
+        completed<0||
+        data.candidate_count!==
+          pending.length+waiting.length+unresolved.length+completed||
+        data.approval_inventory_complete!==(unresolved.length===0)
+      ){
+        throw new Error('Vendor responsibility coverage differs.');
+      }
+
+      const ids=new Set<string>();
+
+      for(const item of [...pending,...waiting,...unresolved]){
+        const id=requiredString(item.project_id);
+        requiredString(item.project_code);
+        if(ids.has(id)){
+          throw new Error('Duplicate vendor responsibility.');
+        }
+        ids.add(id);
+      }
+
+      const discovered:ApprovalRow[]=[];
+
+      for(const item of pending){
+
+        verifyDevelopment(item);
+
+        if(
+          item.approval_available!==true||
+          item.responsible_role!==actorRole
+        ){
+          throw new Error('Vendor responsibility assignment differs.');
+        }
+
+        const stage=item.approval_stage;
+
+        if(
+          stage!=='VENDOR_BALANCE_PREPARATION'&&
+          stage!=='VENDOR_BALANCE_APPROVAL'
+        ){
+          throw new Error('Unknown vendor reconciliation stage.');
+        }
+
+        if(
+          stage==='VENDOR_BALANCE_PREPARATION'&&
+          actorRole!=='COMPTROLLER'
+        ){
+          throw new Error('Vendor preparation authority differs.');
+        }
+
+        const projectId=requiredString(item.project_id);
+
+        discovered.push({
+          id:'vendor-balance:'+projectId,
+          label:requiredString(item.project_code),
+          detail:stage==='VENDOR_BALANCE_PREPARATION'
+            ?'Reconcile vendor balances and previous payments.'
+            :'Independently approve reconciled vendor balances.',
+          destination:'accountsPayable',
+          projectId:'vendor-balances:'+projectId,
+        });
+      }
+
+      rows.push(...discovered);
+
+      if(waiting.length){
+        notes.push(
+          waiting.length+
+          ' vendor reconciliation(s) awaiting another employee.'
+        );
+      }
+
+      if(unresolved.length){
+        unavailable=true;
+        notes.push(
+          unresolved.length+
+          ' vendor reconciliation record(s) require review.'
+        );
+      }
+
+    }catch{
+      unavailable=true;
+      notes.push('Vendor reconciliation responsibilities require review.');
+    }
+  }
+
+  return {
+    name:'Accounts Payable',
+    rows,
+    unavailable,
+    note:notes.length?notes.join(' '):undefined,
+  };
+}
+
+
 export function ManagementPendingApprovals6216({
   api,actorRole,revision,onNavigate,
 }:{
@@ -561,6 +673,8 @@ export function ManagementPendingApprovals6216({
   const [refresh,setRefresh]=useState(0);
 
   useEffect(()=>{
+
+    if(!expanded)return;
 
     let active=true;
 
@@ -613,7 +727,7 @@ export function ManagementPendingApprovals6216({
 
     return ()=>{active=false;};
 
-  },[api,actorRole,revision,refresh]);
+  },[api,actorRole,revision,refresh,expanded]);
 
   const rows=sources?.flatMap(source=>source.rows)||[];
 
@@ -621,7 +735,7 @@ export function ManagementPendingApprovals6216({
     source=>source.unavailable
   ).length||0;
 
-  const loading=sources===null;
+  const loading=expanded&&sources===null;
 
   return <section
     aria-label="Pending Approvals"
@@ -648,7 +762,9 @@ export function ManagementPendingApprovals6216({
         </h2>
 
         <div aria-live="polite">
-          {loading
+          {sources===null&&!expanded
+            ?<span>Open pending approvals to check financial records.</span>
+            :loading
             ?<span>Checking approval records...</span>
             :unavailable>0
               ?<strong>

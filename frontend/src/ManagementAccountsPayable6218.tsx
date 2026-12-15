@@ -1,3 +1,4 @@
+import {VendorBalanceReconciliation7945} from './VendorBalanceReconciliation7945';
 import { AccountsPayableSummary6225 } from './AccountsPayableSummary6225';
 import { VendorObligationReview6221 } from './VendorObligationReview6221';
 import {useEffect,useState} from 'react';
@@ -207,6 +208,38 @@ function validate(report:Report):Report{
 }
 
 export function ManagementAccountsPayable6218({
+  api,initialInvoiceId='',
+}:{api:API;initialInvoiceId?:string}){
+
+  const projectPrefix='vendor-balances:';
+
+  if(initialInvoiceId.startsWith(projectPrefix)){
+
+    const projectId=initialInvoiceId.slice(
+      projectPrefix.length
+    );
+
+    if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(projectId)){
+      return <p role="alert">
+        Vendor reconciliation project identification requires review.
+      </p>;
+    }
+
+    return <VendorBalanceReconciliation7945
+      key={projectId}
+      api={api}
+      projectId={projectId}
+    />;
+  }
+
+  return <InvoiceAccountsPayable7945
+    api={api}
+    initialInvoiceId={initialInvoiceId}
+  />;
+}
+
+
+function InvoiceAccountsPayable7945({
   api,initialInvoiceId='',
 }:{api:API;initialInvoiceId?:string}){
 

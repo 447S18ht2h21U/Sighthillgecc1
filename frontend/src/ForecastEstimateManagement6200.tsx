@@ -19,7 +19,7 @@ const categories=[
   ['back_office','Back office'],
 ] as const;
 
-type Category=typeof categories[number][0];
+type Category=string;
 
 type Expenses=Record<Category,{
   amount:string;
@@ -61,6 +61,7 @@ type History=SafeReport&{
   project_code:string;
   msr_id:string;
   retail_price:string;
+  estimate_category_inventory?:{category:string;label:string}[];
   latest_estimate:Estimate|null;
   current_approved_estimate:Estimate|null;
   approval_available:boolean;
@@ -184,19 +185,16 @@ export function ForecastEstimateManagement6200({
     return ()=>{active=false;};
   },[api,projectId,revision]);
 
+  const entryCategories:readonly (readonly [string,string])[]=data?.estimate_category_inventory?.map(row=>[row.category,row.label] as const)||categories;
+
   function prepare(){
     if(!data)return;
 
     const source=data.latest_estimate;
 
-    setExpenses(source
-      ?Object.fromEntries(
-        categories.map(([key])=>[
-          key,{...source.expenses[key]},
-        ])
-      ) as Expenses
-      :emptyExpenses()
-    );
+    setExpenses(Object.fromEntries(entryCategories.map(([key])=>[
+      key, source?.expenses[key] ? {...source.expenses[key]} : {amount:'',reference:''},
+    ])));
 
     setExpected(source?.expected_eligibility_date||'');
     setExplanation('');
@@ -218,10 +216,10 @@ export function ForecastEstimateManagement6200({
     }));
   }
 
-  const entryValid=categories.every(([key])=>
+  const entryValid=entryCategories.every(([key])=>
     /^\d+(?:\.\d{1,2})?$/.test(
-      expenses[key].amount.trim()
-    )&&Boolean(expenses[key].reference.trim())
+      (expenses[key]?.amount||'').trim()
+    )&&Boolean(expenses[key]?.reference?.trim())
   )&&Boolean(explanation.trim());
 
   async function submit(operation:'submit'|'approve'){
@@ -248,7 +246,7 @@ export function ForecastEstimateManagement6200({
         ...(operation==='submit'
           ?{
             expenses:Object.fromEntries(
-              categories.map(([key])=>[
+              entryCategories.map(([key])=>[
                 key,{
                   amount:expenses[key].amount.trim(),
                   reference:expenses[key].reference.trim(),
@@ -486,8 +484,7 @@ export function ForecastEstimateManagement6200({
               </tr>
             </thead>
             <tbody>
-              {categories.map(([key,label])=>
-                <tr key={key}
+              {Object.keys(latest.expenses).map(key=>{ const label=entryCategories.find(item=>item[0]===key)?.[1]||key.replace(/_/g,' '); return <tr key={key}
                   style={{borderBottom:'1px solid #829DAA'}}>
                   <td style={{padding:10}}>{label}</td>
                   <td style={{padding:10}}>
@@ -498,8 +495,8 @@ export function ForecastEstimateManagement6200({
                   }}>
                     {money(latest.expenses[key].amount)}
                   </td>
-                </tr>
-              )}
+                </tr>;
+              })}
               <tr>
                 <td colSpan={2} style={{padding:10}}>
                   <strong>Total estimated expenses</strong>
@@ -581,7 +578,7 @@ export function ForecastEstimateManagement6200({
 
           <p>
             Enter an amount and estimate reference for every
-            expense. Enter zero explicitly when applicable.
+            remaining expense. Approved compensation categories are calculated separately. Enter zero explicitly when applicable.
           </p>
 
           <div style={{
@@ -590,7 +587,7 @@ export function ForecastEstimateManagement6200({
               'repeat(auto-fit,minmax(240px,1fr))',
             gap:12,
           }}>
-            {categories.map(([key,label])=>
+            {entryCategories.map(([key,label])=>
               <fieldset key={key} style={{
                 border:'1px solid #829DAA',
                 padding:12,

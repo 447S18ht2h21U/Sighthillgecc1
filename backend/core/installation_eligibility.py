@@ -43,7 +43,7 @@ def verified_signature_time(msr, document_kind):
 
     native_exists = ReleasePackage.objects.filter(
         plan__msr_id=msr.pk,
-        plan__group="NATIVE_COMMERCIAL",
+        plan__group__in=("NATIVE_COMMERCIAL", "NATIVE_COMMERCIAL_V2"),
     ).exists()
 
     if native_exists:
@@ -70,8 +70,15 @@ def verified_signature_time(msr, document_kind):
                 "Native commercial signature evidence is unavailable."
             )
 
+        signed_at = matches[0]["customer_signed_at"]
+
+        if not signed_at:
+            raise ValidationError(
+                "This document is issued without a customer signature."
+            )
+
         return datetime.fromisoformat(
-            matches[0]["customer_signed_at"]
+            signed_at
         ).astimezone(EASTERN)
 
     evidence = CustomerSignatureEvidence.objects.filter(
@@ -97,7 +104,7 @@ def cancellation_deadline(msr):
 
     if ReleasePackage.objects.filter(
         plan__msr_id=msr.pk,
-        plan__group="NATIVE_COMMERCIAL",
+        plan__group__in=("NATIVE_COMMERCIAL", "NATIVE_COMMERCIAL_V2"),
     ).exists():
         raise ValidationError(
             "Native cancellation and scheduling verification "

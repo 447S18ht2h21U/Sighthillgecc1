@@ -1,4 +1,4 @@
-import { SharedCertificateSigning6745 } from './SharedCertificateSigning6745';
+import { NativeCertificateSigning7996 } from './NativeCertificateSigning7996';
 import { FictionalCertificateSigning6516 } from './FictionalCertificateSigning6516';
 import { useEffect, useRef, useState } from 'react';
 import type { TechnicianApi6475 } from './TechnicianJobs6475';
@@ -156,7 +156,7 @@ export function FictionalCertificateReview6504({
 
   const SigningComponent = historical
     ? FictionalCertificateSigning6516
-    : SharedCertificateSigning6745;
+    : NativeCertificateSigning7996;
 
   const endpoint = 'fictional-certificate-review/' +
     encodeURIComponent(projectId) + '/';

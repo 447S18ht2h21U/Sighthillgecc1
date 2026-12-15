@@ -200,7 +200,7 @@ class AssignmentReadinessBlocked7043(ValidationError):
         self.project_code = project_code
 
 
-def fictional_job(actor, project_id=PROJECT_ID):
+def fictional_job(actor, project_id=PROJECT_ID, *, use_retained_readiness=False):
 
     try:
         require_environment()
@@ -278,6 +278,7 @@ def fictional_job(actor, project_id=PROJECT_ID):
     state = appointment_state(
         actor=manager,
         project_id=project.pk,
+        use_retained_readiness=use_retained_readiness,
     )
 
     appointment = state["appointment"]
@@ -319,7 +320,7 @@ def fictional_job(actor, project_id=PROJECT_ID):
     }
 
 
-def fictional_jobs(actor, *, blocked_assignments=None):
+def fictional_jobs(actor, *, blocked_assignments=None, use_retained_readiness=False):
     actor = require_technician(actor)
 
     try:
@@ -347,7 +348,7 @@ def fictional_jobs(actor, *, blocked_assignments=None):
 
     for project_id in sorted(candidates, key=str):
         try:
-            job = fictional_job(actor, project_id)
+            job = fictional_job(actor, project_id, use_retained_readiness=use_retained_readiness)
         except AssignmentReadinessBlocked7043 as error:
             if blocked_assignments is None:
                 raise
@@ -356,6 +357,22 @@ def fictional_jobs(actor, *, blocked_assignments=None):
                 "project_code": error.project_code,
                 "status": "AWAITING_INSTALLATION_READINESS",
                 "action_required": False,
+                "installation_authorized": False,
+                "work_submission_available": False,
+            })
+            continue
+
+        except ValidationError:
+            if blocked_assignments is None:
+                raise
+            blocked_assignments.append({
+                "project_id": str(project_id),
+                "status": "APPOINTMENT_REVIEW_REQUIRED",
+                "action_required": False,
+                "message": (
+                    "Your Installation Manager must review "
+                    "the current appointment requirements."
+                ),
                 "installation_authorized": False,
                 "work_submission_available": False,
             })
@@ -441,16 +458,32 @@ def assigned_jobs(actor):
     blocked_assignments = []
 
     for fictional in fictional_jobs(
-        actor, blocked_assignments=blocked_assignments
+        actor, blocked_assignments=blocked_assignments, use_retained_readiness=True
     ):
         from .fictional_technician_work_6476 import (
             work_state,
         )
 
-        state = work_state(
-            actor=actor,
-            project_id=fictional["project_id"],
-        )
+        try:
+            state = work_state(
+                actor=actor,
+                project_id=fictional["project_id"],
+                use_retained_readiness=True,
+            )
+        except ValidationError:
+            blocked_assignments.append({
+                "project_id": fictional["project_id"],
+                "project_code": fictional["project_code"],
+                "status": "WORK_EVIDENCE_REVIEW_REQUIRED",
+                "action_required": False,
+                "message": (
+                    "Your Installation Manager must review "
+                    "the current work report requirements."
+                ),
+                "installation_authorized": False,
+                "work_submission_available": False,
+            })
+            continue
 
         status = state["status"]
 

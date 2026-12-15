@@ -298,3 +298,345 @@ def verified_completion(*, package_id, employee_id, package_digest):
         **result,
         "completion_sha256": canonical_hash(result),
     }
+
+
+
+
+def require_conditional_predecessors(ctx, kind):
+
+    from datetime import datetime
+
+    from .approved_commercial_package_7471 import (
+        CONDITIONAL_GROUP,
+    )
+
+    package = ctx[0]
+
+    if package.plan.group != CONDITIONAL_GROUP:
+
+        raise ValidationError(
+            "Conditional commercial package required."
+        )
+
+    entries = package.payload["documents"]
+
+    expected = [
+        "SCOPE_OF_WORK",
+        "INVOICE",
+        "CONTRACT",
+        "EXPEDITED_SERVICE",
+    ]
+
+    if [
+        entry["kind"]
+        for entry in entries
+    ] != expected:
+
+        raise ValidationError(
+            "Conditional commercial document order differs."
+        )
+
+    if kind not in expected:
+
+        raise ValidationError(
+            "Unsupported conditional commercial document."
+        )
+
+    if kind == "SCOPE_OF_WORK":
+        return
+
+    # All following documents require a completed SOW.
+    # Conditional SOW completion is deliberately not
+    # exposed until customer initials are integrated.
+
+    sow = verified_signed_document(
+        ctx,
+        entries[0],
+    )
+
+    if kind == "INVOICE":
+        return
+
+    invoice = verified_invoice(
+        ctx,
+        entries[1],
+    )
+
+    if (
+        datetime.fromisoformat(invoice["issued_at"])
+        < datetime.fromisoformat(sow["completed_at"])
+    ):
+
+        raise ValidationError(
+            "Invoice issuance predates Scope of Work completion."
+        )
+
+    if kind == "CONTRACT":
+        return
+
+    agreement = verified_signed_document(
+        ctx,
+        entries[2],
+    )
+
+    if (
+        datetime.fromisoformat(agreement["reviewed_at"])
+        < datetime.fromisoformat(invoice["issued_at"])
+    ):
+
+        raise ValidationError(
+            "Agreement review predates Invoice issuance."
+        )
+
+    if (
+        datetime.fromisoformat(agreement["completed_at"])
+        < datetime.fromisoformat(agreement["reviewed_at"])
+    ):
+
+        raise ValidationError(
+            "Agreement completion chronology differs."
+        )
+
+
+
+
+
+
+@transaction.atomic
+def verified_conditional_completion(
+    *,
+    package_id,
+    employee_id,
+    package_digest,
+):
+
+    from datetime import datetime
+
+    from .approved_commercial_signing_7479 import (
+        conditional_signing_context,
+        checked_conditional_session,
+        checked_initials_payload,
+        conditional_sow_date,
+        reconstruct,
+    )
+
+    ctx = conditional_signing_context(
+        package_id,
+        employee_id,
+        package_digest,
+    )
+
+    package, project, associate, decision = ctx
+
+    require_conditional_predecessors(
+        ctx,
+        "EXPEDITED_SERVICE",
+    )
+
+    entries = package.payload["documents"]
+
+    sow = verified_signed_document(
+        ctx, entries[0]
+    )
+
+    invoice = verified_invoice(
+        ctx, entries[1]
+    )
+
+    agreement = verified_signed_document(
+        ctx, entries[2]
+    )
+
+    expedited = verified_signed_document(
+        ctx, entries[3]
+    )
+
+    if not (
+        decision.created_at
+        <= datetime.fromisoformat(sow["reviewed_at"])
+        <= datetime.fromisoformat(sow["completed_at"])
+        <= datetime.fromisoformat(invoice["issued_at"])
+        <= datetime.fromisoformat(agreement["reviewed_at"])
+        <= datetime.fromisoformat(agreement["completed_at"])
+        <= datetime.fromisoformat(expedited["reviewed_at"])
+        <= datetime.fromisoformat(expedited["completed_at"])
+    ):
+
+        raise ValidationError(
+            "Conditional commercial chronology differs."
+        )
+
+    documents = [
+        sow,
+        invoice,
+        agreement,
+        expedited,
+    ]
+
+    if [item["signature_count"] for item in documents] != [
+        2, 0, 1, 1
+    ]:
+
+        raise ValidationError(
+            "Conditional document signature inventory differs."
+        )
+
+    hashes = [
+        fingerprint
+        for item in documents
+        for fingerprint in item["signature_hashes"]
+    ]
+
+    if len(hashes) != 4 or len(set(hashes)) != 4:
+
+        raise ValidationError(
+            "Four distinct commercial signatures required."
+        )
+
+    session = NativeSigningSession.objects.get(
+        document_id=sow["document_id"]
+    )
+
+    _, session, identity = checked_conditional_session(
+        package.pk,
+        associate.pk,
+        package.digest,
+        session.pk,
+        entries[0]["pdf_sha256"],
+    )
+
+    history, signature_hashes, events = reconstruct(
+        session,
+        identity,
+    )
+
+    if not history or history[-1] != "COMPLETED":
+
+        raise ValidationError(
+            "Completed SOW signing session required."
+        )
+
+    customer_events = [
+        event
+        for event in events
+        if event.stage == "CUSTOMER_SIGNED"
+    ]
+
+    if len(customer_events) != 1:
+
+        raise ValidationError(
+            "Exact customer signing event required."
+        )
+
+    customer_event = customer_events[0]
+
+    checked_initials_payload(
+        session,
+        identity,
+        customer_event.stage,
+        customer_event.payload,
+    )
+
+    initials = customer_event.payload["date_initials"]
+
+    proposed = conditional_sow_date(
+        session.document
+    )
+
+    if initials["proposed_date"] != proposed:
+
+        raise ValidationError(
+            "Customer initials date binding differs."
+        )
+
+    from .models import Document
+
+    expedited_document = Document.objects.get(
+        pk=expedited["document_id"]
+    )
+
+    if expedited_document.msr_id != session.document.msr_id:
+
+        raise ValidationError(
+            "Expedited service MSR binding differs."
+        )
+
+    requirements = session.document.values[
+        "bundle_binding"
+    ]["installation_requirements"]
+
+    if (
+        requirements["customer_sow_date_initials_required"]
+            is not True
+        or requirements["assessment"][
+            "expedited_request_required"
+        ] is not True
+        or requirements["assessment"][
+            "requested_installation_date"
+        ] != proposed
+    ):
+
+        raise ValidationError(
+            "Retained expedited installation requirements differ."
+        )
+
+    if expedited_document.values[
+        "bundle_binding"
+    ]["installation_requirements"] != requirements:
+
+        raise ValidationError(
+            "Expedited document installation requirements differ."
+        )
+
+    initials_digest = canonical_hash(
+        initials["strokes"]
+    )
+
+    if initials_digest in hashes:
+
+        raise ValidationError(
+            "Customer initials cannot reuse a commercial signature."
+        )
+
+    result = {
+        "source": "VERIDIAN_CONDITIONAL_COMMERCIAL_SIGNING",
+        "project_id": str(project.pk),
+        "msr_id": str(package.plan.msr_id),
+        "package_id": str(package.pk),
+        "package_digest": package.digest,
+        "approval_id": str(decision.pk),
+        "approval_digest": decision.digest,
+        "customer_authority_sha256":
+            package.payload["customer_authority_sha256"],
+        "documents": documents,
+        "fresh_signature_count": 4,
+        "proposed_installation_date": proposed,
+        "sow_customer_initials_verified": True,
+        "sow_customer_initials_sha256": initials_digest,
+        "sow_customer_signing_event_id": str(customer_event.pk),
+        "sow_customer_signing_event_digest":
+            customer_event.event_digest,
+        "contract_customer_signed_at":
+            agreement["customer_signed_at"],
+        "expedited_customer_signed_at":
+            expedited["customer_signed_at"],
+        "commercial_completed_at":
+            expedited["completed_at"],
+        "commercial_signing_verified": True,
+        "distribution_documents_verified": True,
+        "customer_delivery_verified": False,
+        "legal_transaction_date_verified": False,
+        "cancellation_notices_verified": False,
+        "installation_manager_expedited_approval_verified": False,
+        "comptroller_expedited_approval_verified": False,
+        "expedited_authorized": False,
+        "installation_authorized": False,
+        "development_only": True,
+        "production_authorized": False,
+    }
+
+    return {
+        **result,
+        "completion_sha256": canonical_hash(result),
+    }
+

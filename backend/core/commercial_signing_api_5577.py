@@ -12,7 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from . import release
-from .commercial_read_oauth_5576 import authorized_reader
+from .shared_api_utilities_7818 import authorized_reader
 from .commercial_signing_5567 import begin_authorization
 from .documents import canonical_hash
 from .models import (

@@ -163,6 +163,14 @@ def calculate_project_forecast(
             "Independent arrangement approval source required."
         )
 
+    if arrangement.get("expense_terms_format") == "CATEGORIZED_COMPENSATION_6849":
+        if blockers:
+            return result
+        return categorized_forecast(
+            result, arrangement, expenses, retail_price,
+            outstanding_customer_balance, contract_date,
+        )
+
     normalized_expenses = {}
 
     for category in EXPENSE_CATEGORIES:
@@ -494,6 +502,88 @@ def calculate_project_forecast(
         "company_profit": formatted(company_profit),
     })
 
+    return result
+
+
+def categorized_forecast(result, arrangement, expenses, retail_price, balance, contract_date):
+    from .project_expense_categories_6845 import category_inventory, SOURCE_CONTROLLED
+    from .integrated_project_expenses_6846 import calculate
+
+    try:
+        retail = money_value(retail_price, "Retail price")
+        balance = money_value(balance, "Outstanding balance")
+        if balance > retail:
+            raise ProfitabilityError("Customer balance exceeds selling price.")
+        additional = arrangement.get("additional_expense_categories", [])
+        codes = {row["category"] for row in category_inventory(additional)}
+        rows = arrangement["rows"]
+        if not isinstance(rows, list) or not rows:
+            raise ProfitabilityError("Approved compensation terms required.")
+        covered = {row["expense_category"] for row in rows}
+        if not covered <= codes - SOURCE_CONTROLLED or "sales_commission" not in covered:
+            raise ProfitabilityError("Invalid compensation categories.")
+        if not isinstance(expenses, dict) or set(expenses) != codes - covered:
+            raise ProfitabilityError("Revise estimates for remaining expense categories; overlapping compensation estimates are not allowed.")
+        normalized = {}
+        for category, item in expenses.items():
+            if item.get("source_type") not in EXPENSE_SOURCE_TYPES or not str(item.get("source_reference") or "").strip():
+                raise ProfitabilityError("Unverified expense: " + category)
+            normalized[category] = money_value(item["amount"], category)
+            result["actual_categories" if item["source_type"] == "VERIFIED_ACTUAL" else "estimate_categories"].append(category)
+        terms = []
+        recipients = {}
+        seen = set()
+        for index, row in enumerate(rows):
+            identity = (row["identity_type"], row["identity_id"])
+            category = row["expense_category"]
+            if identity[0] not in ("EMPLOYEE", "CONTRACTOR_ENGAGEMENT") or not identity[1] or not row["recipient_name"] or (identity, category) in seen:
+                raise ProfitabilityError("Duplicate or invalid compensation recipient.")
+            seen.add((identity, category))
+            identifier = "COMP:" + str(index)
+            recipients[identifier] = row
+            terms.append({"expense_id": identifier, "category": category, "basis": row["basis"], "value": row["value"]})
+        for category in sorted(set(normalized) - SOURCE_CONTROLLED):
+            terms.append({"expense_id": "EST:" + category, "category": category, "basis": "FIXED", "value": format(normalized[category], ".2f")})
+        calculated = calculate(retail_price=retail, source_expenses={c: normalized[c] for c in SOURCE_CONTROLLED}, expense_terms=terms, additional_categories=additional)
+        grouped = {}
+        for row in calculated["calculated_expenses"]:
+            if row["expense_id"] not in recipients:
+                continue
+            source = recipients[row["expense_id"]]
+            key = (source["identity_type"], source["identity_id"])
+            item = grouped.setdefault(key, {"identity_type": key[0], "identity_id": key[1], "recipient_name": source["recipient_name"], "amount": ZERO, "expense_terms": [], "payable": False, "forecast_only": True})
+            if item["recipient_name"] != source["recipient_name"]:
+                raise ProfitabilityError("Recipient name differs.")
+            item["amount"] += Decimal(row["amount"])
+            item["expense_terms"].append(row)
+        employee = contractor = ZERO
+        for key, item in sorted(grouped.items()):
+            amount = item["amount"]
+            item["amount"] = formatted(amount)
+            if key[0] == "EMPLOYEE":
+                employee += amount
+                result["employee_rows"].append(item)
+            else:
+                contractor += amount
+                result["contractor_rows"].append(item)
+        ordinary = sum(normalized.values(), ZERO)
+        profit = Decimal(calculated["company_profit"])
+        if ordinary + employee + contractor + profit != retail:
+            raise ProfitabilityError("Forecast totals do not reconcile.")
+        result.update({
+            "status": "SIGNED_PROJECT_FORECAST" if balance > ZERO else "AWAITING_COMPLETION_REQUIREMENTS",
+            "contract_date": contract_date.isoformat(), "arrangement_id": arrangement["arrangement_id"],
+            "arrangement_approval_id": arrangement["approval_id"], "retail_price": formatted(retail),
+            "outstanding_customer_balance": formatted(balance), "estimated_total_expenses": formatted(ordinary),
+            "estimated_total_expenses_including_compensation": calculated["total_expenses"],
+            "estimated_gross_profit": calculated["gross_profit"], "estimated_cashflow": calculated["remaining_cashflow"],
+            "employee_total": formatted(employee), "contractor_total": formatted(contractor),
+            "combined_total": formatted(employee + contractor), "company_profit": formatted(profit),
+        })
+    except (ProfitabilityError, ValueError, TypeError, ArithmeticError, KeyError, AttributeError) as error:
+        result["employee_rows"] = []
+        result["contractor_rows"] = []
+        result["blockers"].append(str(error))
     return result
 
 

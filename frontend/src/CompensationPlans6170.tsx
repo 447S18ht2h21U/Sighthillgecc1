@@ -44,6 +44,9 @@ type Arrangement={
   payment_release_authorized:boolean;
   terms:{
     rows:Term[];
+    arrangement_scope?:{scope:string;project_id:string|null};
+    expense_terms_format?:string;
+    additional_expense_categories?:{category:string;label:string}[];
     gross_profit_percentage_total:string;
     cashflow_percentage_total:string;
   };
@@ -57,6 +60,8 @@ type Arrangement={
 type Data={
   actor_role:string;
   recipients:Recipient[];
+  projects:{project_id:string;project_code:string;customer_name:string}[];
+  expense_categories:{category:string;label:string}[];
   arrangements:Arrangement[];
   development_only:boolean;
   payroll_authorized:boolean;
@@ -70,6 +75,8 @@ const bases=[
   ['GROSS_PROFIT','Percentage of gross profit'],
   ['REMAINING_CASHFLOW','Percentage of remaining Cashflow'],
   ['FIXED_PROJECT_AMOUNT','Fixed project amount'],
+  ['FIXED','Fixed project amount'],
+  ['RETAIL_PRICE','Percentage of retail price'],
 ];
 
 const categories=[
@@ -95,7 +102,7 @@ function basisLabel(basis:string){
 }
 
 function termValue(row:Row){
-  return row.basis==='FIXED_PROJECT_AMOUNT'
+  return ['FIXED_PROJECT_AMOUNT','FIXED'].includes(row.basis)
     ?Number(row.value).toLocaleString('en-US',{
       style:'currency',currency:'USD',
     })
@@ -108,6 +115,10 @@ export function CompensationPlans6170({
   const [expanded,setExpanded]=useState(initiallyExpanded);
   const [data,setData]=useState<Data|null>(null);
   const [rows,setRows]=useState<Row[]>([emptyRow()]);
+  const [scope,setScope]=useState('STANDARD');
+  const [projectId,setProjectId]=useState('');
+  const [additional,setAdditional]=useState<{category:string;label:string}[]>([]);
+  const categorized=scope==='PROJECT_SPECIFIC';
   const [effectiveDate,setEffectiveDate]=useState('');
   const [explanation,setExplanation]=useState('');
   const [confirmed,setConfirmed]=useState(false);
@@ -172,7 +183,7 @@ export function CompensationPlans6170({
     row.identity_id&&row.identity_type&&
     /^[0-9]+([.][0-9]{1,4})?$/.test(row.value)&&
     (
-      row.basis==='FIXED_PROJECT_AMOUNT'
+      ['FIXED_PROJECT_AMOUNT','FIXED'].includes(row.basis)
         ?row.expense_category!==null&&
           /^[0-9]+([.][0-9]{1,2})?$/.test(row.value)
         :Number(row.value)<=100
@@ -188,6 +199,8 @@ export function CompensationPlans6170({
   ).reduce((sum,row)=>sum+(Number(row.value)||0),0);
 
   const ready=rowsValid&&
+    (!categorized||(data?.actor_role==='COMPTROLLER'&&Boolean(projectId)&&
+      rows.every(row=>Boolean(row.expense_category))))&&
     grossTotal<=100&&cashflowTotal<=100&&
     Boolean(effectiveDate)&&Boolean(explanation.trim())&&
     confirmed&&!busy;
@@ -268,6 +281,7 @@ export function CompensationPlans6170({
 
             void save({
               operation:'submit',
+              ...(categorized?{scope,project_id:projectId,terms_format:'CATEGORIZED_COMPENSATION_6849',additional_categories:additional}:{}),
               effective_date:effectiveDate,
               rows,
               explanation,
@@ -276,6 +290,28 @@ export function CompensationPlans6170({
           }}>
 
           <fieldset disabled={busy}>
+            <label>Arrangement type
+              <select value={scope} onChange={event=>{
+                setScope(event.target.value);setProjectId('');setAdditional([]);
+                setRows([emptyRow()]);setConfirmed(false);
+              }}>
+                <option value="STANDARD">Standard compensation</option>
+                {data.actor_role==='COMPTROLLER'&&<option value="PROJECT_SPECIFIC">Project-specific compensation</option>}
+              </select>
+            </label>
+            {categorized&&<>
+              <label>Customer project
+                <select required value={projectId} onChange={event=>{
+                  setProjectId(event.target.value);setConfirmed(false);
+                }}>
+                  <option value="">Select project</option>
+                  {data.projects.map(project=><option key={project.project_id} value={project.project_id}>
+                    {project.customer_name} - {project.project_code}
+                  </option>)}
+                </select>
+              </label>
+              <p>Enter the complete project arrangement. CEO approval is required. Fixed and categorized terms are for development acceptance; downstream payroll integration must be verified before use.</p>
+            </>}
             <label>
               Effective date
               <input type="date" required
@@ -335,7 +371,7 @@ export function CompensationPlans6170({
                       expense_category:null,
                       value:'',
                     })}>
-                    {bases.map(([value,label])=>
+                    {bases.filter(([value])=>categorized?value!=='FIXED_PROJECT_AMOUNT':!['FIXED','RETAIL_PRICE'].includes(value)).map(([value,label])=>
                       <option key={value} value={value}>
                         {label}
                       </option>
@@ -344,7 +380,7 @@ export function CompensationPlans6170({
                 </label>
 
                 <label>
-                  {row.basis==='FIXED_PROJECT_AMOUNT'
+                  {['FIXED_PROJECT_AMOUNT','FIXED'].includes(row.basis)
                     ?'Amount ($)':'Percentage (%)'}
                   <input type="text" inputMode="decimal"
                     required value={row.value}
@@ -354,7 +390,7 @@ export function CompensationPlans6170({
                   />
                 </label>
 
-                {row.basis==='FIXED_PROJECT_AMOUNT'&&
+                {(categorized||['FIXED_PROJECT_AMOUNT','FIXED'].includes(row.basis))&&
                   <label>
                     Project expense category
                     <select required
@@ -363,7 +399,7 @@ export function CompensationPlans6170({
                         expense_category:event.target.value||null,
                       })}>
                       <option value="">Select category</option>
-                      {categories.map(([value,label])=>
+                      {(categorized?[...data.expense_categories,...additional].map(item=>[item.category,item.label]):categories).map(([value,label])=>
                         <option key={value} value={value}>
                           {label}
                         </option>
@@ -459,6 +495,9 @@ export function CompensationPlans6170({
 
             <h4>Arrangement {item.version}</h4>
 
+            <p>{item.terms.arrangement_scope?.scope==='PROJECT_SPECIFIC'
+              ?'Project: '+(data.projects.find(project=>project.project_id===item.terms.arrangement_scope?.project_id)?.project_code||item.terms.arrangement_scope.project_id)
+              :'Standard compensation'}</p>
             <p>Effective date: {item.effective_date}</p>
             <p>Prepared by: {item.preparer_role}</p>
             <p>{item.explanation}</p>
@@ -535,8 +574,9 @@ export function CompensationPlans6170({
                   Original terms retained. This arrangement
                   cannot be approved.
                 </p>
-                <button type="button" disabled={busy}
+                <button type="button" disabled={busy||item.terms.arrangement_scope?.scope==='PROJECT_SPECIFIC'}
                   onClick={()=>{
+                    setScope('STANDARD');setProjectId('');setAdditional([]);
                     setRows(item.terms.rows.map(row=>({
                       identity_type:row.identity_type,
                       identity_id:row.identity_id,
