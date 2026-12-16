@@ -1,15 +1,14 @@
 import {useEffect,useState} from 'react';
+import {
+  ApprovedRecipientSearch8072,
+  type ApprovedRecipient8072,
+} from './ApprovedRecipientSearch8072';
 
 type API=<T>(
   path:string,method?:string,data?:unknown
 )=>Promise<T>;
 
-type Recipient={
-  identity_type:string;
-  identity_id:string;
-  recipient_name:string;
-  recipient_number:string;
-};
+type Recipient=ApprovedRecipient8072;
 
 type Row={
   identity_type:string;
@@ -55,6 +54,28 @@ type Arrangement={
     approved_at:string;
     approved_terms_digest:string;
   }|null;
+};
+
+type ProjectContext={
+  project_id:string;
+  project_code:string;
+  customer_name:string;
+  msr_id:string;
+  assigned_sales_associate:{
+    user_id:string;
+    name:string;
+    username:string;
+    recipient_identity_id:string|null;
+    recipient_name:string|null;
+  }|null;
+  contract_signed_date:string|null;
+  applicable_arrangement:Arrangement|null;
+  preparation_available:boolean;
+  review_reasons:string[];
+  development_only:boolean;
+  payroll_authorized:boolean;
+  financial_posting_authorized:boolean;
+  payment_release_authorized:boolean;
 };
 
 type Data={
@@ -110,15 +131,22 @@ function termValue(row:Row){
 }
 
 export function CompensationPlans6170({
-  api,initiallyExpanded=false,
-}:{api:API;initiallyExpanded?:boolean}){
+  api,initiallyExpanded=false,initialProjectId='',
+}:{api:API;initiallyExpanded?:boolean;initialProjectId?:string}){
   const [expanded,setExpanded]=useState(initiallyExpanded);
   const [data,setData]=useState<Data|null>(null);
   const [rows,setRows]=useState<Row[]>([emptyRow()]);
-  const [scope,setScope]=useState('STANDARD');
-  const [projectId,setProjectId]=useState('');
+  const [scope,setScope]=useState(
+    initialProjectId?'PROJECT_SPECIFIC':'STANDARD'
+  );
+  const [projectId,setProjectId]=useState(initialProjectId);
   const [additional,setAdditional]=useState<{category:string;label:string}[]>([]);
   const categorized=scope==='PROJECT_SPECIFIC';
+  const [projectContext,setProjectContext]=
+    useState<ProjectContext|null>(null);
+  const [contextLoading,setContextLoading]=useState(false);
+  const [contextError,setContextError]=useState('');
+  const [contextRevision,setContextRevision]=useState(0);
   const [effectiveDate,setEffectiveDate]=useState('');
   const [explanation,setExplanation]=useState('');
   const [confirmed,setConfirmed]=useState(false);
@@ -172,6 +200,78 @@ export function CompensationPlans6170({
     return ()=>{active=false;};
   },[api,expanded,revision]);
 
+  useEffect(()=>{
+    if(!categorized||!projectId||!expanded){
+      setProjectContext(null);
+      setContextLoading(false);
+      return;
+    }
+
+    let active=true;
+
+    setContextLoading(true);
+    setContextError('');
+    setProjectContext(null);
+    setEffectiveDate('');
+    setConfirmed(false);
+
+    void api<ProjectContext>(
+      endpoint+'?project='+encodeURIComponent(projectId)
+    ).then(result=>{
+      if(!active)return;
+
+      if(
+        result.project_id!==projectId||
+        result.development_only!==true||
+        result.payroll_authorized!==false||
+        result.financial_posting_authorized!==false||
+        result.payment_release_authorized!==false
+      ){
+        throw new Error('Project compensation information requires review.');
+      }
+
+      setProjectContext(result);
+      setEffectiveDate(result.contract_signed_date||'');
+
+      const associate=result.assigned_sales_associate;
+
+      if(associate?.recipient_identity_id){
+        const assignedRow:Row={
+          identity_type:'EMPLOYEE',
+          identity_id:associate.recipient_identity_id,
+          basis:'REMAINING_CASHFLOW',
+          value:'',
+          expense_category:'sales_commission',
+        };
+
+        setRows(previous=>{
+          const existing=previous.find(row=>
+            row.expense_category==='sales_commission'
+          );
+
+          const remaining=previous.filter(row=>
+            row.expense_category!=='sales_commission'&&
+            Boolean(row.identity_id||row.value)
+          );
+
+          return [
+            ...remaining,
+            {
+              ...assignedRow,
+              value:existing?.value||'',
+            },
+          ];
+        });
+      }
+    }).catch(reason=>{
+      if(active)setContextError((reason as Error).message);
+    }).finally(()=>{
+      if(active)setContextLoading(false);
+    });
+
+    return ()=>{active=false;};
+  },[api,categorized,projectId,expanded,contextRevision]);
+
   function update(index:number,patch:Partial<Row>){
     setConfirmed(false);
     setRows(current=>current.map((row,i)=>
@@ -198,12 +298,57 @@ export function CompensationPlans6170({
     row=>row.basis==='REMAINING_CASHFLOW'
   ).reduce((sum,row)=>sum+(Number(row.value)||0),0);
 
-  const ready=rowsValid&&
-    (!categorized||(data?.actor_role==='COMPTROLLER'&&Boolean(projectId)&&
-      rows.every(row=>Boolean(row.expense_category))))&&
-    grossTotal<=100&&cashflowTotal<=100&&
-    Boolean(effectiveDate)&&Boolean(explanation.trim())&&
-    confirmed&&!busy;
+  const assigned=projectContext?.assigned_sales_associate;
+
+  const salesRows=rows.filter(
+    row=>row.expense_category==='sales_commission'
+  );
+
+  const assignedSalesValid=!categorized||(
+    salesRows.length===1&&
+    salesRows[0].identity_type==='EMPLOYEE'&&
+    salesRows[0].identity_id===assigned?.recipient_identity_id
+  );
+
+  const blockingReasons:string[]=[];
+
+  if(categorized){
+    if(!projectId)blockingReasons.push('Select a customer project.');
+    else if(contextLoading)blockingReasons.push('Retrieving project information.');
+    else if(contextError)blockingReasons.push(contextError);
+    else if(!projectContext?.preparation_available){
+      blockingReasons.push(
+        ...(projectContext?.review_reasons.length
+          ?projectContext.review_reasons
+          :['Project compensation preparation is not available.'])
+      );
+    }
+
+    if(!assignedSalesValid)
+      blockingReasons.push('Confirm the automatically assigned Sales Associate.');
+
+    if(rows.some(row=>!row.expense_category))
+      blockingReasons.push('Select an expense category for every recipient.');
+  }
+
+  if(!rowsValid)
+    blockingReasons.push('Complete each recipient and valid compensation amount.');
+
+  if(grossTotal>100||cashflowTotal>100)
+    blockingReasons.push('Compensation percentages cannot exceed 100%.');
+
+  if(!effectiveDate)
+    blockingReasons.push(categorized
+      ?'Verified Contract signed date is required.'
+      :'Select the standard compensation effective date.');
+
+  if(!explanation.trim())
+    blockingReasons.push('Enter the reason for the arrangement.');
+
+  if(!confirmed)
+    blockingReasons.push('Confirm fictional acceptance.');
+
+  const ready=blockingReasons.length===0&&!busy;
 
   async function save(payload:unknown,success:string){
     if(busy)return;
@@ -264,225 +409,16 @@ export function CompensationPlans6170({
           authorize actual payroll or payment.
         </p>
 
-        <h3 id="compensation-preparation-6175">
-          Prepare compensation arrangement
-        </h3>
+        <h3>Existing compensation arrangements</h3>
 
-        <p>
-          Enter the complete proposed arrangement, including all
-          applicable compensation recipients.
-        </p>
+        <p>Review approved plans and outstanding approvals before preparing new terms.</p>
 
-        <form className="historical-review-form-6131"
-          onSubmit={event=>{
-            event.preventDefault();
-
-            if(!ready)return;
-
-            void save({
-              operation:'submit',
-              ...(categorized?{scope,project_id:projectId,terms_format:'CATEGORIZED_COMPENSATION_6849',additional_categories:additional}:{}),
-              effective_date:effectiveDate,
-              rows,
-              explanation,
-              fictional_confirmed:true,
-            },'Compensation arrangement submitted for independent approval.');
-          }}>
-
-          <fieldset disabled={busy}>
-            <label>Arrangement type
-              <select value={scope} onChange={event=>{
-                setScope(event.target.value);setProjectId('');setAdditional([]);
-                setRows([emptyRow()]);setConfirmed(false);
-              }}>
-                <option value="STANDARD">Standard compensation</option>
-                {data.actor_role==='COMPTROLLER'&&<option value="PROJECT_SPECIFIC">Project-specific compensation</option>}
-              </select>
-            </label>
-            {categorized&&<>
-              <label>Customer project
-                <select required value={projectId} onChange={event=>{
-                  setProjectId(event.target.value);setConfirmed(false);
-                }}>
-                  <option value="">Select project</option>
-                  {data.projects.map(project=><option key={project.project_id} value={project.project_id}>
-                    {project.customer_name} - {project.project_code}
-                  </option>)}
-                </select>
-              </label>
-              <p>Enter the complete project arrangement. CEO approval is required. Fixed and categorized terms are for development acceptance; downstream payroll integration must be verified before use.</p>
-            </>}
-            <label>
-              Effective date
-              <input type="date" required
-                value={effectiveDate}
-                onChange={event=>{
-                  setEffectiveDate(event.target.value);
-                  setConfirmed(false);
-                }}
-              />
-            </label>
-
-            {rows.map((row,index)=>
-              <div key={index} style={{
-                border:'1px solid #829DAA',
-                borderRadius:6,
-                padding:12,
-                marginTop:12,
-              }}>
-                <h4>Compensation recipient {index+1}</h4>
-
-                <label>
-                  Recipient
-                  <select required
-                    value={
-                      row.identity_type+':'+row.identity_id
-                    }
-                    onChange={event=>{
-                      const recipient=data.recipients.find(
-                        item=>
-                          item.identity_type+':'+item.identity_id
-                            ===event.target.value
-                      );
-
-                      update(index,{
-                        identity_type:recipient?.identity_type||'',
-                        identity_id:recipient?.identity_id||'',
-                      });
-                    }}>
-                    <option value=":">Select recipient</option>
-
-                    {data.recipients.map(person=>
-                      <option
-                        key={person.identity_type+':'+person.identity_id}
-                        value={person.identity_type+':'+person.identity_id}>
-                        {person.recipient_name}
-                        {' - '}{person.recipient_number}
-                      </option>
-                    )}
-                  </select>
-                </label>
-
-                <label>
-                  Calculation basis
-                  <select value={row.basis}
-                    onChange={event=>update(index,{
-                      basis:event.target.value,
-                      expense_category:null,
-                      value:'',
-                    })}>
-                    {bases.filter(([value])=>categorized?value!=='FIXED_PROJECT_AMOUNT':!['FIXED','RETAIL_PRICE'].includes(value)).map(([value,label])=>
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    )}
-                  </select>
-                </label>
-
-                <label>
-                  {['FIXED_PROJECT_AMOUNT','FIXED'].includes(row.basis)
-                    ?'Amount ($)':'Percentage (%)'}
-                  <input type="text" inputMode="decimal"
-                    required value={row.value}
-                    onChange={event=>update(index,{
-                      value:event.target.value,
-                    })}
-                  />
-                </label>
-
-                {(categorized||['FIXED_PROJECT_AMOUNT','FIXED'].includes(row.basis))&&
-                  <label>
-                    Project expense category
-                    <select required
-                      value={row.expense_category||''}
-                      onChange={event=>update(index,{
-                        expense_category:event.target.value||null,
-                      })}>
-                      <option value="">Select category</option>
-                      {(categorized?[...data.expense_categories,...additional].map(item=>[item.category,item.label]):categories).map(([value,label])=>
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      )}
-                    </select>
-                  </label>
-                }
-
-                {rows.length>1&&
-                  <button type="button" onClick={()=>{
-                    setRows(current=>current.filter(
-                      (_,i)=>i!==index
-                    ));
-                    setConfirmed(false);
-                  }}>
-                    Remove recipient
-                  </button>
-                }
-              </div>
-            )}
-
-            <button type="button" disabled={rows.length>=100}
-              onClick={()=>{
-                setRows(current=>[...current,emptyRow()]);
-                setConfirmed(false);
-              }}>
-              Add recipient
-            </button>
-
-            <div style={{
-              padding:12,
-              background:'#F7F8F5',
-              border:'1px solid #829DAA',
-              borderRadius:6,
-              marginTop:12,
-            }}>
-              <strong>Review compensation calculation</strong>
-              <p>
-                Gross profit percentages are applied first.
-                Cashflow percentages are applied only to the
-                remaining profit.
-              </p>
-              {rows.map((row,index)=>
-                <p key={index}>
-                  {data.recipients.find(person=>
-                    person.identity_type===row.identity_type&&
-                    person.identity_id===row.identity_id
-                  )?.recipient_name||'Select recipient'}
-                  {' - '}{termValue(row)}
-                  {' - '}{basisLabel(row.basis)}
-                </p>
-              )}
-            </div>
-
-            <p>Gross profit percentages: {grossTotal}%</p>
-            <p>Cashflow percentages: {cashflowTotal}%</p>
-
-            <label>
-              Reason for arrangement
-              <textarea required maxLength={2000}
-                value={explanation}
-                onChange={event=>{
-                  setExplanation(event.target.value);
-                  setConfirmed(false);
-                }}
-              />
-            </label>
-
-            <label className="customer-payment-confirm">
-              <input type="checkbox" checked={confirmed}
-                onChange={event=>setConfirmed(event.target.checked)}
-              />
-              I confirm this complete arrangement is for
-              fictional acceptance only.
-            </label>
-
-            <button type="submit" disabled={!ready}>
-              Submit for independent approval
-            </button>
-          </fieldset>
-        </form>
-
-        <h3>Compensation arrangement history</h3>
+        <button type="button" onClick={()=>
+          document.getElementById('compensation-preparation-6175')
+            ?.scrollIntoView({behavior:'smooth'})
+        }>
+          Prepare new arrangement
+        </button>
 
         {data.arrangements.length===0&&
           <p>No project compensation arrangements recorded.</p>
@@ -498,7 +434,12 @@ export function CompensationPlans6170({
             <p>{item.terms.arrangement_scope?.scope==='PROJECT_SPECIFIC'
               ?'Project: '+(data.projects.find(project=>project.project_id===item.terms.arrangement_scope?.project_id)?.project_code||item.terms.arrangement_scope.project_id)
               :'Standard compensation'}</p>
-            <p>Effective date: {item.effective_date}</p>
+            <p>
+              {item.terms.arrangement_scope?.scope==='PROJECT_SPECIFIC'
+                ?'Arrangement reference date: '
+                :'Effective date: '}
+              {item.effective_date}
+            </p>
             <p>Prepared by: {item.preparer_role}</p>
             <p>{item.explanation}</p>
 
@@ -694,6 +635,278 @@ export function CompensationPlans6170({
             }
           </article>
         )}
+
+        <h3 id="compensation-preparation-6175">
+          Prepare compensation arrangement
+        </h3>
+
+        <p>
+          Enter the complete proposed arrangement, including all
+          applicable compensation recipients.
+        </p>
+
+        <form className="historical-review-form-6131"
+          onSubmit={event=>{
+            event.preventDefault();
+
+            if(!ready)return;
+
+            void save({
+              operation:'submit',
+              ...(categorized?{scope,project_id:projectId,terms_format:'CATEGORIZED_COMPENSATION_6849',additional_categories:additional}:{}),
+              effective_date:effectiveDate,
+              rows,
+              explanation,
+              fictional_confirmed:true,
+            },'Compensation arrangement submitted for independent approval.');
+          }}>
+
+          <fieldset disabled={busy}>
+            <label>Arrangement type
+              <select value={scope} onChange={event=>{
+                setScope(event.target.value);setProjectId('');setAdditional([]);
+                setProjectContext(null);setContextError('');
+                setEffectiveDate('');setRows([emptyRow()]);setConfirmed(false);
+              }}>
+                <option value="STANDARD">Standard compensation</option>
+                {data.actor_role==='COMPTROLLER'&&<option value="PROJECT_SPECIFIC">Project-specific compensation</option>}
+              </select>
+            </label>
+            {categorized&&<>
+              <label>Customer project
+                <select required value={projectId} onChange={event=>{
+                  setProjectId(event.target.value);
+                  setRows([emptyRow()]);
+                  setEffectiveDate('');
+                  setProjectContext(null);
+                  setConfirmed(false);
+                }}>
+                  <option value="">Select project</option>
+                  {data.projects.map(project=><option key={project.project_id} value={project.project_id}>
+                    {project.customer_name} - {project.project_code}
+                  </option>)}
+                </select>
+              </label>
+              {contextLoading&&<p role="status">
+                Retrieving verified project information...
+              </p>}
+
+              {contextError&&<p role="alert" className="error">
+                {contextError}
+              </p>}
+
+              {projectContext&&<div style={{
+                padding:14,
+                border:'1px solid #829DAA',
+                borderRadius:6,
+                background:'#F7F8F5',
+                color:'#142B3B',
+              }}>
+                <p>Contract signed date: <strong>
+                  {projectContext.contract_signed_date||'Not verified'}
+                </strong></p>
+
+                <p>Assigned Sales Associate: <strong>
+                  {assigned?.name||'Not established'}
+                </strong></p>
+
+                {assigned?.recipient_name&&<small>
+                  Approved recipient: {assigned.recipient_name}
+                </small>}
+
+                <p>
+                  {projectContext.applicable_arrangement
+                    ?'Applicable approved compensation arrangement: '+projectContext.applicable_arrangement.version
+                    :'No applicable approved compensation arrangement.'}
+                </p>
+
+                {projectContext.review_reasons.map(reason=>
+                  <p key={reason} role="alert">{reason}</p>
+                )}
+
+                <button type="button"
+                  onClick={()=>setContextRevision(value=>value+1)}>
+                  Refresh project information
+                </button>
+              </div>}
+
+              <p>CEO approval is required for project-specific compensation.</p>
+            </>}
+
+            {!categorized&&<label>
+              Effective date
+              <input type="date" required
+                value={effectiveDate}
+                onChange={event=>{
+                  setEffectiveDate(event.target.value);
+                  setConfirmed(false);
+                }}
+              />
+            </label>}
+
+            {rows.map((row,index)=>
+              <div key={index} style={{
+                border:'1px solid #829DAA',
+                borderRadius:6,
+                padding:12,
+                marginTop:12,
+              }}>
+                <h4>Compensation recipient {index+1}</h4>
+
+                <ApprovedRecipientSearch8072
+                  recipients={data.recipients}
+                  value={row.identity_type+':'+row.identity_id}
+                  disabled={busy||(
+                    categorized&&row.expense_category==='sales_commission'
+                  )}
+                  onChange={recipient=>update(index,{
+                    identity_type:recipient?.identity_type||'',
+                    identity_id:recipient?.identity_id||'',
+                  })}
+                />
+
+                {categorized&&row.expense_category==='sales_commission'&&
+                  <p className="muted">
+                    Assigned Sales Associate retrieved automatically
+                    from this project.
+                  </p>
+                }
+
+                <label>
+                  Calculation basis
+                  <select value={row.basis}
+                    onChange={event=>update(index,{
+                      basis:event.target.value,
+                      expense_category:categorized
+                        ?row.expense_category:null,
+                      value:'',
+                    })}>
+                    {bases.filter(([value])=>categorized?value!=='FIXED_PROJECT_AMOUNT':!['FIXED','RETAIL_PRICE'].includes(value)).map(([value,label])=>
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    )}
+                  </select>
+                </label>
+
+                <label>
+                  {['FIXED_PROJECT_AMOUNT','FIXED'].includes(row.basis)
+                    ?'Amount ($)':'Percentage (%)'}
+                  <input type="text" inputMode="decimal"
+                    required value={row.value}
+                    onChange={event=>update(index,{
+                      value:event.target.value,
+                    })}
+                  />
+                </label>
+
+                {(categorized||['FIXED_PROJECT_AMOUNT','FIXED'].includes(row.basis))&&
+                  <label>
+                    Project expense category
+                    <select required
+                      value={row.expense_category||''}
+                      disabled={categorized&&row.expense_category==='sales_commission'}
+                      onChange={event=>update(index,{
+                        expense_category:event.target.value||null,
+                      })}>
+                      <option value="">Select category</option>
+                      {(categorized?[...data.expense_categories,...additional].map(item=>[item.category,item.label]):categories).map(([value,label])=>
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      )}
+                    </select>
+                  </label>
+                }
+
+                {rows.length>1&&
+                  <button type="button" onClick={()=>{
+                    setRows(current=>current.filter(
+                      (_,i)=>i!==index
+                    ));
+                    setConfirmed(false);
+                  }}>
+                    Remove recipient
+                  </button>
+                }
+              </div>
+            )}
+
+            <button type="button" disabled={rows.length>=100}
+              onClick={()=>{
+                setRows(current=>[...current,emptyRow()]);
+                setConfirmed(false);
+              }}>
+              Add recipient
+            </button>
+
+            <div style={{
+              padding:12,
+              background:'#F7F8F5',
+              border:'1px solid #829DAA',
+              borderRadius:6,
+              marginTop:12,
+            }}>
+              <strong>Review compensation calculation</strong>
+              <p>
+                Gross profit percentages are applied first.
+                Cashflow percentages are applied only to the
+                remaining profit.
+              </p>
+              {rows.map((row,index)=>
+                <p key={index}>
+                  {data.recipients.find(person=>
+                    person.identity_type===row.identity_type&&
+                    person.identity_id===row.identity_id
+                  )?.recipient_name||'Select recipient'}
+                  {' - '}{termValue(row)}
+                  {' - '}{basisLabel(row.basis)}
+                </p>
+              )}
+            </div>
+
+            <p>Gross profit percentages: {grossTotal}%</p>
+            <p>Cashflow percentages: {cashflowTotal}%</p>
+
+            <label>
+              Reason for arrangement
+              <textarea required maxLength={2000}
+                value={explanation}
+                onChange={event=>{
+                  setExplanation(event.target.value);
+                  setConfirmed(false);
+                }}
+              />
+            </label>
+
+            <label className="customer-payment-confirm">
+              <input type="checkbox" checked={confirmed}
+                onChange={event=>setConfirmed(event.target.checked)}
+              />
+              I confirm this complete arrangement is for
+              fictional acceptance only.
+            </label>
+
+            {!ready&&!busy&&blockingReasons.length>0&&
+              <div role="status" style={{margin:'12px 0'}}>
+                <strong>Before submitting:</strong>
+                <ul>
+                  {blockingReasons.map((reason,index)=>
+                    <li key={index}>{reason}</li>
+                  )}
+                </ul>
+              </div>
+            }
+
+            <button type="submit" disabled={!ready}>
+              Submit for independent approval
+            </button>
+
+            {error&&<p role="alert" className="error">{error}</p>}
+            {message&&<p role="status">{message}</p>
+          }</fieldset>
+        </form>
+
       </>}
     </>}
   </section>;

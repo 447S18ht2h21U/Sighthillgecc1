@@ -239,6 +239,17 @@ def integrated_expense_source(actor, project, source):
         "development_only": True,
     }
 
+    if "hybrid_compensation" in arrangement:
+
+        from .hybrid_expense_policy_8107 import verify_distributor
+
+        try:
+            verify_distributor(source, arrangement["hybrid_compensation"])
+        except ValueError as error:
+            raise ValidationError(str(error)) from None
+
+        result["hybrid_compensation"] = arrangement["hybrid_compensation"]
+
     result["integrated_source_digest"] = canonical_hash(
         result
     )
@@ -303,6 +314,12 @@ def integrated_calculation(
             result["binding"][key] == binding[key],
             "Integrated financial source changed.",
         )
+
+    require(
+        result["binding"].get("hybrid_compensation")
+            == binding.get("hybrid_compensation"),
+        "Verified hybrid compensation source changed.",
+    )
 
     calculated = result["calculation"]
 
@@ -594,12 +611,109 @@ def workspace_state(actor, project_id):
         project, msr, statement
     )
 
-    return _workspace_result(
+    result = _workspace_result(
         actor,
         source,
         statement,
         approval,
     )
+
+    # Established statements retain their original
+    # expense and compensation evidence.
+
+    if statement is not None:
+        return result
+
+    if source.get("receipt_source_type") != "AUTOMATIC_RECEIPT":
+        return result
+
+    from .compensation_project_context_8071 import (
+        compensation_project_context,
+    )
+
+    context_data = compensation_project_context(
+        actor,
+        project.pk,
+    )
+
+    arrangement = context_data["applicable_arrangement"]
+
+    reasons = list(context_data["review_reasons"])
+
+    if arrangement is None and not reasons:
+        reasons.append(
+            "An independently approved compensation arrangement is required before preparing project expenses."
+        )
+
+    covered = set()
+
+    if arrangement is not None:
+
+        terms = arrangement["terms"]
+
+        if terms.get("expense_terms_format") == "CATEGORIZED_COMPENSATION_6849":
+
+            covered = {
+                row["expense_category"]
+                for row in terms["rows"]
+                if row.get("expense_category")
+            }
+
+    result["compensation_prerequisite"] = {
+        "approved_arrangement_available": (
+            arrangement is not None
+        ),
+        "arrangement_id": (
+            arrangement["arrangement_id"]
+            if arrangement is not None else None
+        ),
+        "arrangement_version": (
+            arrangement["version"]
+            if arrangement is not None else None
+        ),
+        "contract_signed_date": (
+            context_data["contract_signed_date"]
+        ),
+        "compensation_categories": sorted(covered),
+        "review_reasons": reasons,
+        "project_id": str(project.pk),
+        "preparation_available": (
+            actor.role == "COMPTROLLER"
+            and arrangement is not None
+            and not reasons
+        ),
+    }
+
+    result["preparation_available"] = (
+        result["compensation_prerequisite"][
+            "preparation_available"
+        ]
+    )
+
+    result["expense_reconciliation_available"] = False
+    result["statement_preparation_available"] = False
+
+    if result["preparation_available"]:
+
+        from .remaining_expense_reconciliation_6852 import (
+            reconciled_source,
+        )
+
+        reconciliation = reconciled_source(
+            actor=actor,
+            project_id=project.pk,
+        )
+
+        result["remaining_expense_reconciliation"] = reconciliation
+
+        result["expense_reconciliation_available"] = True
+
+        result["statement_preparation_available"] = (
+            reconciliation["remaining_expenses_reconciled"]
+            is True
+        )
+
+    return result
 
 
 def _workspace_result(
@@ -746,7 +860,14 @@ def prepare(
             "preparer_role": actor.role,
             "prepared_at": timezone.now().isoformat(),
             "entered_amounts": {
-                key: calculated["expenses"][key]
+                key: (
+                    calculated[
+                        "remaining_expense_reconciliation"
+                    ]["amounts"][key]
+                    if source.get("receipt_source_type")
+                        == "AUTOMATIC_RECEIPT"
+                    else calculated["expenses"][key]
+                )
                 for key in entered_categories
             },
             "calculation": calculated,
@@ -928,7 +1049,115 @@ def workspace(request, project_id):
 
         action = data.get("action")
 
-        if action == "prepare":
+        if action == "confirm_zero_expenses":
+
+            require(
+                set(data) == {
+                    "action",
+                    "integrated_source_digest",
+                    "categories",
+                    "zero_expense_confirmed",
+                    "fictional_confirmed",
+                },
+                "Invalid zero-expense confirmation fields.",
+            )
+
+            from .remaining_expense_reconciliation_6852 import (
+                confirm_zero_expenses_8077,
+            )
+
+            with transaction.atomic():
+
+                confirm_zero_expenses_8077(
+                    actor=request.user,
+                    project_id=project_id,
+                    expected_integrated_source_digest=
+                        data["integrated_source_digest"],
+                    categories=data["categories"],
+                    zero_expense_confirmed=
+                        data["zero_expense_confirmed"],
+                    fictional_confirmed=
+                        data["fictional_confirmed"],
+                )
+
+                result = workspace_state(
+                    request.user,
+                    project_id,
+                )
+
+        elif action == "reconcile_expense":
+
+            require(
+                set(data) == {
+                    "action",
+                    "integrated_source_digest",
+                    "category",
+                    "vendor",
+                    "reference",
+                    "amount",
+                    "document_base64",
+                    "document_examined",
+                    "project_expense_confirmed",
+                    "no_overlap_confirmed",
+                    "fictional_confirmed",
+                },
+                "Invalid expense reconciliation fields.",
+            )
+
+            import base64
+            import binascii
+
+            from .remaining_expense_reconciliation_6852 import (
+                reconcile,
+                MAX_BYTES,
+            )
+
+            encoded = data["document_base64"]
+
+            require(
+                isinstance(encoded,str)
+                and 0 < len(encoded)
+                    <= 4 * ((MAX_BYTES + 2) // 3),
+                "Valid supporting document required.",
+            )
+
+            try:
+                content = base64.b64decode(
+                    encoded,
+                    validate=True,
+                )
+            except (ValueError,TypeError,binascii.Error):
+                raise ValidationError(
+                    "Invalid supporting document."
+                ) from None
+
+            with transaction.atomic():
+
+                reconcile(
+                    actor=request.user,
+                    project_id=project_id,
+                    expected_integrated_source_digest=
+                        data["integrated_source_digest"],
+                    category=data["category"],
+                    vendor=data["vendor"],
+                    reference=data["reference"],
+                    amount=data["amount"],
+                    content=content,
+                    document_examined=data["document_examined"],
+                    project_expense_confirmed=
+                        data["project_expense_confirmed"],
+                    no_overlap_confirmed=
+                        data["no_overlap_confirmed"],
+                    fictional_confirmed=
+                        data["fictional_confirmed"],
+                )
+
+                result = workspace_state(
+                    request.user,
+                    project_id,
+                )
+
+        elif action == "prepare":
 
             require(
                 set(data) == {

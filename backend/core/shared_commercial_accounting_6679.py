@@ -493,6 +493,26 @@ def vendor_source(actor, project, customer):
         pk=source["invoice_id"]
     )
 
+    from .authoritative_invoice_evidence_8030 import (
+        require_legacy_consumer_safe,
+    )
+
+    from .models import DistributorInvoiceAllocation
+
+    require_legacy_consumer_safe(invoice.pk)
+
+    if (
+        source.get("source_type") == "CURRENT_INVOICE_EVIDENCE"
+        or source.get("shared_invoice")
+        or DistributorInvoiceAllocation.objects.filter(
+            invoice=invoice
+        ).count() != 1
+    ):
+        reject(
+            "Shared distributor costs require consolidated "
+            "invoice accounting before journal preparation."
+        )
+
     if (
         invoice.currency != "USD"
         or invoice.content_sha256.lower()

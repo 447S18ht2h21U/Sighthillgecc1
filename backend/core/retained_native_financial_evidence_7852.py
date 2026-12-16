@@ -325,12 +325,20 @@ def native_inventory(msr, projection):
         plan__in=plans,
     )
 
-    require(
-        packages.count() == 1,
-        "Unique applicable commercial package required.",
+    # The independently verified contract projection identifies
+    # the applicable commercial package. Other retained packages
+    # are not substitutes for that verified identity.
+
+    applicable = packages.filter(
+        pk=projection["package_id"],
     )
 
-    package = packages.get()
+    require(
+        applicable.count() == 1,
+        "Unique verified commercial package required.",
+    )
+
+    package = applicable.get()
 
     require(
         str(package.pk) == projection["package_id"]

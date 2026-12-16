@@ -184,8 +184,32 @@ def normalize_scoped_arrangement_terms(
 
         from .categorized_compensation_terms_6849 import (
             FORMAT,
+            STANDARD_TABLE_FORMAT,
             normalize_categorized_terms,
         )
+
+        if terms_format == STANDARD_TABLE_FORMAT:
+
+            from .hybrid_compensation_terms_8102 import ADDITIONAL_CATEGORIES
+
+            if scope != STANDARD or project_id is not None:
+                raise ValidationError("Standard table requires standard scope.")
+
+            terms = normalize_categorized_terms(
+                actor,
+                rows,
+                project=None,
+                standard=True,
+                additional_categories=ADDITIONAL_CATEGORIES,
+            )
+
+            if additional_categories and (
+                list(additional_categories)
+                    != terms["additional_expense_categories"]
+            ):
+                raise ValidationError("Standard expense categories differ.")
+
+            return bind_scope(terms, scope=STANDARD)
 
         if terms_format != FORMAT:
             raise ValidationError(
@@ -506,6 +530,100 @@ def protect_retained_compensation(effective_date, terms):
         )
 
 
+
+def validate_revision_predecessor_8091(
+    *, actor, effective_date, terms, revision
+):
+    from .compensation_arrangement_scope_6707 import (
+        PROJECT_SPECIFIC,
+        scope_from_terms,
+        REVISION_KEY,
+    )
+
+    scope = scope_from_terms(terms)
+
+    if scope["scope"] != PROJECT_SPECIFIC:
+        raise ValidationError(
+            "Only project-specific revisions are supported."
+        )
+
+    if not isinstance(revision, dict) or set(revision) != {
+        "previous_arrangement_id",
+        "previous_terms_digest",
+        "previous_approval_digest",
+    }:
+        raise ValidationError(
+            "Exact approved predecessor evidence required."
+        )
+
+    selected = select_arrangement(
+        actor,
+        effective_on=effective_date,
+        known_at=timezone.now(),
+        project_id=scope["project_id"],
+    )
+
+    if selected is None or selected["effective_date"] != effective_date.isoformat():
+        raise ValidationError(
+            "Current approved project arrangement required."
+        )
+
+    if scope_from_terms(selected["terms"]) != scope:
+        raise ValidationError(
+            "Revision must preserve the original project."
+        )
+
+    expected = {
+        "previous_arrangement_id": selected["arrangement_id"],
+        "previous_terms_digest": selected["terms_digest"],
+        "previous_approval_digest": selected["approval"]["evidence_digest"],
+    }
+
+    if revision != expected:
+        raise ValidationError(
+            "Approved arrangement changed. Refresh and review."
+        )
+
+    from .models import Project, ProjectEvidence
+    from .fictional_expense_workspace_6662 import (
+        STATEMENT_KIND,
+        APPROVAL_KIND,
+    )
+    from .remaining_expense_reconciliation_6852 import (
+        KIND as POSITIVE_EXPENSE_KIND,
+    )
+
+    Project.objects.select_for_update().get(
+        pk=scope["project_id"]
+    )
+
+    if ProjectEvidence.objects.filter(
+        msr__project_id=scope["project_id"],
+        kind__in=(
+            STATEMENT_KIND,
+            APPROVAL_KIND,
+            POSITIVE_EXPENSE_KIND,
+            "PROJECT_COMPENSATION_6187",
+        ),
+    ).exists():
+        raise ValidationError(
+            "Retained financial evidence requires a controlled correction."
+        )
+
+    previous_terms = dict(selected["terms"])
+    previous_terms.pop(REVISION_KEY, None)
+
+    proposed_terms = dict(terms)
+    proposed_terms.pop(REVISION_KEY, None)
+
+    if previous_terms == proposed_terms:
+        raise ValidationError(
+            "Enter a compensation correction before submitting."
+        )
+
+    return expected
+
+
 @transaction.atomic
 def submit_arrangement(
     *,
@@ -518,6 +636,8 @@ def submit_arrangement(
     project_id=None,
     terms_format=None,
     additional_categories=(),
+    revision=None,
+    hybrid_binding=None,
 ):
     require_management(actor)
 
@@ -557,12 +677,60 @@ def submit_arrangement(
         additional_categories=additional_categories,
     )
 
+    from .standard_compensation_tables_8103 import (
+        is_standard_table, validate_standard_schedule,
+    )
+
+    if is_standard_table(terms):
+
+        if actor.role != "COMPTROLLER" or revision is not None:
+            raise ValidationError(
+                "The Comptroller must prepare a new standard version."
+            )
+
+        validate_standard_schedule(actor, effective_date)
+
+    if hybrid_binding is not None:
+
+        from .hybrid_exception_approval_8105 import (
+            HYBRID_KEY, validate_hybrid_binding,
+        )
+
+        verified_binding = validate_hybrid_binding(
+            actor=actor,
+            effective_date=effective_date,
+            terms=terms,
+            binding=hybrid_binding,
+        )
+
+        terms = {**terms, HYBRID_KEY: verified_binding}
+
     protect_retained_compensation(
         effective_date,
         terms,
     )
 
-    if approved_scope_conflict(
+    if revision is not None:
+        from .compensation_arrangement_scope_6707 import REVISION_KEY
+
+        if actor.role != "COMPTROLLER":
+            raise ValidationError(
+                "The Comptroller must prepare compensation revisions."
+            )
+
+        predecessor = validate_revision_predecessor_8091(
+            actor=actor,
+            effective_date=effective_date,
+            terms=terms,
+            revision=revision,
+        )
+
+        terms = {
+            **terms,
+            REVISION_KEY: predecessor,
+        }
+
+    elif approved_scope_conflict(
         effective_date,
         terms,
     ):
@@ -680,7 +848,39 @@ def approve_arrangement(
             "This arrangement has already been approved."
         )
 
-    if approved_scope_conflict(
+    validate_arrangement_record(arrangement)
+
+    from .standard_compensation_tables_8103 import (
+        is_standard_table, validate_standard_schedule,
+    )
+
+    if is_standard_table(arrangement.terms):
+
+        if actor.role != "CEO" or arrangement.preparer_role != "COMPTROLLER":
+            raise ValidationError(
+                "Independent CEO approval required for a standard version."
+            )
+
+        validate_standard_schedule(actor, arrangement.effective_date)
+
+    from .compensation_arrangement_scope_6707 import REVISION_KEY
+
+    revision = arrangement.terms.get(REVISION_KEY)
+
+    if revision is not None:
+        if actor.role != "CEO" or arrangement.preparer_role != "COMPTROLLER":
+            raise ValidationError(
+                "Independent CEO approval required for compensation revisions."
+            )
+
+        validate_revision_predecessor_8091(
+            actor=actor,
+            effective_date=arrangement.effective_date,
+            terms=arrangement.terms,
+            revision=revision,
+        )
+
+    elif approved_scope_conflict(
         arrangement.effective_date,
         arrangement.terms,
     ):
@@ -736,6 +936,35 @@ def approve_arrangement(
         current_terms = normalize_terms(
             actor, submitted_rows
         )
+
+    from .hybrid_exception_approval_8105 import (
+        HYBRID_KEY, validate_hybrid_binding,
+    )
+
+    if HYBRID_KEY in arrangement.terms:
+
+        if actor.role != "CEO" or arrangement.preparer_role != "COMPTROLLER":
+            raise ValidationError(
+                "Independent CEO approval required for individual exceptions."
+            )
+
+        verified_binding = validate_hybrid_binding(
+            actor=actor,
+            effective_date=arrangement.effective_date,
+            terms=current_terms,
+            binding=arrangement.terms[HYBRID_KEY],
+        )
+
+        current_terms = {
+            **current_terms,
+            HYBRID_KEY: verified_binding,
+        }
+
+    if revision is not None:
+        current_terms = {
+            **current_terms,
+            REVISION_KEY: revision,
+        }
 
     if current_terms != arrangement.terms:
         raise ValidationError(
@@ -845,7 +1074,15 @@ def select_arrangement(
 
     applicable = []
 
+    from .standard_compensation_tables_8103 import is_standard_table
+
     for arrangement in candidates:
+
+        # A complete standard directory is not itself a project
+        # arrangement. The hybrid project resolver will consume it.
+        if is_standard_table(arrangement.terms):
+            continue
+
         scope = scope_from_terms(arrangement.terms)
 
         if (

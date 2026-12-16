@@ -259,6 +259,22 @@ def record_invoice_equipment_review(
 
     _verify_content(allocation.invoice)
 
+
+    from .models import DistributorInvoice
+
+    from .invoice_financial_protection_8032 import (
+        require_original_invoice_mutation_allowed,
+    )
+
+    locked_invoice = (
+        DistributorInvoice.objects.select_for_update()
+        .get(pk=allocation.invoice_id)
+    )
+
+    require_original_invoice_mutation_allowed(
+        locked_invoice.pk
+    )
+
     if (
         no_equipment_on_invoice
         and allocation.equipment_amount > 0

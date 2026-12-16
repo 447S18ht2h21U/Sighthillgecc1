@@ -320,6 +320,89 @@ def source_projection(
 
     for invoice in workspace["distributor_sources"]:
 
+        if (
+            invoice.get("shared_invoice")
+            or invoice.get("source_type") == "CURRENT_INVOICE_EVIDENCE"
+            or (
+                "project_allocated_total" in invoice
+                and amount(invoice["project_allocated_total"])
+                    != positive(invoice["invoice_total"])
+            )
+        ):
+            reject(
+                "Shared or revised distributor costs require "
+                "consolidated invoice-level vendor reconciliation. "
+                "Project expenses remain separately allocated."
+            )
+
+        if invoice.get("source_type") == "CURRENT_INVOICE_EVIDENCE":
+
+            classified = invoice.get("classified_expenses")
+
+            if not isinstance(classified, dict):
+                reject("Classified distributor evidence required.")
+
+            if not (
+                invoice.get("verification_id")
+                and (
+                    invoice.get("allocation_id")
+                    or (
+                        invoice.get("revision_id")
+                        and invoice.get("revision_sha256")
+                    )
+                )
+                and invoice["project_id"] == binding["project_id"]
+                and invoice["msr_id"] == binding["msr_id"]
+            ):
+                reject("Current distributor allocation identity differs.")
+
+            equipment = amount(
+                invoice["equipment_amount"]
+            )
+
+            materials = amount(
+                invoice["materials_amount"]
+            )
+
+            other = amount(
+                invoice["other_amount"]
+            )
+
+            allocated = amount(
+                invoice["allocated_total"]
+            )
+
+            total = positive(invoice["invoice_total"])
+
+            if not (
+                ZERO < allocated <= total
+                and equipment + materials + other == allocated
+                and amount(classified.get("equipment", "0.00"))
+                    == equipment
+                and amount(classified.get("materials", "0.00"))
+                    == materials
+                and sum(
+                    (amount(value) for value in classified.values()),
+                    ZERO,
+                ) == allocated
+            ):
+                reject("Classified distributor allocation differs.")
+
+            add_source(
+                kind="VERIFIED_DISTRIBUTOR_INVOICE",
+                identity=invoice["invoice_id"],
+                document_hash=invoice["invoice_sha256"],
+                evidence=invoice,
+                allocations={
+                    category: display(amount(value))
+                    for category, value in classified.items()
+                },
+                reference=invoice["invoice_number"],
+            )
+
+            continue
+
+
         equipment = amount(
             invoice["equipment_amount"]
         )

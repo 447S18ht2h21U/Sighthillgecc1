@@ -345,6 +345,11 @@ def reconcile(
     )
 
     require(
+        "hybrid_compensation" not in binding,
+        "Internal compensation requires an approved individual exception.",
+    )
+
+    require(
         category in binding["remaining_categories"],
         "Only unreconciled remaining expense categories are allowed.",
     )
@@ -551,6 +556,32 @@ def reconciled_source(
 
         present.add(row["category"])
 
+    from .hybrid_expense_policy_8107 import automatic_zero_categories
+
+    try:
+        automatic_zeros = automatic_zero_categories(binding, rows)
+    except ValueError as error:
+        raise ValidationError(str(error)) from None
+
+    present.update(automatic_zeros)
+
+    zero_confirmations = (
+        {}
+        if "hybrid_compensation" in binding
+        else retained_zero_confirmations_8077(project, msr, binding)
+    )
+
+    # A later positive supporting expense takes precedence
+    # over an earlier zero confirmation. Preserve both records.
+
+    active_zero = {
+        category: confirmation
+        for category, confirmation in zero_confirmations.items()
+        if category not in present
+    }
+
+    present.update(active_zero)
+
     missing = sorted(
         set(amounts) - present
     )
@@ -582,8 +613,267 @@ def reconciled_source(
         **SAFE_FLAGS,
     }
 
+    if zero_confirmations:
+
+        result["zero_expense_confirmations"] = [
+            {
+                **confirmation,
+                "superseded_by_positive_expense":
+                    category not in active_zero,
+            }
+            for category,confirmation in
+            sorted(zero_confirmations.items())
+        ]
+
+    if "hybrid_compensation" in binding:
+        result["automatic_zero_categories"] = automatic_zeros
+
     result["reconciliation_digest"] = canonical_hash(
         result
     )
 
     return result
+
+
+# Explicit confirmation of categories with no additional expense.
+# Positive expenses continue to require their existing evidence.
+
+ZERO_KIND_8077 = "FICTIONAL_ZERO_EXPENSE_8077"
+ZERO_ACTION_8077 = "expense.zero_additional_cost_confirmed_8077"
+
+
+def retained_zero_confirmations_8077(project, msr, binding):
+
+    records = ProjectEvidence.objects.filter(
+        msr__project=project,
+        kind=ZERO_KIND_8077,
+    ).order_by("pk")
+
+    confirmed = {}
+
+    for record in records:
+
+        verify_record(record, ZERO_ACTION_8077)
+
+        data = record.data
+
+        require(
+            record.msr_id == msr.pk
+            and data.get("status")
+                == "ZERO_ADDITIONAL_EXPENSE_CONFIRMED"
+            and data.get("project_id") == str(project.pk)
+            and data.get("msr_id") == str(msr.pk)
+            and data.get("confirmed_by")
+                == str(record.created_by_id)
+            and data.get("confirmer_role") == "COMPTROLLER"
+            and data.get("zero_expense_confirmed") is True
+            and data.get("fictional_confirmed") is True
+            and data.get("amount") == "0.00",
+            "Retained zero-expense confirmation requires review.",
+        )
+
+        require(
+            all(
+                data.get(key) is value
+                for key,value in SAFE_FLAGS.items()
+            ),
+            "Unexpected zero-expense financial authority.",
+        )
+
+        categories = data.get("categories")
+
+        require(
+            isinstance(categories, list)
+            and bool(categories)
+            and len(categories) == len(set(categories))
+,
+            "Retained zero-expense categories differ.",
+        )
+
+        require(
+            all(isinstance(category, str) for category in categories)
+            and isinstance(data.get("integrated_source_digest"), str)
+            and len(data["integrated_source_digest"]) == 64
+            and all(
+                character in "0123456789abcdef"
+                for character in data["integrated_source_digest"]
+            ),
+            "Invalid historical zero-expense evidence.",
+        )
+
+        # Historical confirmations remain immutable but cannot
+        # satisfy a changed financial source. Fresh confirmation
+        # is required for the currently applicable categories.
+        if (
+            data["integrated_source_digest"]
+            != binding["integrated_source_digest"]
+        ):
+            continue
+
+        require(
+            set(categories).issubset(binding["remaining_categories"]),
+            "Current zero-expense categories differ.",
+        )
+
+        for category in categories:
+
+            require(
+                category not in confirmed,
+                "Duplicate zero-expense confirmation.",
+            )
+
+            confirmed[category] = {
+                "category": category,
+                "amount": "0.00",
+                "source_record_id": str(record.pk),
+                "source_record_digest": record.digest,
+                "confirmed_by": data["confirmed_by"],
+                "confirmed_at": data["confirmed_at"],
+            }
+
+    return confirmed
+
+
+@pdf_extraction_scope
+@transaction.atomic
+def confirm_zero_expenses_8077(
+    *,
+    actor,
+    project_id,
+    expected_integrated_source_digest,
+    categories,
+    zero_expense_confirmed,
+    fictional_confirmed,
+):
+
+    from .fictional_project_completion_review_6593 import (
+        management_context,
+    )
+
+    from .shared_read_only_verification_7683 import (
+        protected_revision_read_scope,
+    )
+
+    actor, project, msr, manager, assignment = (
+        management_context(actor, project_id)
+    )
+
+    require(
+        actor.role == "COMPTROLLER",
+        "Comptroller expense confirmation required.",
+    )
+
+    Project.objects.select_for_update().get(pk=project.pk)
+
+    with protected_revision_read_scope(
+        actor_id=manager.pk,
+    ):
+
+        actor, project, msr, source, binding = source_context(
+            actor, project_id
+        )
+
+    from .fictional_expense_workspace_6662 import (
+        STATEMENT_KIND,
+        APPROVAL_KIND,
+    )
+
+    require(
+        not ProjectEvidence.objects.filter(
+            msr__project=project,
+            kind__in=(STATEMENT_KIND, APPROVAL_KIND),
+        ).exists(),
+        "Retained expenses require a controlled correction workflow.",
+    )
+
+    require(
+        expected_integrated_source_digest
+            == binding["integrated_source_digest"],
+        "Expense sources changed. Refresh and review.",
+    )
+
+    require(
+        "hybrid_compensation" not in binding,
+        "Unused internal expense categories are automatically reconciled.",
+    )
+
+    require(
+        zero_expense_confirmed is True
+        and fictional_confirmed is True,
+        "Explicit zero-expense confirmation required.",
+    )
+
+    require(
+        isinstance(categories,list)
+        and bool(categories)
+        and all(isinstance(item,str) for item in categories)
+        and len(categories) == len(set(categories))
+        and set(categories).issubset(
+            binding["remaining_categories"]
+        ),
+        "Select eligible remaining expense categories.",
+    )
+
+    positive_rows = retained_rows(
+        project, msr, binding
+    )
+
+    positive_categories = {
+        row["category"] for row in positive_rows
+    }
+
+    require(
+        not set(categories).intersection(positive_categories),
+        "This category already has supporting expense records.",
+    )
+
+    existing = retained_zero_confirmations_8077(
+        project, msr, binding
+    )
+
+    require(
+        not set(categories).intersection(existing),
+        "Zero expense already confirmed.",
+    )
+
+    data = {
+        "transaction_id": str(uuid4()),
+        "status": "ZERO_ADDITIONAL_EXPENSE_CONFIRMED",
+        "project_id": str(project.pk),
+        "msr_id": str(msr.pk),
+        "integrated_source_digest":
+            binding["integrated_source_digest"],
+        "categories": sorted(categories),
+        "amount": "0.00",
+        "confirmed_by": str(actor.pk),
+        "confirmer_role": actor.role,
+        "confirmed_at": timezone.now().isoformat(),
+        "zero_expense_confirmed": True,
+        "fictional_confirmed": True,
+        **SAFE_FLAGS,
+    }
+
+    record = store_record(
+        msr,
+        actor,
+        ZERO_KIND_8077,
+        ZERO_ACTION_8077,
+        data,
+    )
+
+    verified = retained_zero_confirmations_8077(
+        project, msr, binding
+    )
+
+    require(
+        all(
+            verified[category]["source_record_id"]
+                == str(record.pk)
+            and verified[category]["source_record_digest"]
+                == record.digest
+            for category in categories
+        ),
+        "Zero-expense confirmation retention failed.",
+    )
+
+    return record

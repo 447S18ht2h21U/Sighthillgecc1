@@ -416,6 +416,16 @@ def record_distributor_invoice(
         invoice_number.casefold().split()
     )
 
+
+    from .invoice_financial_protection_8032 import (
+        require_original_identity_available,
+    )
+
+    require_original_identity_available(
+        distributor_name,
+        invoice_number,
+    )
+
     if DistributorInvoice.objects.filter(
         distributor_key=distributor_key,
         invoice_number_key=number_key,
@@ -505,6 +515,13 @@ def allocate_existing_invoice(
         raise ValidationError(
             "Distributor invoice not found."
         )
+
+
+    from .invoice_financial_protection_8032 import (
+        require_original_invoice_mutation_allowed,
+    )
+
+    require_original_invoice_mutation_allowed(invoice.pk)
 
     return _allocate_locked(
         actor=current,
@@ -615,6 +632,13 @@ def verify_distributor_invoice(
     )
 
     _verify_content(invoice)
+
+
+    from .invoice_financial_protection_8032 import (
+        require_original_invoice_mutation_allowed,
+    )
+
+    require_original_invoice_mutation_allowed(invoice.pk)
 
     require_independent_invoice_reviewer(
         current,

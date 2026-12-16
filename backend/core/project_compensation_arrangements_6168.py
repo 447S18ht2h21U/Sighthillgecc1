@@ -131,24 +131,57 @@ def available_recipients(actor):
 
     result = []
 
-    for person in Employee.objects.filter(
-        status="ACTIVE"
-    ).order_by("employee_number"):
-        result.append(
-            recipient_identity("EMPLOYEE", person.pk)
-        )
+    employees = (
+        Employee.objects.filter(status="ACTIVE")
+        .select_related("user")
+        .order_by("employee_number")
+    )
 
-    for engagement in ContractorEngagement.objects.filter(
-        status="ACTIVE"
-    ).order_by("engagement_code"):
-        result.append(
-            recipient_identity(
-                "CONTRACTOR_ENGAGEMENT",
-                engagement.pk,
-            )
-        )
+    for person in employees:
+
+        result.append({
+            "identity_type": "EMPLOYEE",
+            "identity_id": str(person.pk),
+            "recipient_name": person.legal_name,
+            "recipient_number": person.employee_number,
+            "user_id": (
+                str(person.user_id)
+                if person.user_id else None
+            ),
+            "directory_name": (
+                person.user.get_full_name()
+                if person.user_id else ""
+            ),
+            "username": (
+                person.user.username
+                if person.user_id else ""
+            ),
+        })
+
+    engagements = (
+        ContractorEngagement.objects
+        .filter(status="ACTIVE")
+        .select_related("contractor")
+        .order_by("engagement_code")
+    )
+
+    for engagement in engagements:
+
+        result.append({
+            "identity_type": "CONTRACTOR_ENGAGEMENT",
+            "identity_id": str(engagement.pk),
+            "recipient_name": engagement.contractor.legal_name,
+            "recipient_number": engagement.engagement_code,
+            "user_id": (
+                str(engagement.contractor.user_id)
+                if engagement.contractor.user_id else None
+            ),
+            "directory_name": engagement.contractor.legal_name,
+            "username": "",
+        })
 
     return result
+
 
 
 def normalize_terms(actor, rows, *, alternative_associates=False):

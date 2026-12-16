@@ -155,6 +155,82 @@ def financial_source(invoice):
 
     row = invoice_row(invoice)
 
+    if row.get("pending_revision_id"):
+        raise ValidationError(
+            "Invoice correction awaiting independent verification."
+        )
+
+    if row.get("current_revision_id"):
+
+        from .authoritative_invoice_evidence_8030 import (
+            current_invoice_financial_projection,
+        )
+
+        evidence = current_invoice_financial_projection(
+            invoice
+        )
+
+        if not (
+            evidence["currency"] == "USD"
+            and evidence["revision_id"]
+                == row["current_revision_id"]
+            and evidence["all_allocations_verified"]
+            and evidence["fully_allocated"]
+            and evidence["allocations"]
+            and not evidence["pending_revision_id"]
+        ):
+            raise ValidationError(
+                "Current invoice allocations must be fully "
+                "reconciled before vendor financial review."
+            )
+
+        return {
+            "invoice_id": str(invoice.pk),
+            "distributor_name": (
+                evidence["details"]["distributor_name"]
+            ),
+            "invoice_number": (
+                evidence["details"]["invoice_number"]
+            ),
+            "invoice_date": (
+                evidence["details"]["invoice_date"]
+            ),
+            "invoice_total": (
+                evidence["details"]["invoice_total"]
+            ),
+            "currency": evidence["currency"],
+            "invoice_sha256": invoice.content_sha256,
+            "allocated_total": evidence["allocated_total"],
+            "revision_id": evidence["revision_id"],
+            "revision_sha256": evidence["revision_sha256"],
+            "evidence_sha256": evidence["evidence_sha256"],
+            "allocations": [
+                {
+                    "project_id": item["project_id"],
+                    "msr_id": item["msr_id"],
+                    "allocation_id": (
+                        item["allocation_id"]
+                    ),
+                    "revision_id": item["revision_id"],
+                    "verification_id": item["verification_id"],
+                    "equipment_amount": (
+                        item["equipment_amount"]
+                    ),
+                    "materials_amount": (
+                        item["material_amount"]
+                    ),
+                    "other_amount": item["other_amount"],
+                    "allocated_amount": (
+                        item["allocated_total"]
+                    ),
+                    "allocation_verified": True,
+                    "current_approved_msr": True,
+                    "original_verification_independent": True,
+                }
+                for item in evidence["allocations"]
+            ],
+        }
+
     if (
         row["original_document_verified"] is not True
         or row["allocations_reconcile"] is not True
@@ -219,7 +295,87 @@ def approval_payload(obligation,approval):
     }
 
 
+
+def current_vendor_invoice_values_8043(invoice):
+    """Read one current invoice value for one vendor obligation."""
+
+    from datetime import date
+    from decimal import Decimal
+
+    from .models import (
+        DistributorInvoiceCurrentRevision8025,
+        DistributorInvoiceRevision8024,
+    )
+
+    if DistributorInvoiceRevision8024.objects.filter(
+        invoice=invoice,
+        independent_decision__isnull=True,
+    ).exists():
+        raise ValidationError(
+            "Invoice correction awaiting independent verification."
+        )
+
+    if not DistributorInvoiceCurrentRevision8025.objects.filter(
+        invoice=invoice,
+    ).exists():
+
+        return {
+            "amount": invoice.invoice_total,
+            "invoice_date": invoice.invoice_date,
+            "revision_id": None,
+        }
+
+    from .authoritative_invoice_evidence_8030 import (
+        current_invoice_financial_projection,
+    )
+
+    evidence = current_invoice_financial_projection(
+        invoice
+    )
+
+    if (
+        evidence["currency"] != "USD"
+        or evidence["pending_revision_id"]
+        or not evidence["revision_id"]
+    ):
+        raise ValidationError(
+            "Current vendor invoice evidence requires review."
+        )
+
+    if not (
+        evidence["allocations"]
+        and evidence["all_allocations_verified"]
+    ):
+        raise ValidationError(
+            "Independent verification of current invoice "
+            "allocations is required."
+        )
+
+    total = Decimal(
+        evidence["details"]["invoice_total"]
+    )
+
+    if total <= 0:
+        raise ValidationError(
+            "Vendor invoice amount must be positive."
+        )
+
+    return {
+        "amount": total,
+        "invoice_date": date.fromisoformat(
+            evidence["details"]["invoice_date"]
+        ),
+        "revision_id": evidence["revision_id"],
+        "revision_sha256": evidence["revision_sha256"],
+        "evidence_sha256": evidence["evidence_sha256"],
+    }
+
+
 def validate_retained(obligation):
+
+    current_invoice = current_vendor_invoice_values_8043(
+        obligation.invoice
+    )
 
     if (
         obligation.development_only is not True
@@ -233,10 +389,15 @@ def validate_retained(obligation):
         or canonical_hash(obligation_payload(obligation))
             != obligation.source_digest
         or obligation.amount
-            != obligation.invoice.invoice_total
-        or not retained_financial_source_matches_6633(
-            obligation.source_snapshot,
-            financial_source(obligation.invoice),
+            != current_invoice["amount"]
+        or not (
+            obligation.source_snapshot
+                == financial_source(obligation.invoice)
+            if obligation.source_snapshot.get("revision_id")
+            else retained_financial_source_matches_6633(
+                obligation.source_snapshot,
+                financial_source(obligation.invoice),
+            )
         )
     ):
         raise ValidationError(
@@ -341,6 +502,16 @@ def prepare_obligation(
     if invoice is None:
         raise ValidationError("Distributor invoice not found.")
 
+    from .models import DistributorInvoiceRevision8024
+
+    if DistributorInvoiceRevision8024.objects.filter(
+        invoice=invoice,
+        independent_decision__isnull=True,
+    ).exists():
+        raise ValidationError(
+            "Invoice correction awaiting verification."
+        )
+
     from .vendor_obligation_exclusivity_6884 import (
         require_no_shared_obligation,
     )
@@ -357,7 +528,11 @@ def prepare_obligation(
     if type(payment_due_date) is not date:
         raise ValidationError("An explicit payment due date is required.")
 
-    if payment_due_date < invoice.invoice_date:
+    current_invoice = current_vendor_invoice_values_8043(
+        invoice
+    )
+
+    if payment_due_date < current_invoice["invoice_date"]:
         raise ValidationError(
             "Payment due date cannot precede the invoice date."
         )
@@ -366,7 +541,7 @@ def prepare_obligation(
 
     obligation = VendorObligation(
         invoice=invoice,
-        amount=invoice.invoice_total,
+        amount=current_invoice["amount"],
         currency=invoice.currency,
         payment_terms=text_value(
             payment_terms,"Payment terms",250

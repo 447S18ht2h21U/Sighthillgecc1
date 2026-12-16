@@ -1,4 +1,8 @@
 import {useEffect,useState} from 'react';
+import {
+  RemainingExpenseReconciliation8080,
+  type Reconciliation8080,
+} from './RemainingExpenseReconciliation8080';
 import {ApprovedProjectCompensation6182} from './ApprovedProjectCompensation6182';
 
 type API=<T>(
@@ -17,6 +21,9 @@ type Calculation={
   expenses:Record<string,string>;
   total_expenses:string;
   gross_profit:string;
+  company_profit?:string;
+  compensation_total?:string;
+  remaining_cashflow?:string;
 };
 
 type Statement={
@@ -34,6 +41,17 @@ type State={
   established_expenses:string;
   expense_rows:ExpenseRow[];
   preparation_available:boolean;
+  actor_role?:string;
+  receipt_source_type?:string;
+  expense_reconciliation_available?:boolean;
+  statement_preparation_available?:boolean;
+  remaining_expense_reconciliation?:Reconciliation8080;
+  compensation_prerequisite?:{
+    approved_arrangement_available:boolean;
+    compensation_categories:string[];
+    review_reasons:string[];
+    contract_signed_date:string|null;
+  };
   approval_available:boolean;
   expense_statement_approved:boolean;
   statement:Statement|null;
@@ -91,6 +109,9 @@ export function FictionalExpenseWorkspace6662({
     }
 
     setState(value);
+    if(value.remaining_expense_reconciliation){
+      setAmounts(value.remaining_expense_reconciliation.amounts);
+    }
   }
 
   useEffect(()=>{
@@ -114,6 +135,43 @@ export function FictionalExpenseWorkspace6662({
     return ()=>{active=false;};
   },[api,endpoint,msrId]);
 
+  async function refresh(){
+    if(busy)return;
+    setBusy(true);
+    setError('');
+    try{
+      accept(await api<State>(endpoint));
+      setComplete(false);
+      setOverlap(false);
+      setFictional(false);
+      setReviewed(false);
+    }catch(reason){
+      setError((reason as Error).message);
+    }finally{
+      setBusy(false);
+    }
+  }
+
+  async function reconcileAction(
+    payload:Record<string,unknown>
+  ):Promise<boolean>{
+    if(busy||!state)return false;
+    setBusy(true);
+    setError('');
+    try{
+      accept(await api<State>(endpoint,'POST',payload));
+      setComplete(false);
+      setOverlap(false);
+      setFictional(false);
+      return true;
+    }catch(reason){
+      setError((reason as Error).message);
+      return false;
+    }finally{
+      setBusy(false);
+    }
+  }
+
   async function submit(action:'prepare'|'approve'){
 
     if(!state||busy)return;
@@ -127,7 +185,8 @@ export function FictionalExpenseWorkspace6662({
         ?{
           action,
           source_digest:state.source_digest,
-          amounts,
+          amounts:state.remaining_expense_reconciliation
+            ?.amounts??amounts,
           fictional_confirmed:fictional,
           all_expenses_confirmed:complete,
           no_overlap_confirmed:overlap,
@@ -168,7 +227,18 @@ export function FictionalExpenseWorkspace6662({
 
   const editable=state.expense_rows.filter(row=>row.editable);
 
-  const amountsValid=editable.every(row=>
+  const automatic=
+    state.receipt_source_type==='AUTOMATIC_RECEIPT';
+
+  const reconciliation=state.remaining_expense_reconciliation;
+
+  const prerequisite=state.compensation_prerequisite;
+
+  const covered=prerequisite?.compensation_categories??[];
+
+  const amountsValid=automatic
+    ?state.statement_preparation_available===true
+    :editable.every(row=>
     typeof amounts[row.category]==='string' &&
     /^[0-9]{1,10}(\.[0-9]{1,2})?$/.test(amounts[row.category])
   );
@@ -181,7 +251,11 @@ export function FictionalExpenseWorkspace6662({
       ?state.approval_available
         ?'Action Required - Approve project expenses'
         :'Awaiting Others - Independent expense approval'
-      :'Action Required - Complete project expenses';
+      :!state.preparation_available
+        ?state.actor_role==='CEO'
+          ?'Awaiting Others - Comptroller expense preparation'
+          :'Action Required - Complete compensation prerequisites'
+        :'Action Required - Complete project expenses';
 
 
 const responsibilityClass=
@@ -217,10 +291,39 @@ const responsibilityClass=
       <strong>{status}</strong>
     </div>
 
-    {!statement&&<p>
+    <button type="button" disabled={busy}
+      onClick={()=>void refresh()}>
+      Refresh project expenses
+    </button>
+
+    {!statement&&automatic&&prerequisite&&<div>
+
+      <p>Contract signed date: <strong>
+        {prerequisite.contract_signed_date||'Not verified'}
+      </strong></p>
+
+      <p>Compensation arrangement: <strong>
+        {prerequisite.approved_arrangement_available
+          ?'Independently approved'
+          :'Approval required'}
+      </strong></p>
+
+      {prerequisite.review_reasons.map(reason=>
+        <p key={reason} role="status">{reason}</p>
+      )}
+
+      {!prerequisite.approved_arrangement_available&&
+        state.actor_role==='COMPTROLLER'&&
+        <p>Prepare the arrangement in Compensation Plans.
+          Return here after independent approval.</p>
+      }
+
+    </div>}
+
+    {!statement&&!automatic&&state.preparation_available&&<p>
       Enter each remaining fictional project expense.
       Enter zero explicitly where no expense applies.
-      Verified equipment and materials cannot be changed here.
+      Verified distributor amounts cannot be changed here.
     </p>}
 
     <table style={{width:'100%'}}>
@@ -237,7 +340,13 @@ const responsibilityClass=
           <td style={{textAlign:'right'}}>
             {statement
               ?money(statement.calculation.expenses[row.category])
-              :row.editable
+              :automatic
+                ?row.amount!==null
+                  ?money(row.amount)
+                  :covered.includes(row.category)
+                    ?'Calculated automatically'
+                    :'See additional expenses'
+              :row.editable&&state.preparation_available
                 ?<input
                   aria-label={row.label+' expense amount'}
                   type="text"
@@ -257,16 +366,35 @@ const responsibilityClass=
                 :money(row.amount??'0')}
           </td>
           <td>
-            {row.editable
-              ?'Management confirmation'
-              :'Verified distributor invoice'}
+            {!row.editable
+              ?'Verified distributor invoice'
+              :automatic&&covered.includes(row.category)
+                ?'Approved compensation'
+                :automatic
+                  ?'Additional expense reconciliation'
+                  :'Management confirmation'}
           </td>
         </tr>)}
       </tbody>
     </table>
 
-    {!statement&&<>
-      {amountsValid&&<div style={{
+    {!statement&&automatic&&
+      state.expense_reconciliation_available===true&&
+      reconciliation&&
+      <RemainingExpenseReconciliation8080
+        key={projectId+':'+msrId}
+        reconciliation={reconciliation}
+        labels={Object.fromEntries(
+          state.expense_rows.map(row=>[row.category,row.label])
+        )}
+        busy={busy}
+        onAction={reconcileAction}
+      />
+    }
+
+    {!statement&&state.preparation_available&&
+      (!automatic||state.statement_preparation_available===true)&&<>
+      {!automatic&&amountsValid&&<div style={{
         marginTop:16,
         padding:12,
         background:'#F7F8F5',
@@ -300,7 +428,7 @@ const responsibilityClass=
           checked={complete}
           disabled={busy}
           onChange={event=>setComplete(event.target.checked)}/>
-        <span>I confirm all seven project expense categories are accounted for.</span>
+        <span>I confirm all applicable project expense categories are accounted for.</span>
       </label>
 
       <label style={checkStyle}>
@@ -321,7 +449,8 @@ const responsibilityClass=
 
       <button type="button"
         disabled={
-          busy||!amountsValid||!complete||!overlap||!fictional
+          busy||!state.preparation_available||
+          !amountsValid||!complete||!overlap||!fictional
         }
         onClick={()=>void submit('prepare')}>
         Submit expense statement for approval
@@ -346,6 +475,21 @@ const responsibilityClass=
       <p>Gross profit: <strong>
         {money(statement.calculation.gross_profit)}
       </strong></p>
+
+      {statement.calculation.compensation_total!==undefined&&
+        <p>Total compensation: <strong>
+          {money(statement.calculation.compensation_total)}
+        </strong></p>}
+
+      {statement.calculation.remaining_cashflow!==undefined&&
+        <p>Remaining cashflow before sales commission: <strong>
+          {money(statement.calculation.remaining_cashflow)}
+        </strong></p>}
+
+      {statement.calculation.company_profit!==undefined&&
+        <p>Company profit: <strong>
+          {money(statement.calculation.company_profit)}
+        </strong></p>}
 
       <p>Prepared by: {statement.preparer_role}</p>
 

@@ -117,11 +117,87 @@ def preview(
     }
 
     require(
-        set(distributor) == categories.SOURCE_CONTROLLED
-        and sum(
+        set(distributor) == categories.SOURCE_CONTROLLED,
+        "Required distributor equipment and materials sources differ.",
+    )
+
+    classified_terms = []
+
+    classified_total = Decimal("0.00")
+
+    if expenses.get("distributor_source_type") == "CURRENT_INVOICE_EVIDENCE":
+
+        classified = expenses["classified_distributor_expenses"]
+
+        require(
+            isinstance(classified, dict)
+            and set(distributor).issubset(classified)
+            and set(classified).issubset(required | categories.SOURCE_CONTROLLED),
+            "Classified distributor expense inventory differs.",
+        )
+
+        established_rows = [
+            row for row in expenses["expense_rows"]
+            if row["editable"] is False
+            and row["status"] == "SOURCE_ESTABLISHED_FICTIONAL"
+        ]
+
+        established = {
+            row["category"]: Decimal(row["amount"])
+            for row in established_rows
+        }
+
+        require(
+            len(established) == len(established_rows)
+            and established == {
+                category: Decimal(value)
+                for category, value in classified.items()
+            }
+            and all(
+                value.is_finite() and value >= 0
+                for value in established.values()
+            ),
+            "Classified distributor source amounts differ.",
+        )
+
+        require(
+            all(
+                Decimal(distributor[category])
+                    == established[category]
+                for category in distributor
+            ),
+            "Distributor equipment and materials amounts differ.",
+        )
+
+        require(
+            bool(expenses.get("distributor_source_digest")),
+            "Verified classified distributor evidence required.",
+        )
+
+        for category in sorted(
+            set(established) - categories.SOURCE_CONTROLLED
+        ):
+
+            value = established[category]
+
+            if value == Decimal("0.00"):
+                continue
+
+            classified_total += value
+
+            classified_terms.append({
+                "expense_id": "VERIFIED-DISTRIBUTOR:" + category,
+                "category": category,
+                "basis": "FIXED",
+                "value": format(value, ".2f"),
+            })
+
+    require(
+        sum(
             (Decimal(value) for value in distributor.values()),
-            Decimal("0"),
-        ) == Decimal(expenses["established_expenses"]),
+            Decimal("0.00"),
+        ) + classified_total
+            == Decimal(expenses["established_expenses"]),
         "Distributor source amounts do not reconcile.",
     )
 
@@ -171,6 +247,18 @@ def preview(
         "Confirm only the remaining expense categories.",
     )
 
+    from .hybrid_expense_policy_8107 import (
+        verify_distributor, verify_remaining,
+    )
+
+    hybrid = arrangement.get("hybrid_compensation")
+
+    try:
+        verify_distributor(expenses, hybrid)
+        verify_remaining(hybrid, remaining_expenses)
+    except ValueError as error:
+        raise ValidationError(str(error)) from None
+
     manual_terms = []
 
     for category in sorted(remaining_categories):
@@ -192,7 +280,11 @@ def preview(
         calculation = integrated.calculate(
             retail_price=expenses["retail_price"],
             source_expenses=distributor,
-            expense_terms=approved_terms + manual_terms,
+            expense_terms=(
+                classified_terms
+                + approved_terms
+                + manual_terms
+            ),
             additional_categories=additional,
         )
 
@@ -205,6 +297,15 @@ def preview(
     compensation_total = Decimal("0.00")
 
     remaining_total = Decimal("0.00")
+
+    verified_classified_total = Decimal("0.00")
+
+    verified_classified_ids = {
+        row["expense_id"]: row
+        for row in classified_terms
+    }
+
+    seen_classified = set()
 
     for row in calculation["calculated_expenses"]:
 
@@ -222,6 +323,21 @@ def preview(
 
             compensation_total += Decimal(row["amount"])
 
+        elif identifier in verified_classified_ids:
+
+            retained = verified_classified_ids[identifier]
+
+            require(
+                identifier not in seen_classified
+                and Decimal(row["amount"])
+                    == Decimal(retained["value"]),
+                "Classified distributor expense calculation differs.",
+            )
+
+            seen_classified.add(identifier)
+
+            verified_classified_total += Decimal(row["amount"])
+
         elif (
             isinstance(identifier, str)
             and identifier.startswith("UNVERIFIED-EXPENSE:")
@@ -231,8 +347,14 @@ def preview(
 
     require(
         len(compensation) == len(approved_terms)
+        and seen_classified == set(verified_classified_ids)
+        and verified_classified_total == classified_total
+        and Decimal(calculation["distributor_expenses"])
+            + classified_total
+                == Decimal(expenses["established_expenses"])
         and Decimal(calculation["total_expenses"]) == (
             Decimal(calculation["distributor_expenses"])
+            + classified_total
             + compensation_total
             + remaining_total
         ),
@@ -264,6 +386,9 @@ def preview(
             arrangement["arrangement_approval_digest"],
     }
 
+    if hybrid is not None:
+        binding["hybrid_compensation"] = hybrid
+
     result = {
         "policy_version": POLICY_VERSION,
         "classification": "FICTIONAL_UNAPPROVED_EXPENSE_PREVIEW",
@@ -289,6 +414,19 @@ def preview(
         "development_only": True,
         "read_only": True,
     }
+
+    if expenses.get("distributor_source_type") == "CURRENT_INVOICE_EVIDENCE":
+
+        result.update({
+            "classified_distributor_expenses": classified,
+            "classified_distributor_expense_total":
+                format(classified_total, ".2f"),
+            "verified_distributor_expense_total":
+                format(
+                    Decimal(expenses["established_expenses"]),
+                    ".2f",
+                ),
+        })
 
     result["preview_digest"] = canonical_hash(result)
 

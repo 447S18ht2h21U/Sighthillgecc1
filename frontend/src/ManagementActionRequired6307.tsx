@@ -174,6 +174,77 @@ async function accountingSource(
 }
 
 
+
+async function invoiceCorrectionSource8049(
+  api:API,
+  actorRole:string,
+):Promise<ActionSource>{
+
+  const result=await api<{
+    returned_correction_count:number;
+    returned_corrections:{
+      revision_id:string;
+      invoice_id:string;
+      distributor_name:string;
+      invoice_number:string;
+      return_reason:string;
+    }[];
+    pending_correction_count:number;
+    pending_corrections:{
+      revision_id:string;
+      invoice_id:string;
+      distributor_name:string;
+      invoice_number:string;
+      review_available:boolean;
+    }[];
+  }>('invoice-corrections/pending/');
+
+  if(
+    !Array.isArray(result.pending_corrections)||
+    !Array.isArray(result.returned_corrections)||
+    result.returned_correction_count!==result.returned_corrections.length||
+    result.pending_correction_count!==result.pending_corrections.length
+  ){
+    throw new Error('Invoice correction inventory differs.');
+  }
+
+  const rows:ActionRow[]=result.pending_corrections
+    .filter(row=>actorRole==='CEO'&&row.review_available)
+    .map(row=>({
+      id:'invoice-correction:'+row.revision_id,
+      label:'Verify corrected distributor invoice',
+      detail:row.distributor_name+' - '+row.invoice_number,
+      destination:'accountsPayable',
+      projectId:row.invoice_id,
+    }));
+
+  if(actorRole==='COMPTROLLER'){
+
+    rows.push(...result.returned_corrections.map(
+      (row):ActionRow=>({
+        id:'returned-invoice-correction:'+row.revision_id,
+        label:'Correct returned distributor invoice',
+        detail:row.distributor_name+' - '+
+          row.invoice_number+' | '+row.return_reason,
+        destination:'accountsPayable',
+        projectId:row.invoice_id,
+      })
+    ));
+
+  }
+
+  return {
+    name:'Invoice corrections',
+    rows,
+    unavailable:false,
+    note:actorRole==='COMPTROLLER'&&
+      result.pending_correction_count>0
+        ?result.pending_correction_count+
+          ' invoice correction(s) awaiting another reviewer.'
+        :undefined,
+  };
+}
+
 function reviewLabel(destination:Destination){
 
   switch(destination){
@@ -200,7 +271,7 @@ function reviewLabel(destination:Destination){
       return 'Review payment records';
 
     case 'executiveCommercialReview':
-      return 'Review commercial documents or assignment';
+      return 'Review commercial documents';
 
     case 'paymentDiscrepancies':
       return 'Review payment discrepancy';
@@ -222,7 +293,6 @@ export function ManagementActionRequired6307({
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
 
   const [refresh,setRefresh]=useState(0);
-  const [extendedChecks,setExtendedChecks]=useState(false);
 
   const [showSources,setShowSources]=useState(false);
 
@@ -297,22 +367,11 @@ export function ManagementActionRequired6307({
         'Corporate Accounting',
         ()=>accountingSource(api,actorRole),
       ],
+      [
+        'Invoice corrections',
+        ()=>invoiceCorrectionSource8049(api,actorRole),
+      ],
     ];
-
-    if(!extendedChecks){
-      const essential = new Set([
-        'Customer payments',
-        'Commercial documents',
-        'Deposit exceptions',
-        'Compensation arrangements',
-      ]);
-
-      for(let index=tasks.length-1;index>=0;index--){
-        if(!essential.has(tasks[index][0])){
-          tasks.splice(index,1);
-        }
-      }
-    }
 
     // Keep completed checks visible while independent
     // responsibility sources continue loading.
@@ -444,7 +503,6 @@ export function ManagementActionRequired6307({
     authorized,
     revision,
     refresh,
-    extendedChecks,
     onChecking,
   ]);
 
@@ -458,6 +516,382 @@ export function ManagementActionRequired6307({
       ?snapshot
       :null;
 
+  const initialChecksComplete=
+    currentSnapshot7146!==null&&
+    !currentSnapshot7146.checking7146;
+
+  useEffect(()=>{
+
+    if(!authorized||!initialChecksComplete)return;
+
+    let active=true;
+    let inFlight=false;
+
+    async function refreshInvoiceResponsibilities(){
+
+      if(
+        !active||
+        inFlight||
+        document.visibilityState!=='visible'
+      )return;
+
+      inFlight=true;
+
+      try{
+
+        const result=checkedSource(
+          'Invoice corrections',
+          await invoiceCorrectionSource8049(api,actorRole),
+        );
+
+        if(!active)return;
+
+        setSnapshot(previous=>{
+
+          if(
+            !previous||
+            previous.actorRole!==actorRole||
+            previous.api!==api||
+            previous.revision!==revision||
+            previous.refresh!==refresh||
+            previous.checking7146
+          )return previous;
+
+          const existing=previous.sources.find(
+            item=>item.name==='Invoice corrections'
+          );
+
+          if(
+            JSON.stringify(existing)===
+            JSON.stringify(result)
+          )return previous;
+
+          return {
+            ...previous,
+            sources:previous.sources.map(item=>
+              item.name==='Invoice corrections'
+                ?result:item
+            ),
+          };
+
+        });
+
+      }catch{
+
+        if(!active)return;
+
+        setSnapshot(previous=>{
+
+          if(
+            !previous||
+            previous.actorRole!==actorRole||
+            previous.api!==api||
+            previous.revision!==revision||
+            previous.refresh!==refresh||
+            previous.checking7146
+          )return previous;
+
+          return {
+            ...previous,
+            sources:previous.sources.map(item=>
+              item.name==='Invoice corrections'
+                ?{
+                  ...item,
+                  unavailable:true,
+                  note:'Invoice responsibilities could not be refreshed. Last known actions are retained while VERIDIAN retries.',
+                }
+                :item
+            ),
+          };
+
+        });
+
+      }finally{
+
+        inFlight=false;
+
+      }
+
+    }
+
+    const refreshVisible=()=>{
+      if(document.visibilityState==='visible'){
+        void refreshInvoiceResponsibilities();
+      }
+    };
+
+    const timer=window.setInterval(
+      refreshVisible,
+      3000,
+    );
+
+    window.addEventListener('focus',refreshVisible);
+
+    document.addEventListener(
+      'visibilitychange',
+      refreshVisible,
+    );
+
+    return ()=>{
+
+      active=false;
+
+      window.clearInterval(timer);
+
+      window.removeEventListener(
+        'focus',refreshVisible
+      );
+
+      document.removeEventListener(
+        'visibilitychange',refreshVisible
+      );
+
+    };
+
+  },[
+    api,
+    actorRole,
+    authorized,
+    initialChecksComplete,
+    revision,
+    refresh,
+  ]);
+
+  // Refresh financial responsibilities when retained
+  // financial records change. Never reload the whole Home.
+
+  useEffect(()=>{
+
+    if(!authorized||!initialChecksComplete)return;
+
+    let active=true;
+    let inFlight=false;
+
+    let previousCompensation='';
+    let previousProject='';
+    let lastFullCheck=0;
+
+    const loaders:[
+      string,
+      ()=>Promise<ActionSource>
+    ][]=[
+      [
+        'Compensation arrangements',
+        ()=>compensationSource(api,actorRole),
+      ],
+      [
+        'Project expense statements',
+        ()=>projectSource(api,'expense',actorRole),
+      ],
+      [
+        'Project payroll preparation',
+        ()=>projectSource(api,'payroll',actorRole),
+      ],
+    ];
+
+    function publish(name:string,result?:ActionSource){
+
+      if(!active)return;
+
+      setSnapshot(previous=>{
+
+        if(
+          !previous||
+          previous.actorRole!==actorRole||
+          previous.api!==api||
+          previous.revision!==revision||
+          previous.refresh!==refresh||
+          previous.checking7146
+        )return previous;
+
+        return {
+          ...previous,
+          sources:previous.sources.map(item=>
+            item.name!==name?item:
+              result&&!result.unavailable
+                ?result
+                :{
+                  ...item,
+                  unavailable:true,
+                  note:
+                    'Financial responsibilities could not be fully refreshed. Last known actions are retained while VERIDIAN retries.',
+                }
+          ),
+        };
+
+      });
+    }
+
+    async function refreshFinancialResponsibilities(){
+
+      if(
+        !active||
+        inFlight||
+        document.visibilityState!=='visible'
+      )return;
+
+      inFlight=true;
+
+      try{
+
+        const indicator=await api<{
+          actor_role:string;
+          compensation_token:string;
+          project_token:string;
+          development_only:boolean;
+          payroll_authorized:boolean;
+          financial_posting_authorized:boolean;
+          payment_release_authorized:boolean;
+        }>('financial-responsibility-changes/');
+
+        if(!active)return;
+
+        if(
+          indicator.actor_role!==actorRole||
+          indicator.development_only!==true||
+          indicator.payroll_authorized!==false||
+          indicator.financial_posting_authorized!==false||
+          indicator.payment_release_authorized!==false||
+          !/^[a-f0-9]{64}$/i.test(
+            indicator.compensation_token
+          )||
+          !/^[a-f0-9]{64}$/i.test(
+            indicator.project_token
+          )
+        ){
+          throw new Error(
+            'Financial responsibility indicator differs.'
+          );
+        }
+
+        const now=Date.now();
+
+        const periodicReview=
+          now-lastFullCheck>=60000;
+
+        const compensationChanged=
+          periodicReview||
+          indicator.compensation_token!==
+            previousCompensation;
+
+        const projectChanged=
+          periodicReview||
+          indicator.project_token!==previousProject;
+
+        let compensationSucceeded=true;
+        let projectSucceeded=true;
+
+        for(const [index,[name,load]] of loaders.entries()){
+
+          if(!active)return;
+
+          if(document.visibilityState!=='visible')return;
+
+          if(index===0&&!compensationChanged)continue;
+          if(index!==0&&!projectChanged)continue;
+
+          try{
+
+            const result=checkedSource(
+              name,
+              await load(),
+            );
+
+            if(!active)return;
+
+            publish(name,result);
+
+            if(result.unavailable){
+              if(index===0)compensationSucceeded=false;
+              else projectSucceeded=false;
+            }
+
+          }catch{
+
+            publish(name);
+
+            if(index===0)compensationSucceeded=false;
+            else projectSucceeded=false;
+          }
+        }
+
+        if(compensationSucceeded){
+          previousCompensation=
+            indicator.compensation_token;
+        }
+
+        if(projectSucceeded){
+          previousProject=indicator.project_token;
+        }
+
+        if(
+          periodicReview&&
+          compensationSucceeded&&projectSucceeded
+        ){
+          lastFullCheck=now;
+        }
+
+      }catch{
+
+        if(!active)return;
+
+        for(const [name] of loaders){
+          publish(name);
+        }
+
+        previousCompensation='';
+        previousProject='';
+
+      }finally{
+
+        inFlight=false;
+      }
+    }
+
+    const refreshVisible=()=>{
+      if(document.visibilityState==='visible'){
+        void refreshFinancialResponsibilities();
+      }
+    };
+
+    const timer=window.setInterval(
+      refreshVisible,
+      2000,
+    );
+
+    window.addEventListener('focus',refreshVisible);
+
+    document.addEventListener(
+      'visibilitychange',
+      refreshVisible,
+    );
+
+    refreshVisible();
+
+    return ()=>{
+
+      active=false;
+
+      window.clearInterval(timer);
+
+      window.removeEventListener(
+        'focus',refreshVisible
+      );
+
+      document.removeEventListener(
+        'visibilitychange',refreshVisible
+      );
+    };
+
+  },[
+    api,
+    actorRole,
+    authorized,
+    initialChecksComplete,
+    revision,
+    refresh,
+  ]);
+
   const sources=currentSnapshot7146?.sources||null;
 
   const loading=
@@ -465,7 +899,7 @@ export function ManagementActionRequired6307({
     currentSnapshot7146.checking7146;
 
   const totalSources7146=
-    currentSnapshot7146?.totalSources7146||(extendedChecks?9:4);
+    currentSnapshot7146?.totalSources7146||10;
 
   const pendingSources7146=
     Math.max(
@@ -572,18 +1006,6 @@ export function ManagementActionRequired6307({
     </div>
 
 
-    {!extendedChecks&&
-      <div style={{margin:'12px 0'}}>
-        <p className="muted">
-          Essential responsibilities are checked automatically.
-          Additional financial responsibilities have not yet been checked.
-        </p>
-        <button type="button"
-          onClick={()=>setExtendedChecks(true)}>
-          Check additional financial responsibilities
-        </button>
-      </div>}
-
     {loading&&
       <ProcessingBanner6279
         title="Checking for outstanding work..."
@@ -632,13 +1054,11 @@ export function ManagementActionRequired6307({
               :<div style={{marginTop:14}}>
 
               <strong style={{color:'#087F75'}}>
-                {extendedChecks?'You are up to date':'Essential checks complete'}
+                You are up to date
               </strong>
 
               <p>
-                {extendedChecks
-                  ?'No actions require your attention in the checked workflows.'
-                  :'No actions identified in the essential workflows. Additional financial checks remain available.'}
+                No actions require your attention in the checked workflows.
               </p>
 
             </div>
@@ -866,11 +1286,7 @@ export function ManagementActionRequired6307({
       approval records across existing projects.
       Customer payment checks cover authorized
       recorded payments. Commercial checks cover prepared current
-      release packages, including Installation Manager assignment.
-      Installation scheduling and inspection tasks belong to the assigned
-      Installation Manager. Use Installation and completion oversight
-      to review progress. Complete executive coverage and completion
-      responsibilities remain subject to consolidated acceptance. Opening an action does not approve a record
+      commercial release packages. Installation responsibilities belong to the assigned Installation Manager. Opening an action does not approve a record
       or authorize a financial transaction.
 
     </p>

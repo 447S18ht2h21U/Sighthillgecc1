@@ -131,6 +131,38 @@ def candidate_projects(kind):
         )
     )
 
+    if kind == "expense":
+
+        from .models import ProjectCompensationArrangement
+
+        from .compensation_arrangement_scope_6707 import (
+            scope_from_terms,
+        )
+
+        from uuid import UUID
+
+        # Discover independently approved project-specific
+        # compensation arrangements without reconstructing
+        # every project in the company.
+
+        terms = ProjectCompensationArrangement.objects.filter(
+            independent_approval__isnull=False,
+        ).values_list("terms",flat=True)
+
+        for item in terms:
+
+            scope = scope_from_terms(item)
+
+            if scope["scope"] != "PROJECT_SPECIFIC":
+                continue
+
+            if item.get("expense_terms_format") != (
+                "CATEGORIZED_COMPENSATION_6849"
+            ):
+                continue
+
+            identities.add(UUID(scope["project_id"]))
+
     if kind == "payroll":
 
         from .project_compensation_source_6670 import (
@@ -386,7 +418,8 @@ def active_payroll_approval_7915(actor, project):
             current,
             project,
             "GROSS_PREPARATION",
-            execution.role_allowed(
+            current.role == "COMPTROLLER"
+            and execution.role_allowed(
                 current.role,
                 "PREPARE_GROSS",
                 project.pk,
@@ -508,6 +541,75 @@ def review_project(actor, project, kind, kinds):
             "kind",
         )
     )
+
+    if kind == "expense" and not evidence:
+
+        # Discovery alone establishes no financial authority.
+        # Validate preparation readiness through the existing
+        # Comptroller workspace before publishing an action.
+
+        if actor.role == "CEO":
+
+            preparers = type(actor).objects.filter(
+                role="COMPTROLLER",
+                is_active=True,
+            )
+
+            if preparers.count() != 1:
+
+                raise ValidationError(
+                    "Expense preparation responsibility requires review."
+                )
+
+            preparer = preparers.get()
+
+        else:
+
+            preparer = actor
+
+        review = workspace_state(
+            preparer,
+            project.pk,
+        )
+
+        prerequisite = review.get(
+            "compensation_prerequisite"
+        ) or {}
+
+        if not (
+            review.get("project_id") == str(project.pk)
+            and review.get("msr_id")
+                == str(project.current_approved_id)
+            and review.get("development_only") is True
+            and review.get("statement") is None
+            and review.get("preparation_available") is True
+            and review.get("expense_reconciliation_available")
+                is True
+            and prerequisite.get(
+                "approved_arrangement_available"
+            ) is True
+            and all(
+                review.get(key) is expected
+                for key,expected in FALSE_FLAGS.items()
+            )
+        ):
+
+            raise ValidationError(
+                "Project expense preparation requires review."
+            )
+
+        return {
+            "project_id": str(project.pk),
+            "project_code": project.code,
+            "msr_id": str(project.current_approved_id),
+            "approval_available":
+                actor.role == "COMPTROLLER",
+            "preparer_role": None,
+            "approval_stage": "EXPENSE_PREPARATION",
+            "responsible_role": "COMPTROLLER",
+            "development_only": True,
+            **FALSE_FLAGS,
+        }
 
     if kind == "payroll" and not evidence:
 

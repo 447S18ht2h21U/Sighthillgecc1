@@ -132,6 +132,14 @@ export async function compensationSource(
       label:'Compensation arrangement - Version '+item.version,
       detail:'Effective '+requiredString(item.effective_date),
       destination:'compensationPlans',
+      projectId:(()=>{
+        const terms=record(item.terms);
+        if(!terms.arrangement_scope)return undefined;
+        const scope=record(terms.arrangement_scope);
+        return scope.scope==='PROJECT_SPECIFIC'
+          ?requiredString(scope.project_id)
+          :undefined;
+      })(),
     });
   }
 
@@ -308,9 +316,20 @@ export async function projectSource(
         const currentPayroll=kind==='payroll'&&
           payrollStages.includes(String(item.approval_stage));
 
+        const expensePreparation=
+          kind==='expense'&&
+          item.approval_stage==='EXPENSE_PREPARATION';
+
+        if(expensePreparation&&(
+          actorRole!=='COMPTROLLER'||
+          item.responsible_role!=='COMPTROLLER'
+        )){
+          throw new Error('Expense preparation responsibility differs.');
+        }
+
         if(
           approvalAvailable(item.approval_available)!==true||
-          (!currentPayroll&&(
+          (!currentPayroll&&!expensePreparation&&(
             item.preparer_role===data.actor_role||
             !['CEO','COMPTROLLER'].includes(String(item.preparer_role))
           ))
@@ -326,7 +345,9 @@ export async function projectSource(
           id:projectId+':'+kind,
           label:requiredString(item.project_code),
           detail:kind==='expense'
-            ?'Project expense statement requires independent approval.'
+            ?expensePreparation
+              ?'Complete project expenses and review profitability.'
+              :'Project expense statement requires independent approval.'
             :({
               GROSS_PREPARATION:'Prepare gross compensation.',
               GROSS_APPROVAL:'Approve gross compensation.',

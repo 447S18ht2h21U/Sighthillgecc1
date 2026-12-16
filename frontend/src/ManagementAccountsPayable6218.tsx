@@ -1,8 +1,9 @@
+import {InvoiceCorrection8049} from './InvoiceCorrection8049';
 import {VendorBalanceReconciliation7945} from './VendorBalanceReconciliation7945';
 import { AccountsPayableSummary6225 } from './AccountsPayableSummary6225';
 import { VendorObligationReview6221 } from './VendorObligationReview6221';
 import {useEffect,useState} from 'react';
-import { InvoiceReview } from './DistributorInvoiceWorkspace6007';
+import { InvoiceReview, DistributorInvoiceWorkspace6007 } from './DistributorInvoiceWorkspace6007';
 
 type API=<T>(
   path:string,method?:string,data?:unknown
@@ -208,8 +209,31 @@ function validate(report:Report):Report{
 }
 
 export function ManagementAccountsPayable6218({
-  api,initialInvoiceId='',
-}:{api:API;initialInvoiceId?:string}){
+  api,initialInvoiceId='',actorId,actorRole,csrfToken,
+}:{
+  api:API;
+  initialInvoiceId?:string;
+  actorId:string;
+  actorRole:string;
+  csrfToken:string;
+}){
+
+  const [uploadOpen,setUploadOpen]=useState(false);
+
+  if(uploadOpen){
+    return <section className="management-section-6113">
+      <button type="button" className="quiet"
+        onClick={()=>setUploadOpen(false)}>
+        Back to Accounts Payable
+      </button>
+      <DistributorInvoiceWorkspace6007
+        api={api}
+        csrfToken={csrfToken}
+        actorId={actorId}
+        actorRole={actorRole}
+      />
+    </section>;
+  }
 
   const projectPrefix='vendor-balances:';
 
@@ -232,16 +256,34 @@ export function ManagementAccountsPayable6218({
     />;
   }
 
-  return <InvoiceAccountsPayable7945
-    api={api}
-    initialInvoiceId={initialInvoiceId}
-  />;
+  return <>
+    {actorRole==='COMPTROLLER'&&
+      <div style={{marginBottom:16}}>
+        <button type="button"
+          onClick={()=>setUploadOpen(true)}>
+          Upload Distributor Invoice
+        </button>
+      </div>}
+    <InvoiceAccountsPayable7945
+      api={api}
+      initialInvoiceId={initialInvoiceId}
+      actorId={actorId}
+      actorRole={actorRole}
+      csrfToken={csrfToken}
+    />
+  </>;
 }
 
 
 function InvoiceAccountsPayable7945({
-  api,initialInvoiceId='',
-}:{api:API;initialInvoiceId?:string}){
+  api,initialInvoiceId='',actorId,actorRole,csrfToken,
+}:{
+  api:API;
+  initialInvoiceId?:string;
+  actorId:string;
+  actorRole:string;
+  csrfToken:string;
+}){
 
   const [report,setReport]=useState<Report|null>(null);
   const [loading,setLoading]=useState(true);
@@ -249,12 +291,16 @@ function InvoiceAccountsPayable7945({
   const [revision,setRevision]=useState(0);
   const [summaryRevision,setSummaryRevision]=useState(0);
   const [selectedId,setSelectedId]=useState(initialInvoiceId);
+  const [evidenceOpen,setEvidenceOpen]=useState(false);
+  const needsEvidence=Boolean(selectedId)||evidenceOpen;
   const [filter,setFilter]=useState('');
   const [reviewingAllocation,setReviewingAllocation]=useState('');
   const [verificationBusy,setVerificationBusy]=useState(false);
   const [verificationMessage,setVerificationMessage]=useState('');
 
   useEffect(()=>{
+
+    if(!needsEvidence)return;
 
     let active=true;
 
@@ -278,7 +324,7 @@ function InvoiceAccountsPayable7945({
 
     return ()=>{active=false;};
 
-  },[api,revision]);
+  },[api,revision,needsEvidence]);
 
   const rows=report?.invoices.filter(invoice=>
     [
@@ -315,23 +361,36 @@ function InvoiceAccountsPayable7945({
 
   return <section className="management-section-6113">
 
-    <AccountsPayableSummary6225
-      api={api}
-      externalRevision={revision+summaryRevision}
-      onInvoice={invoiceId=>{
-        setFilter('');
-        setSelectedId(invoiceId);
+    {!needsEvidence&&
+      <AccountsPayableSummary6225
+        api={api}
+        externalRevision={revision+summaryRevision}
+        onInvoice={invoiceId=>{
+          setFilter('');
+          setSelectedId(invoiceId);
+        }}
+      />}
 
-        requestAnimationFrame(()=>{
-          document.getElementById(
-            'vendor-invoice-details-6225'
-          )?.scrollIntoView({
-            behavior:'smooth',
-            block:'start',
-          });
-        });
-      }}
-    />
+    {!needsEvidence&&
+      <button type="button"
+        onClick={()=>setEvidenceOpen(true)}>
+        Search Distributor Invoices
+      </button>}
+
+    {needsEvidence&&
+      <button type="button"
+        className="quiet"
+        onClick={()=>{
+          setEvidenceOpen(false);
+          setSelectedId('');
+          setFilter('');
+          setReport(null);
+          setError('');
+        }}>
+        Back to Accounts Payable Summary
+      </button>}
+
+    {needsEvidence&&<>
 
     <div className="management-period-heading-6117A">
       <div>
@@ -407,7 +466,7 @@ function InvoiceAccountsPayable7945({
         />
       </label>
 
-      <div className="management-table-6113">
+      {evidenceOpen&&<div className="management-table-6113">
 
         <table>
           <thead>
@@ -467,7 +526,7 @@ function InvoiceAccountsPayable7945({
           </tbody>
         </table>
 
-      </div>
+      </div>}
 
       {selected&&<section
         id="vendor-invoice-details-6225"
@@ -501,6 +560,14 @@ function InvoiceAccountsPayable7945({
           Outstanding vendor balance:
           {' '}{money(selected.outstanding_payable)}
         </p>
+
+        <InvoiceCorrection8049
+          key={selected.invoice_id}
+          api={api}
+          invoiceId={selected.invoice_id}
+          actorRole={actorRole}
+          onChanged={()=>setRevision(value=>value+1)}
+        />
 
         <h3>Project allocations</h3>
 
@@ -687,6 +754,6 @@ function InvoiceAccountsPayable7945({
       </p>
 
     </>}
-
+    </>}
   </section>;
 }

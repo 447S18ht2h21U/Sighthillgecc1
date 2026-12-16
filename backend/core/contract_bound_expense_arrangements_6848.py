@@ -303,6 +303,9 @@ def contract_bound_source(
     # Consolidated expense reconciliation remains
     # a separate prerequisite for integrated calculation.
 
+    if "hybrid_compensation" in source:
+        result["hybrid_compensation"] = source["hybrid_compensation"]
+
     result["source_digest"] = canonical_hash(result)
 
     return result

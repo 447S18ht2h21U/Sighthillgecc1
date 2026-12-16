@@ -2104,3 +2104,45 @@ urlpatterns += [
         retained_completion_api_8000.document,
     ),
 ]
+
+# STEP 1907P-8048: Controlled distributor invoice corrections.
+
+from core import invoice_correction_api_8047
+
+urlpatterns += [
+    path(
+        "api/invoice-corrections/pending/",
+        invoice_correction_api_8047.pending_invoice_corrections,
+        name="pending-invoice-corrections-8047",
+    ),
+    path(
+        "api/invoice-corrections/<uuid:invoice_id>/",
+        invoice_correction_api_8047.invoice_correction,
+        name="invoice-correction-8047",
+    ),
+    path(
+        "api/invoice-corrections/<uuid:invoice_id>/<uuid:revision_id>/review/",
+        invoice_correction_api_8047.invoice_correction_review,
+        name="invoice-correction-review-8047",
+    ),
+]
+
+
+urlpatterns += [
+    path(
+        "api/invoice-corrections/<uuid:invoice_id>/original/",
+        invoice_correction_api_8047.original_invoice_document_8049,
+        name="invoice-correction-original-8049",
+    ),
+]
+
+
+from core import financial_responsibility_changes_8084
+
+urlpatterns += [
+    path(
+        "api/financial-responsibility-changes/",
+        financial_responsibility_changes_8084.financial_responsibility_changes,
+        name="financial-responsibility-changes-8084",
+    ),
+]

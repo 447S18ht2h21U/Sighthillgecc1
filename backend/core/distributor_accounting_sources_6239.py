@@ -177,6 +177,12 @@ def distributor_accounting_review(actor):
         pk=INVOICE_ID
     )
 
+    from .authoritative_invoice_evidence_8030 import (
+        require_legacy_consumer_safe,
+    )
+
+    require_legacy_consumer_safe(invoice.pk)
+
     if (
         invoice.currency!="USD"
         or invoice.invoice_number!="TEST6032-001"

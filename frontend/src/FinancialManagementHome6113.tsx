@@ -1,8 +1,5 @@
-import {NativeInstallationAssignment7424} from './NativeInstallationAssignment7424';
 import {CommercialManagement7532} from './CommercialManagement7532';
 import {ProcessingBanner6279} from './ProcessingBanner6279';
-import {ExecutiveInstallationOversight7118}
-  from './ExecutiveInstallationOversight7118';
 import {SharedCashForecasts7003} from './SharedCashForecasts7003';
 import { ManagementActionRequired6307 } from './ManagementActionRequired6307';
 import { ManagementVendorCashRequirements6226 } from './ManagementVendorCashRequirements6226';
@@ -361,13 +358,9 @@ export function FinancialManagementHome6113({
     destination:Destination;
   }[] = [
     {
-      title:comptroller
-        ?'Sales and projects'
-        :'Project Status Dashboard',
-      description:comptroller
-        ?'Review customers and project records.'
-        :'Review project progress and outstanding requirements.',
-      destination:comptroller?'projects':'dashboard',
+      title:'Sales and projects',
+      description:'Review customers and project records.',
+      destination:'projects',
     },
     {
       title:'Customer payments',
@@ -406,13 +399,11 @@ export function FinancialManagementHome6113({
     },
   ];
 
-  if(comptroller){
-    actions.splice(1,0,{
-      title:'Project Status Dashboard',
-      description:'Review project progress and outstanding requirements.',
-      destination:'dashboard',
-    });
-  }
+  actions.splice(1,0,{
+    title:'Project Status Dashboard',
+    description:'Review project progress and outstanding requirements.',
+    destination:'dashboard',
+  });
 
   actions.push({
     title:'Corporate Financial Reports',
@@ -463,11 +454,6 @@ export function FinancialManagementHome6113({
       </div>
 
       <div className="veridian-executive-action-group-7544">
-
-        <NativeInstallationAssignment7424
-          api={api}
-          actorRole={actorRole}
-        />
 
         <ManagementActionRequired6307
       api={api}
@@ -539,62 +525,52 @@ export function FinancialManagementHome6113({
           <strong>Bank &amp; SBA Financing Center</strong>
           <span>Review financial readiness for financing.</span>
         </button>
-
-      </div>
-    </section>
-
-    <ExecutiveInstallationOversight7118
-      api={api}
-      actorRole={actorRole}
-      revision={revision}
-      onDashboard={()=>onNavigate('dashboard')}
-      onInstallation={()=>onNavigate('installation')}
-      onCompletionReview={()=>onNavigate('projectCompletionReview')}
-    />
-
-    <section className="management-section-6113">
-      <div className="management-period-heading-6117A">
-        <div>
-          <h2>Management performance reports</h2>
-          <p className="muted">
-            Review sales, project progress and financial performance.
-          </p>
-        </div>
         <button type="button"
-          className="quiet"
+          className="sales-home-card-5960b"
           aria-expanded={managementReportsOpen6287}
           onClick={()=>{
-            if(managementReportsOpen6287){
-              setProjects(null);
-              setReport(null);
-              setError('');
-              setReportError('');
-              setOpenStage(null);
-              setShowInventory(false);
-              setShowPaymentDetails(false);
-              setManagementReportsOpen6287(false);
-            }else{
-              setManagementReportsOpen6287(true);
-            }
+            setCashForecastOpen7081(false);
+            setVendorCashOpen6287(false);
+            setManagementReportsOpen6287(value=>!value);
           }}>
-          {managementReportsOpen6287
-            ?'Hide management performance reports'
-            :'View management performance reports'}
+          <strong>Management Performance Reports</strong>
+          <span>Review sales, project progress and financial performance.</span>
         </button>
-      </div>
 
-      {managementReportsOpen6287&&
-        (
-          (projects===null&&!error)||
-          (report===null&&!reportError)
-        )&&
-        <ProcessingBanner6279
-          title="Preparing your management reports..."
-          detail="VERIDIAN is gathering project and financial information."
-        />
-      }
+        <button type="button"
+          className="sales-home-card-5960b"
+          aria-expanded={cashForecastOpen7081}
+          onClick={()=>{
+            setManagementReportsOpen6287(false);
+            setVendorCashOpen6287(false);
+            setCashForecastOpen7081(value=>!value);
+          }}>
+          <strong>Cash Flow Forecasts</strong>
+          <span>Review 13-week and 12-month cash forecasts.</span>
+        </button>
+
+        <button type="button"
+          className="sales-home-card-5960b"
+          aria-expanded={vendorCashOpen6287}
+          onClick={()=>{
+            setManagementReportsOpen6287(false);
+            setCashForecastOpen7081(false);
+            setVendorCashOpen6287(value=>!value);
+          }}>
+          <strong>Vendor Cash Requirements</strong>
+          <span>Review upcoming vendor payments.</span>
+        </button>
+
+      </div>
     </section>
 
+    {managementReportsOpen6287&&
+      ((projects===null&&!error)||(report===null&&!reportError))&&
+      <ProcessingBanner6279
+        title="Preparing your management reports..."
+        detail="VERIDIAN is gathering project and financial information."
+      />
+    }
     {managementReportsOpen6287&&<>
     <section className="management-section-6113">
       <h2>Sales performance and project overview</h2>
@@ -981,75 +957,31 @@ export function FinancialManagementHome6113({
     </section>
     </>}
 
-    <section className="management-section-6113"
-      aria-label="Upcoming cash requirements">
-
-      {!cashForecastOpen7081&&
-        <div className="management-period-heading-6117A">
-          <div>
-            <h2>Upcoming cash requirements</h2>
-            <p className="muted">
-              Review expected customer collections, vendor payments
-              and compensation requirements using the shared
-              13-week and 12-month cash forecasts.
-            </p>
-          </div>
-
-          <button type="button"
-            aria-expanded={false}
-            onClick={()=>setCashForecastOpen7081(true)}>
-            View cash forecasts
-          </button>
-        </div>
-      }
-
-      {cashForecastOpen7081&&
+    {cashForecastOpen7081&&
+      <section className="management-section-6113">
         <SharedCashForecasts7003
           key={actorRole+':'+revision}
           api={api}
           embedded={true}
           onBack={()=>setCashForecastOpen7081(false)}
         />
-      }
-
-    </section>
+      </section>}
 
 
 
-    <section className="management-section-6113">
-      {!vendorCashOpen6287&&
-        <div className="management-period-heading-6117A">
-          <div>
-            <h2>Vendor cash requirements</h2>
-            <p className="muted">
-              Review upcoming vendor payments when needed.
-            </p>
-          </div>
-          <button type="button"
-            className="quiet"
-            aria-expanded={false}
-            onClick={()=>setVendorCashOpen6287(true)}>
-            View vendor cash requirements
-          </button>
-        </div>
-      }
-
-      {vendorCashOpen6287&&<>
-        <button type="button"
-          className="quiet"
-          aria-expanded={true}
+    {vendorCashOpen6287&&
+      <section className="management-section-6113">
+        <button type="button" className="quiet"
           onClick={()=>setVendorCashOpen6287(false)}>
-          Hide vendor cash requirements
+          Close vendor cash requirements
         </button>
-
         <ManagementVendorCashRequirements6226
           api={api}
           actorRole={actorRole}
           revision={revision}
           onOpen={()=>onNavigate('accountsPayable')}
         />
-      </>}
-    </section>
+      </section>}
 
 
     <details className="management-section-6113">

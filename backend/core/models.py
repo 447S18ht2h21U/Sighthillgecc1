@@ -9477,3 +9477,211 @@ class NativeSigningSessionEvent(Entity):
         raise ValidationError(
             "Native signing session events cannot be deleted."
         )
+
+
+
+class DistributorInvoiceRevision8024(Entity):
+    """Append-only candidate correction of retained invoice evidence.
+
+    A revision alone does not replace authoritative financial
+    evidence, approve project costs or authorize vendor payment.
+    """
+
+    invoice = models.ForeignKey(
+        DistributorInvoice,
+        on_delete=models.PROTECT,
+        related_name="controlled_revisions_8024",
+    )
+
+    revision_number = models.PositiveIntegerField()
+
+    previous_revision = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="subsequent_revisions",
+    )
+
+    prepared_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="invoice_revisions_prepared_8024",
+    )
+
+    reason = models.TextField()
+
+    previous_values = models.JSONField()
+
+    proposed_values = models.JSONField()
+
+    original_document_sha256 = models.CharField(max_length=64)
+
+    revision_sha256 = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["invoice", "revision_number"],
+                name="invoice_revision_sequence_8024",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(revision_number__gte=1),
+                name="invoice_revision_positive_8024",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "Invoice revision history is immutable."
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Invoice revision history cannot be deleted."
+        )
+
+
+
+class DistributorInvoiceRevisionDecision8025(Entity):
+    """Immutable independent decision on an invoice correction."""
+
+    class Decision(models.TextChoices):
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+
+    revision = models.OneToOneField(
+        DistributorInvoiceRevision8024,
+        on_delete=models.PROTECT,
+        related_name="independent_decision",
+    )
+
+    decided_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="invoice_revision_decisions_8025",
+    )
+
+    decision = models.CharField(
+        max_length=20,
+        choices=Decision.choices,
+    )
+
+    revision_sha256 = models.CharField(max_length=64)
+
+    decision_notes = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    decision__in=["APPROVED", "REJECTED"]
+                ),
+                name="invoice_revision_valid_decision_8025",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "Invoice revision decisions are immutable."
+            )
+
+        if self.decision not in self.Decision.values:
+            raise ValidationError(
+                "An explicit revision decision is required."
+            )
+
+        if self.decided_by_id == self.revision.prepared_by_id:
+            raise ValidationError(
+                "Independent revision verification is required."
+            )
+
+        if self.revision_sha256 != self.revision.revision_sha256:
+            raise ValidationError(
+                "The reviewed revision fingerprint differs."
+            )
+
+        if (
+            self.decision == self.Decision.REJECTED
+            and not self.decision_notes.strip()
+        ):
+            raise ValidationError(
+                "Explain why corrections are required."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Invoice revision decisions cannot be deleted."
+        )
+
+
+class DistributorInvoiceCurrentRevision8025(Entity):
+    """Direct reference to the current independently approved revision.
+
+    Only the controlled transaction service may advance this reference.
+    Original invoice evidence remains immutable.
+    """
+
+    invoice = models.OneToOneField(
+        DistributorInvoice,
+        on_delete=models.PROTECT,
+        related_name="current_controlled_revision_8025",
+    )
+
+    revision = models.OneToOneField(
+        DistributorInvoiceRevision8024,
+        on_delete=models.PROTECT,
+        related_name="current_revision_reference_8025",
+    )
+
+    approval = models.OneToOneField(
+        DistributorInvoiceRevisionDecision8025,
+        on_delete=models.PROTECT,
+        related_name="current_revision_approval_8025",
+    )
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if self.revision.invoice_id != self.invoice_id:
+            raise ValidationError(
+                "Revision and original invoice differ."
+            )
+
+        if self.approval.revision_id != self.revision_id:
+            raise ValidationError(
+                "Revision approval identity differs."
+            )
+
+        if self.approval.decision != "APPROVED":
+            raise ValidationError(
+                "Independent revision approval is required."
+            )
+
+        if (
+            self.approval.revision_sha256
+            != self.revision.revision_sha256
+        ):
+            raise ValidationError(
+                "Approved revision fingerprint differs."
+            )
+
+        if (
+            self.approval.decided_by_id
+            == self.revision.prepared_by_id
+        ):
+            raise ValidationError(
+                "Independent revision approval is required."
+            )
+
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "The current revision reference cannot be deleted."
+        )

@@ -1,4 +1,3 @@
-import {NativeExpeditedDecisions7626} from './NativeExpeditedDecisions7626';
 import {
   StructuredAddress7540,
   parseAddress7540,
@@ -951,13 +950,7 @@ if(!ready)return <main><p>Opening workspace...</p></main>;
 
 
 
-        {user.role==='COMPTROLLER'&&
-          <NativeExpeditedDecisions7626
-            key={user.id+':expedited-decisions'}
-            api={api}
-            actorRole={user.role}
-          />
-        }
+        
 
         <FinancialManagementHome6113
           key={user.id}
@@ -1233,6 +1226,9 @@ if(!ready)return <main><p>Opening workspace...</p></main>;
           key={user.id+':'+evidenceProjectId}
           api={api}
           initialInvoiceId={evidenceProjectId}
+          actorId={user.id}
+          actorRole={user.role}
+          csrfToken={token}
         />
 
         <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
@@ -1284,7 +1280,10 @@ if(!ready)return <main><p>Opening workspace...</p></main>;
           {error}
         </div>}
 
-        <CompensationPlans6170 key={user.id} api={api}
+        <CompensationPlans6170
+          key={user.id+':'+evidenceProjectId}
+          api={api}
+          initialProjectId={evidenceProjectId}
           initiallyExpanded={true}/>
 
         <BrandedFooter versionLabel={APP_VERSION_LABEL}/>

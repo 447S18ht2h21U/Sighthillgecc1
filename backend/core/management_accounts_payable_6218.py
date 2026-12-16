@@ -14,6 +14,7 @@ from rest_framework.decorators import (
 )
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError
 
 from .documents import canonical_hash
 
@@ -57,7 +58,191 @@ def money(value):
     return value
 
 
+
+def revised_invoice_row_8035(invoice, actor=None):
+    """Return current invoice information without double counting."""
+
+    from .authoritative_invoice_evidence_8030 import (
+        current_invoice_financial_projection,
+    )
+
+    from .models import (
+        DistributorInvoiceRevision8024,
+    )
+
+    projection = current_invoice_financial_projection(
+        invoice
+    )
+
+    details = projection["details"]
+    pending = projection["pending_revision_id"]
+    revision_id = projection["revision_id"]
+
+    issues = list(
+        projection["review_messages"]
+    )
+
+    rows = []
+
+    for item in projection["allocations"]:
+
+        # Revised allocation identities are display identities,
+        # not original allocation database identifiers.
+        allocation_id = item["allocation_id"]
+
+        if revision_id:
+            allocation_id = (
+                revision_id + ":" + item["project_id"]
+            )
+
+        message = (
+            "Invoice correction awaiting verification."
+            if pending
+            else "Independent revision verification completed."
+            if item["allocation_verified"]
+            else "Current allocation requires review."
+        )
+
+        rows.append({
+            "allocation_id": allocation_id,
+            "original_allocation_id": (
+                item["allocation_id"]
+            ),
+            "revision_id": revision_id,
+            "project_id": item["project_id"],
+            "project_code": item["project_code"],
+            "msr_id": item["msr_id"],
+            "equipment_amount": (
+                item["equipment_amount"]
+            ),
+            "materials_amount": (
+                item["material_amount"]
+            ),
+            "other_amount": item["other_amount"],
+            "allocated_amount": (
+                item["allocated_total"]
+            ),
+            "current_approved_msr": (
+                item["current_approved_msr"]
+            ),
+            "allocation_verified": (
+                item["allocation_verified"]
+            ),
+            "original_verification_independent": (
+                item["independent_verification"]
+            ),
+            "verification_status": (
+                item["verification_status"]
+            ),
+            "verification_available": False,
+            "verification_message": message,
+        })
+
+    if not rows:
+        issues.append(
+            "No project allocation is recorded."
+        )
+
+    if not projection["fully_allocated"]:
+        issues.append(
+            "Invoice has costs remaining for allocation."
+        )
+
+    pending_review = None
+
+    if pending:
+
+        candidate = (
+            DistributorInvoiceRevision8024.objects
+            .filter(
+                pk=pending,
+                invoice=invoice,
+                independent_decision__isnull=True,
+            )
+            .first()
+        )
+
+        if candidate is None:
+            raise ValueError(
+                "Pending correction identity differs."
+            )
+
+        pending_review = {
+            "revision_id": str(candidate.pk),
+            "revision_number": (
+                candidate.revision_number
+            ),
+            "revision_sha256": (
+                candidate.revision_sha256
+            ),
+            "prepared_by": str(
+                candidate.prepared_by_id
+            ),
+            "reason": candidate.reason,
+            "previous_values": (
+                candidate.previous_values
+            ),
+            "proposed_values": (
+                candidate.proposed_values
+            ),
+        }
+
+    return {
+        "invoice_id": str(invoice.pk),
+        "distributor_name": (
+            details["distributor_name"]
+        ),
+        "invoice_number": details["invoice_number"],
+        "invoice_date": details["invoice_date"],
+        "currency": invoice.currency,
+        "invoice_total": details["invoice_total"],
+        "invoice_sha256": invoice.content_sha256,
+        "original_document_verified": True,
+        "allocated_total": (
+            projection["allocated_total"]
+        ),
+        "unallocated_total": (
+            projection["unallocated_total"]
+        ),
+        "verified_allocation_total": (
+            projection["verified_allocation_total"]
+        ),
+        "allocations_reconcile": (
+            projection["fully_allocated"]
+        ),
+        "allocations": rows,
+        "review_messages": list(dict.fromkeys(issues)),
+        "review_required": bool(issues),
+        "current_revision_id": revision_id,
+        "pending_revision_id": pending,
+        "pending_revision": pending_review,
+        "payable_status": "NOT_ESTABLISHED",
+        "payment_due_date": None,
+        "recognized_payable": None,
+        "confirmed_vendor_payment": None,
+        "outstanding_payable": None,
+        **SAFE_FLAGS,
+    }
+
+
 def invoice_row(invoice, actor=None):
+
+    from .models import (
+        DistributorInvoiceRevision8024,
+        DistributorInvoiceCurrentRevision8025,
+    )
+
+    if (
+        DistributorInvoiceCurrentRevision8025.objects
+        .filter(invoice=invoice).exists()
+        or
+        DistributorInvoiceRevision8024.objects.filter(
+            invoice=invoice,
+            independent_decision__isnull=True,
+        ).exists()
+    ):
+        return revised_invoice_row_8035(invoice, actor)
+
 
     issues = []
     allocations = []
@@ -280,6 +465,13 @@ def invoice_row(invoice, actor=None):
         "invoice_sha256":invoice.content_sha256,
         "original_document_verified":original_valid,
         "allocated_total":format(allocated_total,".2f"),
+
+        "unallocated_total":format(
+            total-allocated_total,".2f"
+        ),
+        "current_revision_id":None,
+        "pending_revision_id":None,
+        "pending_revision":None,
         "verified_allocation_total":format(verified_total,".2f"),
         "allocations_reconcile":allocated_total==total,
         "allocations":allocations,
@@ -309,7 +501,10 @@ def management_invoice_register(actor):
         try:
             rows.append(invoice_row(invoice, actor))
 
-        except (ValueError,TypeError,ArithmeticError):
+        except (
+            ValueError, TypeError, ArithmeticError,
+            ValidationError,
+        ):
 
             unavailable.append({
                 "invoice_id":str(invoice.pk),

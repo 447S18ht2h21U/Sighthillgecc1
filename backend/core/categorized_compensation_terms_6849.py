@@ -20,6 +20,8 @@ from . import project_expense_categories_6845 as categories
 
 FORMAT = "CATEGORIZED_COMPENSATION_6849"
 
+STANDARD_TABLE_FORMAT = "STANDARD_COMPENSATION_8103"
+
 FORMAT_KEY = "expense_terms_format"
 
 ZERO = Decimal("0")
@@ -39,6 +41,7 @@ def normalize_categorized_terms(
     *,
     project,
     additional_categories=(),
+    standard=False,
 ):
 
     from .project_compensation_arrangements_6168 import (
@@ -51,8 +54,9 @@ def normalize_categorized_terms(
     require_management(actor)
 
     require(
-        project is not None
-        and project.current_approved_id is not None,
+        (standard and project is None)
+        or (not standard and project is not None
+            and project.current_approved_id is not None),
         "Approved project-specific compensation required.",
     )
 
@@ -76,6 +80,10 @@ def normalize_categorized_terms(
         row["category"]
         for row in inventory
     } - categories.SOURCE_CONTROLLED
+
+    if standard:
+        from .hybrid_compensation_terms_8102 import INTERNAL_CATEGORIES
+        valid &= INTERNAL_CATEGORIES
 
     result = []
 
@@ -200,12 +208,21 @@ def normalize_categorized_terms(
 
         if category == "sales_commission":
 
-            require(
-                identity["identity_type"] == "EMPLOYEE"
-                and identity["user_id"]
-                    == str(project.sales_associate_id),
-                "Sales commission must identify the assigned Sales Associate.",
-            )
+            if standard:
+                require(
+                    identity["identity_type"] == "EMPLOYEE"
+                    and employee.user_id is not None
+                    and employee.user.is_active
+                    and employee.user.role in ("SA", "SALES_ASSOCIATE"),
+                    "Standard sales compensation requires a Sales Associate.",
+                )
+            else:
+                require(
+                    identity["identity_type"] == "EMPLOYEE"
+                    and identity["user_id"]
+                        == str(project.sales_associate_id),
+                    "Sales commission must identify the assigned Sales Associate.",
+                )
 
             sales_rows.append(identity["identity_id"])
 
@@ -216,24 +233,43 @@ def normalize_categorized_terms(
             "expense_category": category,
         })
 
-    require(
-        len(sales_rows) == 1,
-        "Exactly one assigned Sales Associate commission term required.",
-    )
+    if standard:
 
-    require(
-        gross_rate <= HUNDRED,
-        "Gross-profit percentages exceed 100%.",
-    )
+        require(
+            len(sales_rows) >= 1,
+            "At least one standard Sales Associate term required.",
+        )
 
-    require(
-        cashflow_rate <= HUNDRED,
-        "Remaining-cashflow percentages exceed 100%.",
-    )
+        require(
+            any(row["expense_category"] == "master_electrician"
+                for row in result),
+            "Standard Master Electrician compensation required.",
+        )
+
+        # Alternative recipients may serve different projects.
+        # Aggregate percentages are validated on the resolved
+        # project, not across the entire standard directory.
+
+    else:
+
+        require(
+            len(sales_rows) == 1,
+            "Exactly one assigned Sales Associate commission term required.",
+        )
+
+        require(
+            gross_rate <= HUNDRED,
+            "Gross-profit percentages exceed 100%.",
+        )
+
+        require(
+            cashflow_rate <= HUNDRED,
+            "Remaining-cashflow percentages exceed 100%.",
+        )
 
     return {
         "policy_version": POLICY_VERSION,
-        FORMAT_KEY: FORMAT,
+        FORMAT_KEY: STANDARD_TABLE_FORMAT if standard else FORMAT,
         "additional_expense_categories": [
             {
                 "category": row["category"],
@@ -244,9 +280,9 @@ def normalize_categorized_terms(
         ],
         "rows": result,
         "gross_profit_percentage_total":
-            format(gross_rate, "f"),
+            None if standard else format(gross_rate, "f"),
         "cashflow_percentage_total":
-            format(cashflow_rate, "f"),
+            None if standard else format(cashflow_rate, "f"),
         "development_only": True,
         "payroll_authorized": False,
         "financial_posting_authorized": False,

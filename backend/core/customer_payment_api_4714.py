@@ -130,6 +130,26 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
         require_management(request.user)
 
         if request.method == "GET":
+
+            selected_project = request.query_params.get("project")
+
+            if selected_project:
+
+                from .compensation_project_context_8071 import (
+                    compensation_project_context,
+                )
+
+                response = Response(
+                    compensation_project_context(
+                        request.user,
+                        selected_project,
+                    )
+                )
+
+                response["Cache-Control"] = "private, no-store"
+
+                return response
+
             from .shared_project_eligibility_6703 import financial_project_directory, require_approved_project_record
             from .project_expense_categories_6845 import category_inventory
             projects = []
@@ -201,10 +221,42 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
                 serializer = ArrangementInput(data=request.data)
                 serializer.is_valid(raise_exception=True)
 
+                values = dict(serializer.validated_data)
+
+                if values.get("scope") == "PROJECT_SPECIFIC":
+
+                    from datetime import date
+                    from .compensation_project_context_8071 import (
+                        compensation_project_context,
+                    )
+
+                    context = compensation_project_context(
+                        request.user,
+                        values.get("project_id"),
+                    )
+
+                    if not context["preparation_available"]:
+                        raise ValidationError(
+                            context["review_reasons"]
+                            or ["Project compensation preparation is unavailable."]
+                        )
+
+                    verified_date = date.fromisoformat(
+                        context["contract_signed_date"]
+                    )
+
+                    if values["effective_date"] != verified_date:
+                        raise ValidationError(
+                            "The Contract signed date has changed or differs "
+                            "from verified evidence. Refresh project information."
+                        )
+
+                    values["effective_date"] = verified_date
+
                 result = submit_arrangement(
                     actor=request.user,
                     fictional_confirmed=True,
-                    **serializer.validated_data,
+                    **values,
                 )
 
             elif operation in ("withdraw", "return"):
@@ -451,7 +503,9 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
                         msr, price = require_project(project)
 
                         history = estimate_history(
-                            request.user, project
+                            request.user,
+                            project,
+                            include_category_inventory=False,
                         )
 
                     except ValidationError:

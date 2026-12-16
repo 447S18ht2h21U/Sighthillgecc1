@@ -293,7 +293,12 @@ def validate_estimate(record, project):
     }
 
 
-def estimate_history(actor, project):
+def estimate_history(
+    actor,
+    project,
+    *,
+    include_category_inventory=True,
+):
 
     require_management(actor)
 
@@ -413,7 +418,14 @@ def estimate_history(actor, project):
         "project_code": project.code,
         "msr_id": str(msr.pk),
         "retail_price": format(price, ".2f"),
-        "estimate_category_inventory": estimate_categories(actor, project),
+        **(
+            {
+                "estimate_category_inventory":
+                    estimate_categories(actor, project),
+            }
+            if include_category_inventory
+            else {}
+        ),
         "latest_estimate": latest,
         "current_approved_estimate": approved,
         "approval_available": approval_available,

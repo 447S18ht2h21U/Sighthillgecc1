@@ -75,10 +75,88 @@ def approved_source(
         project_id=project.pk,
     )
 
+    from .standard_compensation_tables_8103 import (
+        select_standard_table,
+    )
+
+    from .hybrid_project_compensation_8104 import (
+        resolve_standard_project,
+    )
+
+    from .hybrid_exception_approval_8105 import (
+        HYBRID_KEY, binding_from_resolution,
+    )
+
+    from .hybrid_compensation_terms_8102 import recipient_key
+
+    hybrid = None
+    standard_indexes = None
+    resolved = None
+
+    if (
+        arrangement is None
+        or scope_from_terms(arrangement["terms"])["scope"]
+            != PROJECT_SPECIFIC
+    ):
+
+        standard = select_standard_table(
+            actor,
+            effective_on=effective_on,
+            known_at=known_at,
+        )
+
+        if standard is not None and (
+            arrangement is None
+            or standard["effective_date"] >= arrangement["effective_date"]
+        ):
+
+            resolved = resolve_standard_project(
+                actor=actor,
+                project_id=project.pk,
+                effective_on=effective_on,
+                known_at=known_at,
+                exceptions=[],
+            )
+
+            require(
+                resolved["standard_arrangement_id"]
+                    == standard["arrangement_id"]
+                and resolved["standard_terms_digest"]
+                    == standard["terms_digest"]
+                and resolved["standard_approval_digest"]
+                    == standard["approval"]["evidence_digest"],
+                "Standard approval evidence differs.",
+            )
+
+            arrangement = standard
+
+            standard_indexes = {
+                recipient_key(row): index
+                for index, row in enumerate(
+                    arrangement["terms"]["rows"], start=1
+                )
+            }
+
+            hybrid = {
+                "source_kind": "APPROVED_STANDARD",
+                "binding": binding_from_resolution(resolved),
+            }
+
     require(
         arrangement is not None,
         "Applicable independently approved compensation arrangement required.",
     )
+
+    source_terms = (
+        resolved["resolved_terms"] if resolved else arrangement["terms"]
+    )
+
+    if HYBRID_KEY in arrangement["terms"]:
+
+        hybrid = {
+            "source_kind": "APPROVED_PROJECT_EXCEPTION",
+            "binding": arrangement["terms"][HYBRID_KEY],
+        }
 
     require(
         arrangement.get("status") == "APPROVED_FICTIONAL"
@@ -140,7 +218,7 @@ def approved_source(
         FORMAT_KEY,
     )
 
-    terms_format = arrangement["terms"].get(
+    terms_format = source_terms.get(
         FORMAT_KEY
     )
 
@@ -149,7 +227,7 @@ def approved_source(
         "Unrecognized approved compensation terms format.",
     )
 
-    additional = arrangement["terms"].get(
+    additional = source_terms.get(
         "additional_expense_categories", ()
     )
 
@@ -170,7 +248,7 @@ def approved_source(
     seen = set()
 
     for index, row in enumerate(
-        arrangement["terms"]["rows"]
+        source_terms["rows"]
     ):
 
         identity = recipient_identity(
@@ -224,7 +302,11 @@ def approved_source(
         rows.append({
             "expense_id": (
                 arrangement["arrangement_id"]
-                + ":" + str(index + 1)
+                + ":" + str(
+                    standard_indexes[recipient_key(row)]
+                    if standard_indexes is not None
+                    else index + 1
+                )
             ),
             "identity_type": identity["identity_type"],
             "identity_id": identity["identity_id"],
@@ -285,6 +367,9 @@ def approved_source(
             "additional_expense_categories":
                 list(additional),
         })
+
+    if hybrid is not None:
+        result["hybrid_compensation"] = hybrid
 
     result["source_digest"] = canonical_hash(
         result

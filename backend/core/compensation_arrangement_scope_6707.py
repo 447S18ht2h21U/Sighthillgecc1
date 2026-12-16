@@ -292,6 +292,9 @@ def select_applicable_arrangement(
         if item[0] == latest_date
     ]
 
+    if overrides:
+        return select_project_revision_8090(latest)
+
     if len(latest) != 1:
         raise ValidationError(
             "Conflicting applicable compensation "
@@ -299,3 +302,112 @@ def select_applicable_arrangement(
         )
 
     return latest[0]
+
+
+def resolve_revision_chain(records):
+    if not records:
+        raise ValueError("Missing approved arrangements.")
+
+    indexed = {}
+    for row in records:
+        identifier = row["arrangement_id"]
+        if identifier in indexed:
+            raise ValueError("Duplicate arrangement identity.")
+        indexed[identifier] = row
+
+    replaced = set()
+    roots = []
+
+    for row in records:
+        revision = row.get("revision")
+        if revision is None:
+            roots.append(row)
+            continue
+
+        if set(revision) != {
+            "previous_arrangement_id",
+            "previous_terms_digest",
+            "previous_approval_digest",
+        }:
+            raise ValueError("Incomplete revision evidence.")
+
+        previous_id = revision["previous_arrangement_id"]
+        previous = indexed.get(previous_id)
+
+        if previous is None:
+            raise ValueError("Missing approved predecessor.")
+
+        if previous_id in replaced:
+            raise ValueError("Conflicting revision branches.")
+
+        if (
+            row["project_id"] != previous["project_id"]
+            or row["effective_date"] != previous["effective_date"]
+            or row["version"] <= previous["version"]
+            or row["approved_at"] <= previous["approved_at"]
+            or revision["previous_terms_digest"]
+                != previous["terms_digest"]
+            or revision["previous_approval_digest"]
+                != previous["approval_digest"]
+        ):
+            raise ValueError("Revision evidence differs.")
+
+        replaced.add(previous_id)
+
+    if len(roots) != 1:
+        raise ValueError("Conflicting original arrangements.")
+
+    current = [
+        row for row in records
+        if row["arrangement_id"] not in replaced
+    ]
+
+    if len(current) != 1:
+        raise ValueError("Ambiguous current arrangement.")
+
+    return current[0]
+
+
+REVISION_KEY = "approved_arrangement_revision_8090"
+
+
+def select_project_revision_8090(arrangements):
+    records = []
+    indexed = {}
+
+    for arrangement in arrangements:
+        terms = arrangement["terms"]
+        scope = scope_from_terms(terms)
+        approval = arrangement["approval"]
+
+        if scope["scope"] != PROJECT_SPECIFIC:
+            raise ValidationError(
+                "Standard compensation revisions require separate review."
+            )
+
+        identifier = arrangement["arrangement_id"]
+
+        records.append({
+            "arrangement_id": identifier,
+            "project_id": scope["project_id"],
+            "effective_date": arrangement["effective_date"],
+            "version": arrangement["version"],
+            "approved_at": parsed_timestamp(
+                approval["approved_at"]
+            ),
+            "terms_digest": arrangement["terms_digest"],
+            "approval_digest": approval["evidence_digest"],
+            "revision": terms.get(REVISION_KEY),
+        })
+
+        indexed[identifier] = arrangement
+
+    try:
+        selected = resolve_revision_chain(records)
+    except (ValueError, KeyError, TypeError) as error:
+        raise ValidationError(
+            "Approved compensation revision requires review."
+        ) from error
+
+    return indexed[selected["arrangement_id"]]
+
