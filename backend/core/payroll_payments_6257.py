@@ -296,7 +296,7 @@ def payroll_payment_review(actor, *, project_id=None):
 
 
 
-def lock_payment_project_inventory():
+def lock_payment_project_inventory(*, project_id=None):
 
 
 
@@ -370,7 +370,13 @@ def lock_payment_project_inventory():
 
 
 
-    if historical != expected:
+    from .approved_financial_distribution_8124 import STATEMENT_KIND, APPROVAL_KIND
+    standard = project_id is not None and ProjectEvidence.objects.filter(
+        msr__project_id=project_id,kind__in=(STATEMENT_KIND,APPROVAL_KIND),
+    ).exists()
+    if (not standard and historical != expected) or any(
+        expected.get(key)!=value for key,value in historical.items()
+    ):
 
 
 
@@ -516,8 +522,11 @@ def advance_payment_stage(*, actor, stage, expected_previous_digest, entries, re
         reject('Unknown payroll payment operation.')
     current = execution.require_action(actor, execution.PAYMENT_ACTIONS[stage], project_id)
     confirm(reviewed, fictional_confirmed)
-    lock_payment_project_inventory()
+    lock_payment_project_inventory(project_id=project_id)
     project = designated_project(lock=True, project_id=project_id)
+    from .standard_expense_payroll_8131 import has_distribution
+    if has_distribution(project):
+        require_actor(current)
     review = payroll_payment_review(current, project_id=project_id)
     if review['next_stage'] != stage or not review['next_action_available']:
         reject('Payroll payment stage unavailable or already completed.')

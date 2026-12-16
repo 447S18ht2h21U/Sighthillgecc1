@@ -92,6 +92,10 @@ def advance_proposal(evidence):
     )
 
 
+from .accounting_validation_reuse_6983 import reusable_accounting_reader
+
+
+@reusable_accounting_reader
 @transaction.atomic
 def customer_advance_accounting(*, actor, project_id):
 

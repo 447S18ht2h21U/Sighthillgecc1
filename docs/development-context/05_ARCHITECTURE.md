@@ -265,3 +265,49 @@ acceptance. PostgreSQL production migration requires separate review.
 The new signing package uses NATIVE_COMMERCIAL_V2 classification.
 Historical readers must be reconciled before downstream activation.
 
+
+
+## 2026-12-16 - Shared Standard Expense architecture
+
+Authoritative Standard Expense modules:
+
+- standard_expense_distribution_8119.py
+- standard_expense_policy_8120.py
+- standard_expense_positions_8121.py
+- shared_financial_distribution_8122.py
+- approved_financial_distribution_8124.py
+- standard_expense_policy_tables_8125.py
+- standard_expense_workspace_api_8126.py
+- project_financial_workspace_api_8127.py
+- approved_distribution_reporting_8128.py
+- standard_expense_ledger_8129.py
+- customer_ledger_workspace_8130.py
+- standard_expense_payroll_8131.py
+- standard_payroll_settlement_8132.py
+- standard_vendor_settlement_8133.py
+- standard_supplier_settlement_8134.py
+- weekly_overhead_8135.py
+- project_expense_reconciliation_8136.py
+- own_standard_payroll_8137.py
+
+The existing shared policy and calculation engine generates both
+executive tables. The complete table package is fingerprinted and
+included in the approved policy terms.
+
+Frontend policy presentation is implemented in
+StandardExpenseWorkspace8126.tsx and is shared by the CEO and
+Comptroller workspaces.
+
+Approved project distributions are retained as authoritative evidence.
+Reporting, accrual, payroll and settlement services consume retained
+approved amounts without repeating the underlying distribution formula.
+
+Personal payroll is bound to the authenticated employee's retained
+identity. Caller-supplied recipient selection is not authorized.
+
+Historical financial evidence remains separate from the new
+Standard Expense processing path.
+
+Preserve the architecture principle:
+Find once, verify once, reuse verified evidence within its proper scope.
+

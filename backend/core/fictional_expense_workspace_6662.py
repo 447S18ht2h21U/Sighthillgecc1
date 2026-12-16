@@ -802,6 +802,11 @@ def prepare(
     no_overlap_confirmed,
 ):
 
+    from .shared_financial_distribution_8122 import (
+        require_modern_expense_workflow,
+    )
+    require_modern_expense_workflow()
+
     actor, project, msr, manager, assignment = (
         management_context(actor, project_id)
     )
@@ -931,6 +936,11 @@ def approve(
     review_confirmed,
     fictional_confirmed,
 ):
+
+    from .shared_financial_distribution_8122 import (
+        require_modern_expense_workflow,
+    )
+    require_modern_expense_workflow()
 
     actor, project, msr, manager, assignment = (
         management_context(actor, project_id)

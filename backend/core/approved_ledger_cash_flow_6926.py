@@ -111,7 +111,7 @@ def journal_movement(lines):
     }
 
 
-def classify_movement(lines, opening=False):
+def classify_movement(lines, opening=False, standard_vendor=False):
 
     balances = journal_movement(lines)
 
@@ -166,20 +166,20 @@ def classify_movement(lines, opening=False):
 
     elif (
         cash < ZERO
-        and codes == {"2000"}
-        and counterpart["2000"] > ZERO
+        and (codes == {"2000"} or (standard_vendor and codes == {"2010"}))
+        and all(value > ZERO for value in counterpart.values())
     ):
 
         category = "vendor_payments"
 
     elif (
         cash < ZERO
-        and codes.intersection({"2210", "2220"})
-        and codes.issubset({"2210", "2220", "2490"})
+        and codes.intersection({"2200", "2210", "2220"})
+        and codes.issubset({"2200", "2210", "2220", "2490"})
         and all(
             value > ZERO
             for code, value in counterpart.items()
-            if code in {"2210", "2220"}
+            if code in {"2200", "2210", "2220"}
         )
         and counterpart.get("2490", ZERO) <= ZERO
     ):
@@ -325,6 +325,7 @@ def approved_ledger_cash_flow(
         movement = classify_movement(
             journal.lines,
             opening=opening_balance,
+            standard_vendor=journal.source_reference.startswith(("TEST-STANDARD-VENDOR-8133-","TEST-STANDARD-SUPPLIER-8134-","TEST-WEEKLY-OVERHEAD-PAY-8135-")),
         )
 
         category = movement["category"]

@@ -334,6 +334,10 @@ def _payment_source(receipt):
     return result
 
 
+from .accounting_validation_reuse_6983 import reusable_accounting_reader
+
+
+@reusable_accounting_reader
 @pdf_extraction_scope
 @transaction.atomic
 def integrated_customer_accounting(*, actor, project_id):

@@ -378,8 +378,8 @@ export function FinancialManagementHome6113({
       destination:'projectCompletionReview',
     },
     {
-      title:'Project Profitability',
-      description:'Review expenses, profit and compensation calculations.',
+      title:'Project Financial Distribution',
+      description:'Prepare and independently approve project expenses and distributions.',
       destination:'projectProfitability',
     },
     {
@@ -393,8 +393,8 @@ export function FinancialManagementHome6113({
       destination:'payrollPreview',
     },
     {
-      title:'Compensation Plans',
-      description:'Prepare, review and approve compensation arrangements.',
+      title:'Financial Distribution Policy',
+      description:'Prepare and independently approve both expense policy tables.',
       destination:'compensationPlans',
     },
   ];

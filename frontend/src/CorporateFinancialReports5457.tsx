@@ -1,4 +1,5 @@
 import {SharedCashForecasts7003} from './SharedCashForecasts7003';
+import {ApprovedDistributionReports8128} from './ApprovedDistributionReports8128';
 import { SharedCorporateFinancialStatements7001 } from './SharedCorporateFinancialStatements7001';
 import { SharedFinancingCenter7004 } from './SharedFinancingCenter7004';
 import { CorporateAccountingWorkspace6233 } from './CorporateAccountingWorkspace6233';
@@ -38,9 +39,7 @@ export function CorporateFinancialReports5457({
     initialTarget.startsWith('accounting:')
   );
 
-  const [financingOpen,setFinancingOpen]=useState(
-    initialTarget==='financing'
-  );
+  const [financingOpen,setFinancingOpen]=useState(false);
 
   const [approvalTarget,setApprovalTarget]=useState(
     initialTarget.startsWith('accounting:')
@@ -164,6 +163,7 @@ export function CorporateFinancialReports5457({
 
   return (
     <>
+    <ApprovedDistributionReports8128 api={api} mode="corporate"/>
     <section className="management-section-6113">
       <h2>Financial Administration</h2>
       <div className="sales-home-grid-5960b">
@@ -176,21 +176,7 @@ export function CorporateFinancialReports5457({
           general ledger and trial balance.
         </span>
       </button>
-      <button type="button"
-        className="sales-home-card-5960b"
-        onClick={()=>setCashForecastsOpen(true)}>
-        <strong>Cash Forecasts</strong>
-        <span>
-          Review expected collections, cash requirements,
-          and 13-week and 12-month cash forecasts.
-        </span>
-      </button>
-      <button type="button"
-        className="sales-home-card-5960b"
-        onClick={()=>setFinancingOpen(true)}>
-        <strong>Bank &amp; SBA Financing Center</strong>
-        <span>Review financial readiness for future financing.</span>
-      </button>
+      <p>Cash forecasts and financing projections will be available after the new approved distribution source is integrated with the accounting ledger.</p>
       </div>
     </section>
     <section className="management-section-6113">
@@ -200,7 +186,7 @@ export function CorporateFinancialReports5457({
         <button type="button"
           className="sales-home-card-5960b"
           onClick={()=>setStatementsOpen(true)}>
-          <strong>Financial Statements</strong>
+          <strong>Approved Ledger Statements</strong>
           <span>
             Income Statement, Balance Sheet, Statement of Cash
             Flows, supporting account details and reconciliation.
@@ -208,27 +194,7 @@ export function CorporateFinancialReports5457({
         </button>
       </div>
     </section>
-    <section className="management-section-6113">
-      <h2>Executive Financial Summary</h2>
 
-      <div className="sales-home-grid-5960b">
-
-        <button type="button"
-          className="sales-home-card-5960b"
-          aria-label="View executive financial summary"
-          onClick={()=>setExecutiveSummaryOpen(true)}>
-
-          <strong>Executive Financial Summary</strong>
-
-          <span>
-            Review revenue, profit, financial position,
-            cash movement and accounting reconciliation.
-          </span>
-
-        </button>
-
-      </div>
-    </section>
 
     <details
       style={{marginTop:20}}

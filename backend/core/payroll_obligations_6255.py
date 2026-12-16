@@ -365,6 +365,9 @@ def designated_project(*,lock=False,project_id=None):
 
 
 def current_source(actor, project):
+    from . import standard_expense_payroll_8131 as standard
+    if standard.has_distribution(project):
+        return standard.gross_source(actor, project, VERSION, FLAGS)
     actor = execution.source_reader(actor, project)
     if str(project.pk) in ACCEPTANCE_PROJECTS:
         report = payroll_obligation_review(actor, project_id=project.pk)
@@ -569,6 +572,9 @@ def validate_approval(record, preparation, prepared_record):
 def obligation_review(actor, *, project_id=None):
     current = execution.reader(actor, project_id)
     project = designated_project(project_id=project_id)
+    from . import standard_expense_payroll_8131 as standard
+    if standard.has_distribution(project):
+        require_actor(current)
     retained_preparation_7927 = retained_record(
         project, PREPARATION_KIND
     )
@@ -582,6 +588,7 @@ def obligation_review(actor, *, project_id=None):
         and retained_approval_7927 is not None
     ):
         binding = retained_preparation_7927.data["binding"]
+        standard.require_matching_retained(project, binding)
 
         if (
             binding.get("project_id") != str(project.pk)

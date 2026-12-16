@@ -264,3 +264,25 @@ VERIDIAN application using a fictional independently approved MSR.
 Browser evidence: STEP 7486 through 7488.
 Formatting corrections deferred by the user.
 
+
+
+## 2026-12-16 - Standard Expense financial integration through STEP 8137
+
+The Standard Expense financial distribution, versioned policy,
+two-table executive policy workspace, project financial approval,
+period reporting, customer accounting, expense accrual, payroll,
+supplier settlements, weekly overhead, project expense reconciliation,
+and personal payroll reporting have been implemented.
+
+The isolated financial acceptance through STEP 8137 passed.
+The frontend TypeScript and Vite production build passed.
+The existing persistent database and protected Strawser financial
+checkpoint remain unchanged.
+
+Acceptance involved fictional financial transactions only.
+No production posting, actual payroll payment, or bank transfer
+has been authorized or established by these tests.
+
+The current milestone contains 54 application sources.
+Integrated browser acceptance and production readiness remain open.
+

@@ -1124,3 +1124,59 @@ payment verification and installation authorization are separate.
 Legal review remains mandatory before customer-facing production use.
 No statutory cancellation right is waived by software acceptance.
 
+
+
+## 2026-12-16 - Standard Expense two-table policy
+
+The Standard Expense policy contains two inseparable tables:
+
+Table 1 - Distribution of Funds from Each Sale.
+This defines expense categories, classifications, recipient positions,
+calculation stages, methods, rates and evidence sources.
+
+Table 2 - Compensation Calculations.
+This defines the sequential financial calculation using the same
+versioned distribution policy.
+
+The Version 1 reference example is:
+
+| Calculation | Amount |
+|---|---:|
+| Revenue | 14000.00 |
+| Equipment | 3975.00 |
+| Materials | 425.00 |
+| Order Handling | 500.00 |
+| Marketing | 3000.00 |
+| Master Electrician | 250.00 |
+| Installation | 1250.00 |
+| Earnings Before RE | 4600.00 |
+| Retained Earnings, 10 percent | 460.00 |
+| Earnings After RE | 4140.00 |
+| Installation Manager, 15 percent of Earnings After RE | 621.00 |
+| Comptroller, 5 percent of Earnings After RE | 207.00 |
+| Gross Profit | 3312.00 |
+| CEO, 50 percent of Gross Profit | 1656.00 |
+| Sales Associate, 50 percent of Gross Profit | 1656.00 |
+
+The reference example is illustrative, not a live customer transaction.
+
+Weekly corporate expenses are separate:
+Collection: 400.00 per week.
+Back Office: 35.00 per week.
+
+Weekly corporate expenses are not direct project expenses and must
+not be deducted again from individual project distributions.
+
+Both financial tables must be retained with their policy version.
+Either CEO or Comptroller may prepare a policy proposal.
+The other executive independently approves it.
+Self-approval is prohibited.
+
+Pending versions cannot replace an approved applicable policy.
+Previously approved versions and project financial evidence
+must remain immutable.
+
+Project-specific exceptions require controlled independent approval.
+Financial postings and settlements must consume retained approved
+amounts rather than reconstructing compensation calculations.
+

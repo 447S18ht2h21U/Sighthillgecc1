@@ -93,6 +93,10 @@ def is_completed_customer(reference, evidence):
     )
 
 
+from .accounting_validation_reuse_6983 import reusable_accounting_reader
+
+
+@reusable_accounting_reader
 def source_rows(actor, project_id):
 
     isolated_transaction_required()

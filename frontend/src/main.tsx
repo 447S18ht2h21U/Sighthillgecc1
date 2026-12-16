@@ -5,14 +5,14 @@ import {
   completeAddress7540,
 } from './StructuredAddress7540';
 
-import {EmployeePayroll7048} from './EmployeePayroll7048';
-import {SharedProjectProfitability7002} from './SharedProjectProfitability7002';
+
+import {ProjectFinancialDistribution8127} from './ProjectFinancialDistribution8127';
 import { TechnicianJobs6475 } from './TechnicianJobs6475';
 import { ExecutiveCommercialReview6335 } from './ExecutiveCommercialReview6335';
 import { ManagementAccountsPayable6218 } from './ManagementAccountsPayable6218';
 import { ForecastEstimateManagement6200 } from './ForecastEstimateManagement6200';
 import { ManagementProjectFinance6214 } from './ManagementProjectFinance6214';
-import { CompensationPlans6170 } from './CompensationPlans6170';
+import { StandardExpenseWorkspace8126 } from './StandardExpenseWorkspace8126';
 import { FinancialManagementHome6113 } from './FinancialManagementHome6113';
 
 import { InstallationReadinessWorklist5981 } from './InstallationReadinessWorklist5981';
@@ -58,8 +58,8 @@ import { TechnicianAssignments } from './TechnicianAssignments';
 import { AuditHistory } from './AuditHistory';
 import { ContractorDirectory } from './ContractorDirectory';
 import { PayrollWorkspacePreview4325 } from './PayrollWorkspacePreview4325';
-import { ManagementProjectPayroll6193 } from './ManagementProjectPayroll6193';
-import { OperationalWeeklyPayroll5465 } from './OperationalWeeklyPayroll5465';
+import { DistributionPayroll8128 } from './ApprovedDistributionReports8128';
+
 import type { PayrollRole4325 } from './PayrollWorkspacePreview4325';
 import { CorporateFinancialReports5457 } from './CorporateFinancialReports5457';
 import { MarketingMSRDirectory } from './MarketingMSRDirectory';
@@ -1010,7 +1010,7 @@ if(!ready)return <main><p>Opening workspace...</p></main>;
         <h1>
           {panel==='projectCompletionReview'
             ?'Project Completion Review'
-            :'Project Profitability'}
+            :'Project Financial Distribution'}
         </h1>
 
         <nav className="financial-nav-6104"
@@ -1026,26 +1026,20 @@ if(!ready)return <main><p>Opening workspace...</p></main>;
           {error}
         </div>}
 
-        {panel==='projectProfitability'&&
-          <SharedProjectProfitability7002
-            key={user.id+':profitability'}
+        {panel==='projectProfitability'
+          ?<ProjectFinancialDistribution8127
+            key={user.id+':project-finance'}
             api={api}
             initialProjectId={evidenceProjectId}
             onProjectChange={setEvidenceProjectId}
           />
+          :<ManagementProjectFinance6214
+            key={user.id+':completion'}
+            api={api}
+            workspace="projectCompletionReview"
+            initialProjectId={evidenceProjectId}
+          />
         }
-
-        <ManagementProjectFinance6214
-          key={user.id+':'+panel+':'+
-            (panel==='projectProfitability'?evidenceProjectId:'')}
-          api={api}
-          workspace={panel}
-          initialProjectId={evidenceProjectId}
-          sharedProjectId={
-            panel==='projectProfitability'
-              ?evidenceProjectId:undefined
-          }
-        />
 
         <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
       </main>
@@ -1265,7 +1259,7 @@ if(!ready)return <main><p>Opening workspace...</p></main>;
       </header>
 
       <main className="financial-page-6104">
-        <h1>Compensation Plans</h1>
+        <h1>Financial Distribution Policy</h1>
 
         <nav className="financial-nav-6104"
           aria-label="Management navigation">
@@ -1280,11 +1274,9 @@ if(!ready)return <main><p>Opening workspace...</p></main>;
           {error}
         </div>}
 
-        <CompensationPlans6170
-          key={user.id+':'+evidenceProjectId}
-          api={api}
-          initialProjectId={evidenceProjectId}
-          initiallyExpanded={true}/>
+        <StandardExpenseWorkspace8126
+          key={user.id}
+          api={api}/>
 
         <BrandedFooter versionLabel={APP_VERSION_LABEL}/>
       </main>
@@ -1621,14 +1613,9 @@ if(!ready)return <main><p>Opening workspace...</p></main>;
     {panel==='customerPayments'&&user.role==='COMPTROLLER'&&<CustomerPayments4716 api={api} actorRole={user.role} actorId={user.id} selectedProjectId={evidenceProjectId} onBack={()=>setPanel('projects')}/>}
   {panel==='payrollPreview'&&
     ['CEO','COMPTROLLER'].includes(user.role)&&
-    <ManagementProjectPayroll6193
-      key={user.id+':'+evidenceProjectId}
-      api={api}
-      initialProjectId={evidenceProjectId}
-      weeklyRegister={<OperationalWeeklyPayroll5465/>}
-    />}
+    <DistributionPayroll8128 key={user.id} api={api} actorRole={user.role}/>}
 
-{panel==='payrollPreview'&&['SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<EmployeePayroll7048 key={user.id} api={api} actorRole={user.role}/>} {panel==='financialReports'&&user.role==='COMPTROLLER'&&<FictionalScenarioWorkspace5482 workspace='financial' />}
+{panel==='payrollPreview'&&['SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<DistributionPayroll8128 key={user.id} api={api} actorRole={user.role}/>} {panel==='financialReports'&&user.role==='COMPTROLLER'&&<FictionalScenarioWorkspace5482 workspace='financial' />}
 {panel==='financialReports'&&user.role==='COMPTROLLER'&&<CorporateFinancialReports5457 api={api}/>} {panel==='marketingMsrs'&&user.role==='MARKETING'&&<MarketingMSRDirectory api={api}/>}
   {panel==='salesHistory'&&<CustomerSalesHistory5005 projectId={selected?.id??''} actorRole={user.role} onRecordStatus={async (id, status, reason) => {await api(`projects/${id}/sales-status/`, 'POST', {sales_status: status, reason});}} />}{panel==='visibleMsrs'&&['CEO','COMPTROLLER','SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<VisibleMSRDirectory api={api}/>}
 {panel==='dashboard' && user.role==='CEO' && <HistoricalPaymentException7083 key={user.id} api={api} actorRole={user.role}/>}

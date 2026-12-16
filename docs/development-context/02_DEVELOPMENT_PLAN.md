@@ -317,3 +317,24 @@ production database migrations, deployment and security review.
 The isolated fixture prepared for commercial signing is not a
 substitute for acceptance beginning with actual MSR entry.
 
+
+
+## 2026-12-16 - Continuation plan after STEP 8137
+
+1. Preserve the integrated financial development milestone in Git,
+   subject to the established exact-manifest approval gate.
+2. Verify both executive Standard Expense policy tables in the browser.
+3. Verify the complete financial lifecycle using existing isolated
+   customer and project acceptance evidence.
+4. Verify CEO and Comptroller simultaneous access and independent
+   preparation and approval responsibilities.
+5. Verify employee personal payroll privacy and all six role workspaces.
+6. Complete the agreed multi-project acceptance exercise, including
+   financial reconciliation and project compensation exceptions.
+7. Measure actual end-to-end browser response times against the
+   requirement of less than five seconds for ordinary employee actions.
+8. Resolve remaining integration issues before production authorization.
+
+Reuse existing accepted tests and evidence where applicable.
+Do not introduce new financial formulas or duplicate implementations.
+

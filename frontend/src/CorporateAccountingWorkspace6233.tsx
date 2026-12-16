@@ -1,5 +1,7 @@
 import './AccountingConfirmation6265A.css';
-import {ProjectAccountingWorkspace6245} from './ProjectAccountingWorkspace6245';
+import {CustomerLedgerWorkspace8130} from './CustomerLedgerWorkspace8130';
+import {WeeklyOverhead8135} from './WeeklyOverhead8135';
+import {ProjectExpenseReconciliation8136} from './ProjectExpenseReconciliation8136';
 import {useEffect,useState} from 'react';
 import {ActionConfirmation6191} from './ActionConfirmation6191';
 
@@ -489,6 +491,8 @@ export function CorporateAccountingWorkspace6233({
   initialApprovalTarget?:string;
 }){
 
+  const [weeklyOpen,setWeeklyOpen]=useState(false);
+  const [reconciliationOpen,setReconciliationOpen]=useState(false);
   const [projectAccountingOpen,setProjectAccountingOpen]=
     useState(false);
 
@@ -895,9 +899,11 @@ export function CorporateAccountingWorkspace6233({
 
   )||[];
 
+  if(reconciliationOpen)return <ProjectExpenseReconciliation8136 api={api} onBack={()=>setReconciliationOpen(false)}/>;
+  if(weeklyOpen)return <WeeklyOverhead8135 api={api} onBack={()=>{setWeeklyOpen(false);setRevision(value=>value+1);}}/>;
   if(projectAccountingOpen){
 
-    return <ProjectAccountingWorkspace6245
+    return <CustomerLedgerWorkspace8130
       api={api}
       onBack={()=>{
         setProjectAccountingOpen(false);
@@ -916,11 +922,13 @@ export function CorporateAccountingWorkspace6233({
     <div className="management-period-heading-6117A">
 
       <h2>Corporate Accounting</h2>
+      <button type="button" disabled={busy||task!==null} onClick={()=>setReconciliationOpen(true)}>Project expense reconciliation</button>
+      <button type="button" disabled={busy||task!==null} onClick={()=>setWeeklyOpen(true)}>Weekly corporate expenses</button>
 
       <button type="button"
         disabled={busy||task!==null}
         onClick={()=>setProjectAccountingOpen(true)}>
-        Project Accounting
+        Customer Accounting
       </button>
 
       <button type="button" className="quiet"

@@ -345,6 +345,17 @@ def validate_journal(journal):
 
     validate_integrated_advance_shape(journal)
 
+    from .standard_expense_ledger_8129 import validate_shape as validate_standard_expense_shape
+    validate_standard_expense_shape(journal)
+    from .standard_payroll_settlement_8132 import validate_shape as validate_standard_payroll_shape
+    validate_standard_payroll_shape(journal)
+    from .standard_vendor_settlement_8133 import validate_shape as validate_standard_vendor_shape
+    validate_standard_vendor_shape(journal)
+    from .standard_supplier_settlement_8134 import validate_shape as validate_standard_supplier_shape
+    validate_standard_supplier_shape(journal)
+    from .weekly_overhead_8135 import shape as validate_weekly_shape
+    validate_weekly_shape(journal)
+
     approval=CorporateJournalApproval.objects.filter(
         journal=journal
     ).first()
@@ -422,6 +433,11 @@ def prepare_journal(
     _payroll_settlement_source=False,
     _integrated_advance_source=False,
     _integrated_vendor_source=False,
+    _standard_expense_source=False,
+    _standard_payroll_source=False,
+    _standard_vendor_source=False,
+    _standard_supplier_source=False,
+    _weekly_overhead_source=False,
 ):
 
     current=require_actor(actor)
@@ -453,6 +469,29 @@ def prepare_journal(
         raise ValidationError(
             "Fictional journal references must begin with TEST-."
         )
+
+    from .standard_expense_ledger_8129 import PREFIX as STANDARD_EXPENSE_PREFIX
+
+    if reference.startswith(STANDARD_EXPENSE_PREFIX) is not _standard_expense_source:
+        raise ValidationError(
+            "Standard Expense references require the dedicated approved source service."
+        )
+
+    from .standard_payroll_settlement_8132 import PREFIX as STANDARD_PAYROLL_PREFIX
+    if reference.startswith(STANDARD_PAYROLL_PREFIX) is not _standard_payroll_source:
+        raise ValidationError("Standard Expense payroll settlement requires its dedicated source service.")
+
+    from .standard_vendor_settlement_8133 import PREFIX as STANDARD_VENDOR_PREFIX
+    if reference.startswith(STANDARD_VENDOR_PREFIX) is not _standard_vendor_source:
+        raise ValidationError("Standard vendor settlement requires its dedicated source service.")
+
+    from .standard_supplier_settlement_8134 import PREFIX as STANDARD_SUPPLIER_PREFIX
+    if reference.startswith(STANDARD_SUPPLIER_PREFIX) is not _standard_supplier_source:
+        raise ValidationError("Standard supplier settlement requires its dedicated source service.")
+
+    from .weekly_overhead_8135 import ACCRUAL_PREFIX as WEEKLY_ACCRUAL_PREFIX, PAYMENT_PREFIX as WEEKLY_PAYMENT_PREFIX
+    if reference.startswith((WEEKLY_ACCRUAL_PREFIX,WEEKLY_PAYMENT_PREFIX)) is not _weekly_overhead_source:
+        raise ValidationError("Weekly corporate expenses require their dedicated source service.")
 
     # Integrated accounting references remain reserved until
     # their dedicated source validation and approval integration
@@ -577,6 +616,26 @@ def prepare_journal(
     require_no_later_closing(period)
 
     normalized,debits,credits=normalize_lines(lines)
+
+    if _weekly_overhead_source:
+        from .weekly_overhead_8135 import validate_preparation as validate_weekly_preparation
+        validate_weekly_preparation(current,reference,evidence_reference,accounting_date,normalized)
+
+    if _standard_supplier_source:
+        from .standard_supplier_settlement_8134 import validate_preparation as validate_supplier_preparation
+        validate_supplier_preparation(current,reference,evidence_reference,accounting_date,normalized)
+
+    if _standard_vendor_source:
+        from .standard_vendor_settlement_8133 import validate_preparation as validate_vendor_preparation
+        validate_vendor_preparation(current,reference,evidence_reference,accounting_date,normalized)
+
+    if _standard_payroll_source:
+        from .standard_payroll_settlement_8132 import validate_preparation as validate_payroll_preparation
+        validate_payroll_preparation(current,reference,evidence_reference,accounting_date,normalized)
+
+    if _standard_expense_source:
+        from .standard_expense_ledger_8129 import validate_preparation
+        validate_preparation(current, reference, evidence_reference, accounting_date, normalized)
 
     if _integrated_advance_source:
 
@@ -796,6 +855,17 @@ def approve_journal(
     )
 
     validate_integrated_advance(current,journal)
+
+    from .standard_expense_ledger_8129 import validate_before_approval as validate_standard_expense
+    validate_standard_expense(current,journal)
+    from .standard_payroll_settlement_8132 import validate_before_approval as validate_standard_payroll
+    validate_standard_payroll(current,journal)
+    from .standard_vendor_settlement_8133 import validate_before_approval as validate_standard_vendor
+    validate_standard_vendor(current,journal)
+    from .standard_supplier_settlement_8134 import validate_before_approval as validate_standard_supplier
+    validate_standard_supplier(current,journal)
+    from .weekly_overhead_8135 import validate_before_approval as validate_weekly
+    validate_weekly(current,journal)
 
     approval=CorporateJournalApproval(
         journal=journal,

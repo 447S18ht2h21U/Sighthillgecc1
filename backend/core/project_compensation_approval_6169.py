@@ -40,6 +40,13 @@ from .project_profitability_6159 import (
     ProfitabilityError,
 )
 
+from .standard_expense_policy_8120 import (
+    DISTRIBUTION_FORMAT,
+    is_distribution_policy,
+    normalize_distribution_terms,
+    validate_distribution_schedule,
+)
+
 
 def lock_financial_administration():
     """Serialize financial arrangement writes on PostgreSQL.
@@ -179,6 +186,19 @@ def normalize_scoped_arrangement_terms(
     )
 
     require_management(actor)
+
+    if terms_format == DISTRIBUTION_FORMAT:
+
+        if (
+            scope != STANDARD
+            or project_id is not None
+            or additional_categories
+        ):
+            raise ValidationError(
+                "Standard Expense policy requires standard scope."
+            )
+
+        return normalize_distribution_terms(actor, rows)
 
     if terms_format is not None:
 
@@ -333,6 +353,12 @@ def approved_scope_conflict(effective_date, terms):
             raise ValidationError(
                 "Existing approved arrangement requires review."
             )
+
+        if (
+            is_distribution_policy(verified["terms"])
+            != is_distribution_policy(terms)
+        ):
+            continue
 
         if scope_key(verified["terms"]) == requested:
             return True
@@ -690,6 +716,23 @@ def submit_arrangement(
 
         validate_standard_schedule(actor, effective_date)
 
+    if is_distribution_policy(terms):
+
+        if (
+            (actor.role not in ('CEO', 'COMPTROLLER'))
+            or revision is not None
+            or hybrid_binding is not None
+        ):
+            raise ValidationError(
+                "The Comptroller must prepare a new Standard Expense version."
+            )
+
+        validate_distribution_schedule(
+            actor,
+            effective_date,
+            terms,
+        )
+
     if hybrid_binding is not None:
 
         from .hybrid_exception_approval_8105 import (
@@ -863,6 +906,22 @@ def approve_arrangement(
 
         validate_standard_schedule(actor, arrangement.effective_date)
 
+    if is_distribution_policy(arrangement.terms):
+
+        if (
+            (actor.role not in ('CEO', 'COMPTROLLER'))
+            or (arrangement.preparer_role not in ('CEO', 'COMPTROLLER'))
+        ):
+            raise ValidationError(
+                "Independent CEO approval required for Standard Expense policy."
+            )
+
+        validate_distribution_schedule(
+            actor,
+            arrangement.effective_date,
+            arrangement.terms,
+        )
+
     from .compensation_arrangement_scope_6707 import REVISION_KEY
 
     revision = arrangement.terms.get(REVISION_KEY)
@@ -897,10 +956,14 @@ def approve_arrangement(
         "expense_category",
     )
 
-    submitted_rows = [
-        {key: row[key] for key in keys}
-        for row in arrangement.terms["rows"]
-    ]
+    submitted_rows = (
+        arrangement.terms["distribution_policy"]
+        if is_distribution_policy(arrangement.terms)
+        else [
+            {key: row[key] for key in keys}
+            for row in arrangement.terms["rows"]
+        ]
+    )
 
     from .compensation_arrangement_scope_6707 import (
         SCOPE_KEY,
@@ -1016,6 +1079,7 @@ def list_arrangements(actor):
         ProjectCompensationArrangement.objects.order_by(
             "-effective_date", "-version"
         )
+        if not is_distribution_policy(arrangement.terms)
     ]
 
 
@@ -1080,7 +1144,10 @@ def select_arrangement(
 
         # A complete standard directory is not itself a project
         # arrangement. The hybrid project resolver will consume it.
-        if is_standard_table(arrangement.terms):
+        if (
+            is_standard_table(arrangement.terms)
+            or is_distribution_policy(arrangement.terms)
+        ):
             continue
 
         scope = scope_from_terms(arrangement.terms)

@@ -292,3 +292,33 @@ Outstanding decisions and reviews:
 No outstanding legal or production decision is implicitly approved
 by successful development acceptance.
 
+
+
+## 2026-12-16 - Financial policy and milestone continuity
+
+Retain the Distribution of Funds and Compensation Calculations tables
+as a single versioned Standard Expense policy package.
+
+The authoritative calculation sequence includes retained earnings
+before Installation Manager and Comptroller compensation and the
+subsequent 50/50 Gross Profit allocation.
+
+Retain corporate weekly expenses separately from direct project costs.
+
+Retain independent executive policy approval in either direction,
+with immutable prior versions and controlled project-specific exceptions.
+
+Use retained financial distributions for downstream accounting,
+payroll, settlements and reports. Do not introduce a second formula.
+
+Following the interruption of chat STEP 1907P-8113, all 54 candidate
+application files were recovered in the local working tree and
+fingerprinted in STEP 8139.
+
+The next Git milestone must preserve the verified application sources
+and updated permanent context. Unrelated diagnostic files and older
+unapproved design drafts are excluded without deletion.
+
+Continue respecting explicit Git approval gates, protected databases,
+recovery backups and accelerated development rules.
+

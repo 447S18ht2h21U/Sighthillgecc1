@@ -481,7 +481,7 @@ def current_invoice_financial_projection(invoice):
 
 
 
-def authoritative_project_invoice_costs(project, msr):
+def authoritative_project_invoice_costs(project, msr, *, include_payees=False):
     """Return independently verified distributor costs for one project.
 
     Each original invoice is considered once.
@@ -565,6 +565,7 @@ def authoritative_project_invoice_costs(project, msr):
     other = Decimal("0.00")
 
     sources = []
+    verified_payees = {}
     category_totals = {
         "equipment": Decimal("0.00"),
         "materials": Decimal("0.00"),
@@ -637,6 +638,8 @@ def authoritative_project_invoice_costs(project, msr):
         materials += Decimal(row["material_amount"])
         other += Decimal(row["other_amount"])
 
+        if include_payees:
+            verified_payees[str(invoice.pk)] = projection["details"]["distributor_name"]
         sources.append({
             "invoice_id": str(invoice.pk),
             "invoice_number": (
@@ -710,6 +713,7 @@ def authoritative_project_invoice_costs(project, msr):
     return {
         **result,
         "source_sha256": canonical_hash(result),
+        **({"verified_supplier_payees": verified_payees} if include_payees else {}),
         "expense_approval_established": False,
         "financial_posting_authorized": False,
         "vendor_payment_authorized": False,

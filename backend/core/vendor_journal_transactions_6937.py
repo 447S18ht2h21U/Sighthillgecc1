@@ -924,6 +924,9 @@ def validate_before_creation(
         pk=project_id
     )
 
+    from .standard_expense_ledger_8129 import require_legacy_expense_route
+    require_legacy_expense_route(project_id)
+
     row, rows = source_row(
         current,
         project_id,
@@ -971,6 +974,9 @@ def validate_before_approval(actor, journal):
     Project.objects.select_for_update().get(
         pk=project_id
     )
+
+    from .standard_expense_ledger_8129 import require_legacy_expense_route
+    require_legacy_expense_route(project_id)
 
     row, rows = source_row(
         current,
@@ -1033,6 +1039,9 @@ def prepare_vendor_transaction(
     Project.objects.select_for_update().get(
         pk=project_id
     )
+
+    from .standard_expense_ledger_8129 import require_legacy_expense_route
+    require_legacy_expense_route(project_id)
 
     row, rows = source_row(
         current,

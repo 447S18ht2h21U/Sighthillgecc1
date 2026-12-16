@@ -402,6 +402,10 @@ def transaction_inventory(recognition):
     return result
 
 
+from .accounting_validation_reuse_6983 import reusable_accounting_reader
+
+
+@reusable_accounting_reader
 @pdf_extraction_scope
 @transaction.atomic
 def customer_transaction_inventory(

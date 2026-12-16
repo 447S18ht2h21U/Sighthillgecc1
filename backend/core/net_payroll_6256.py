@@ -194,6 +194,11 @@ def calculate(gross_review, entries):
 
         rows.append({'source_reference': reference, 'source_digest': original['source_digest'], 'identity_id': binding['identity_id'], 'identity_type': binding['identity_type'], 'recipient_name': binding['recipient_name'], 'category': binding['category'], 'project_code': binding['project_code'], 'gross_amount': display(gross), 'deduction_amount': display(deduction), 'net_amount': display(gross - deduction), 'deduction_explanation': explanation, 'deduction_evidence_reference': evidence, 'fictional_due_date': due.isoformat(), 'proposed_liability_account': binding['proposed_liability_account'], 'actual_payment_due_date': None, 'actual_net_payable': None, 'actual_paid_amount': None, 'deduction_remittance_authorized': False, 'development_only': True})
 
+        if binding.get("source_format") == "STANDARD_EXPENSE_PAYROLL_8131":
+            rows[-1]["liability_account_allocations"] = binding["liability_account_allocations"]
+            rows[-1]["positions"] = binding["positions"]
+            rows[-1]["source_format"] = binding["source_format"]
+
     if seen != set(inventory):
 
         reject('Approved compensation recipient inventory differs.')

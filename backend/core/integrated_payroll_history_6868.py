@@ -686,8 +686,13 @@ def integrated_history(
             .distinct()
         )
 
+        # Standard Expense payroll uses its own approved retained source.
+        # Never send these projects through the former compensation formulas.
+        from .approved_financial_distribution_8124 import APPROVAL_KIND as STANDARD_APPROVAL_KIND
+        standard_ids=set(ProjectEvidence.objects.filter(kind=STANDARD_APPROVAL_KIND)
+                         .values_list("msr__project_id",flat=True))
         for project_id in sorted(
-            set(candidates),
+            set(candidates)-standard_ids,
             key=str,
         ):
 

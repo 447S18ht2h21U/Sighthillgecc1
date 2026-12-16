@@ -328,6 +328,10 @@ def date_projection(
     return result
 
 
+from .accounting_validation_reuse_6983 import reusable_accounting_reader
+
+
+@reusable_accounting_reader
 @pdf_extraction_scope
 @transaction.atomic
 def customer_recognition_dates(
@@ -432,7 +436,26 @@ def validate_related_journal(
 
     evidence = journal.evidence_reference
 
-    if is_vendor_transaction(reference, evidence):
+    from .standard_expense_ledger_8129 import PREFIX as STANDARD_EXPENSE_PREFIX, overlap_identity
+
+    from .standard_payroll_settlement_8132 import PREFIX as STANDARD_PAYROLL_PREFIX, overlap_identity as payroll_identity
+    from .standard_vendor_settlement_8133 import PREFIX as STANDARD_VENDOR_PREFIX, overlap_identity as standard_vendor_identity
+    from .standard_supplier_settlement_8134 import PREFIX as STANDARD_SUPPLIER_PREFIX, overlap_identity as standard_supplier_identity
+    if reference.startswith(STANDARD_SUPPLIER_PREFIX):
+        actual_project, actual_msr = standard_supplier_identity(current,journal)
+        family = "STANDARD_SUPPLIER_SETTLEMENT"
+    elif reference.startswith(STANDARD_VENDOR_PREFIX):
+        actual_project, actual_msr = standard_vendor_identity(current,journal)
+        family = "STANDARD_INTERNAL_VENDOR_SETTLEMENT"
+    elif reference.startswith(STANDARD_PAYROLL_PREFIX):
+        actual_project, actual_msr = payroll_identity(current,journal)
+        family = "STANDARD_PAYROLL_SETTLEMENT"
+    elif reference.startswith(STANDARD_EXPENSE_PREFIX):
+
+        actual_project, actual_msr = overlap_identity(journal)
+        family = "STANDARD_EXPENSE_ACCRUAL"
+
+    elif is_vendor_transaction(reference, evidence):
 
         identified_project = vendor_project_id(journal)
 

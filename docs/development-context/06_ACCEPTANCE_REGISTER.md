@@ -369,3 +369,45 @@ Evidence retained locally under recovery directories.
 No production acceptance, actual email transmission, legal notice
 authentication or installation authorization is inferred.
 
+
+
+## 2026-12-16 - Financial integration acceptance through STEP 8137
+
+The recorded isolated acceptance results include:
+
+- PROJECT_FINANCIAL_WORKSPACE_API_ACCEPTED
+- APPROVED_DISTRIBUTION_REPORTING_ACCEPTED
+- STANDARD_EXPENSE_LEDGER_ACCEPTED
+- CUSTOMER_LEDGER_WORKSPACE_ACCEPTED
+- STANDARD_EXPENSE_PAYROLL_ACCEPTED
+- STANDARD_PAYROLL_SETTLEMENT_ACCEPTED
+- STANDARD_INTERNAL_VENDOR_SETTLEMENT_ACCEPTED
+- STANDARD_SUPPLIER_SETTLEMENT_ACCEPTED
+- WEEKLY_CORPORATE_EXPENSES_ACCEPTED
+- PROJECT_EXPENSE_RECONCILIATION_ACCEPTED
+- OWN_STANDARD_PAYROLL_ACCEPTED
+- FICTIONAL_MASTER_ELECTRICIAN_ACCEPTED
+
+The original two-table implementation in STEP 8125 contains
+explicit reference-example and independent policy approval assertions.
+STEP 8126 contains the shared executive workspace acceptance tests.
+
+The integrated STEP 8137 acceptance verified:
+
+- Independent financial approvals and rejection of self-approval.
+- Two-project reporting of 28000.00 revenue, 27080.00 expenses
+  and 920.00 company project earnings.
+- Balanced 13540.00 project expense accrual.
+- Gross compensation of 6312.00, fictional deductions of 100.00,
+  and net payroll of 6212.00.
+- Separate supplier, manual materials and internal vendor settlements.
+- Separate weekly corporate expense recognition.
+- Personal payroll identity and disclosure protection.
+- Reconciliation of the corporate financial statements.
+- Successful frontend production build.
+- Unchanged persistent database and protected financial checkpoint.
+
+These results establish isolated API and accounting acceptance.
+They do not establish production approval or complete end-to-end
+browser acceptance.
+

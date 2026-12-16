@@ -2146,3 +2146,87 @@ urlpatterns += [
         name="financial-responsibility-changes-8084",
     ),
 ]
+
+
+# STEP 1907P-8126: Executive two-table Standard Expense policy.
+from core.standard_expense_workspace_api_8126 import standard_expense_workspace
+
+urlpatterns += [
+    path(
+        "api/standard-expense-workspace/",
+        standard_expense_workspace,
+        name="standard-expense-workspace-8126",
+    ),
+]
+
+
+# STEP 1907P-8127: Project financial distribution workspace.
+from core.project_financial_workspace_api_8127 import project_financial_workspace
+
+urlpatterns += [
+    path(
+        "api/project-financial-workspace/",
+        project_financial_workspace,
+        name="project-financial-workspace-8127",
+    ),
+]
+
+
+# STEP 1907P-8128: reporting from retained independently approved distributions.
+from core.approved_distribution_reporting_8128 import approved_distribution_reporting
+
+urlpatterns += [
+    path("api/approved-distribution-reporting/", approved_distribution_reporting,
+         name="approved-distribution-reporting-8128"),
+]
+
+
+# STEP 1907P-8129: Source-bound initial expense accrual.
+from core.standard_expense_ledger_8129 import standard_expense_ledger
+
+urlpatterns += [
+    path("api/standard-expense-ledger/", standard_expense_ledger,
+         name="standard-expense-ledger-8129"),
+]
+
+
+# STEP 1907P-8130: Independent customer accounting from retained payment evidence.
+from core.customer_ledger_workspace_8130 import customer_ledger_workspace
+
+urlpatterns += [
+    path("api/customer-ledger-workspace/", customer_ledger_workspace,
+         name="customer-ledger-workspace-8130"),
+]
+
+
+# STEP 1907P-8131: payroll from approved Standard Expense compensation.
+from core.standard_expense_payroll_8131 import standard_expense_payroll
+urlpatterns += [
+    path("api/standard-expense-payroll/", standard_expense_payroll,
+         name="standard-expense-payroll-8131"),
+]
+
+
+# STEP 1907P-8133: Standard Expense vendor obligations.
+from core.standard_vendor_settlement_8133 import standard_vendor_settlement
+urlpatterns += [path("api/standard-vendor-settlement/",standard_vendor_settlement,
+    name="standard-vendor-settlement-8133")]
+
+
+# STEP 1907P-8134: Invoice and manual materials payments.
+from core.standard_supplier_settlement_8134 import standard_supplier_settlement
+urlpatterns += [path("api/standard-supplier-settlement/",standard_supplier_settlement,
+    name="standard-supplier-settlement-8134")]
+
+
+# STEP 1907P-8135: Weekly corporate expenses.
+from core.weekly_overhead_8135 import weekly_overhead
+urlpatterns += [path("api/weekly-overhead/",weekly_overhead,name="weekly-overhead-8135")]
+
+# STEP 1907P-8136: Retained project expense reconciliation.
+from core.project_expense_reconciliation_8136 import project_expense_reconciliation
+urlpatterns += [path("api/project-expense-reconciliation/",project_expense_reconciliation,name="project-expense-reconciliation-8136")]
+
+# STEP 1907P-8137: Personal Standard Expense payroll statement.
+from core.own_standard_payroll_8137 import own_standard_payroll
+urlpatterns += [path("api/own-standard-payroll/",own_standard_payroll,name="own-standard-payroll-8137")]
