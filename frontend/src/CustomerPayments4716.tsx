@@ -27,6 +27,7 @@ type Payment = {
   status: string; bank_confirmed: boolean; confirmation_date: string | null;
 };
 type PaymentSummary = {
+  operational_date: string;
   project_id: string;
   msr_id: string;
   approved_total: string;
@@ -270,6 +271,10 @@ export function CustomerPayments4716({
       {summaryLoading&&<p role="status">Loading payment information...</p>}
 
       {summary&&summary.msr_id===project.msr_id&&<>
+        <p className="muted">
+          Operational date: {summary.operational_date} (Eastern Time).
+          Enter the actual payment date, even when recording it later.
+        </p>
       {canVerify&&project.code==='101-SA-2026-10-05'&&
         <><ProjectCompletionReview6144
           api={api}
@@ -466,6 +471,7 @@ export function CustomerPayments4716({
             </label>}
           <label>Date received
             <input required type="date" disabled={busy}
+              max={summary.operational_date}
               value={receivedDate}
               onChange={event => setReceivedDate(event.target.value)}/>
           </label>
@@ -666,6 +672,7 @@ export function CustomerPayments4716({
                       <input required type="date"
                         name="confirmation_date"
                         min={payment.received_date}
+                        max={summary?.operational_date}
                         disabled={busy}/>
                     </label>
 

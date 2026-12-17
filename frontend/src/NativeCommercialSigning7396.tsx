@@ -296,7 +296,7 @@ function DocumentTransaction({
                   disabled={busy}
                   onClick={() => void perform('OPEN')}
                 >
-                  Review Document
+                  {busy ? 'Opening document review...' : 'Review Each Page'}
                 </button>
               )}
 
@@ -335,7 +335,7 @@ function DocumentTransaction({
                   >
                     {document.kind === 'INVOICE'
                       ? 'Confirm and Issue Invoice'
-                      : 'Confirm Document Review'}
+                      : busy ? 'Preparing signature...' : 'Check box and then click to sign'}
                   </button>
                 </>
               )}
@@ -459,6 +459,10 @@ function DocumentTransaction({
               )}
 
               {next === 'COMPLETED' && (
+                <section className="veridian-guide-banner veridian-guide-banner--info">
+                  <h3>Action Required: Complete Document</h3>
+                  <p>All required signatures have been captured.
+                    Click Complete Document to retain and finish this document.</p>
                 <button
                   type="button"
                   disabled={busy}
@@ -466,8 +470,9 @@ function DocumentTransaction({
                     session_id: document.session_id,
                   })}
                 >
-                  Complete Document
+                  {busy ? 'Completing document...' : 'Complete Document'}
                 </button>
+                </section>
               )}
             </section>
           )}

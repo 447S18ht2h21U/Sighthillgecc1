@@ -537,7 +537,7 @@ export function FictionalTechnicianWork6477({
           </label>
 
           <p className="muted">
-            Leave this blank if there are no unresolved problems.
+            Do not enter “None” or “N/A”. Enter only unresolved issues. If there are no unresolved issues, leave this box blank.
           </p>
 
           {confirmation(

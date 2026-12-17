@@ -2280,7 +2280,15 @@ class CustomerPaymentViewSet(viewsets.GenericViewSet):
         if recorded > total:
             blockers.add("Recorded payments exceed the approved customer price.")
 
+        from django.utils import timezone
+        from zoneinfo import ZoneInfo
+
+        operational_date = timezone.localdate(
+            timezone=ZoneInfo("America/New_York")
+        )
+
         return Response({
+            "operational_date": operational_date.isoformat(),
             "project_id": str(project.pk),
             "msr_id": str(msr.pk),
             "approved_total": str(total),

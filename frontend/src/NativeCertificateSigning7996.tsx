@@ -1,3 +1,4 @@
+import { ManagerFinalReceipt8304 } from './ManagerFinalReceipt8304';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -388,6 +389,36 @@ export function NativeCertificateSigning7996({
         </fieldset>
       }
 
+      {state.status === 'CUSTOMER_SIGNATURE_REQUIRED' &&
+        <div className="veridian-guide-banner veridian-guide-banner--info">
+          <strong>Action Required: Customer Signature</strong>
+          <p>Review the certificate below, then complete the customer
+             signature and consent section immediately after the PDF.</p>
+        </div>
+      }
+
+      {state.status === 'COMPLETED' &&
+        state.customer_signed && <div
+          className="veridian-notification--completed">
+
+          <h3>Completion Certificate Signed</h3>
+
+          <ManagerFinalReceipt8304
+            key={projectId}
+            api={api}
+            projectId={projectId}
+          />
+
+
+          <p>The customer's signature and completed
+             certificate have been permanently retained.</p>
+
+          <p>Development acceptance only.
+             No actual email has been transmitted.</p>
+
+        </div>
+      }
+
       {state.pdf_base64 && <>
         {pdfUrl ? <>
           <p>
@@ -497,20 +528,7 @@ export function NativeCertificateSigning7996({
         </fieldset>
       }
 
-      {state.status === 'COMPLETED' &&
-        state.customer_signed && <div
-          className="veridian-notification--completed">
 
-          <h3>Completion Certificate Signed</h3>
-
-          <p>The customer's signature and completed
-             certificate have been permanently retained.</p>
-
-          <p>Development acceptance only.
-             No actual email has been transmitted.</p>
-
-        </div>
-      }
 
     </>}
 

@@ -43,6 +43,11 @@ def retained_records(actor, project_id):
         management_context(actor, project_id)
     )
 
+    return _retained_records(actor, project, msr, manager, assignment)
+
+
+def _retained_records(actor, project, msr, manager, assignment):
+
     certificate = retained(project, msr, manager)
 
     require(
@@ -263,20 +268,33 @@ def workspace(request, project_id):
     })
 
 
-@api_view(["GET"])
+@api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def document(request, project_id, document_kind):
+
+    if document_kind == "manager-handoff":
+        return manager_handoff(request, project_id)
+
+    require(request.method == "GET", "Read-only document.")
 
     require(
         document_kind in ("certificate", "receipt"),
         "Unknown completion document.",
     )
 
-    records = retained_records(
-        request.user,
-        project_id,
-    )
+    from .models import Role
+
+    if request.user.role == Role.INSTALLATION_MANAGER:
+        records = manager_retained_records(
+            request.user,
+            project_id,
+        )
+    else:
+        records = retained_records(
+            request.user,
+            project_id,
+        )
 
     if document_kind == "certificate":
 
@@ -303,4 +321,212 @@ def document(request, project_id, document_kind):
         "development_only": True,
         "read_only": True,
         **AUTHORITY,
+    })
+
+def assigned_manager_context(actor, project_id):
+
+    from .fictional_manager_inspection_6488 import require_manager
+    from .fictional_project_completion_review_6593 import (
+        require_development_reconciliation,
+    )
+    from .models import Project, InstallationManagerAssignment
+    from rest_framework.exceptions import PermissionDenied
+
+    require_development_reconciliation()
+    actor = require_manager(actor)
+
+    project = Project.objects.select_related(
+        "current_approved", "customer"
+    ).filter(pk=project_id).first()
+
+    require(
+        project is not None
+        and str(project.pk) not in receipt.HISTORICAL
+        and project.state != "CANCELLED"
+        and project.pending_id is None
+        and project.current_approved is not None
+        and project.current_approved.status == "APPROVED"
+        and project.current_approved.project_id == project.pk,
+        "Current approved fictional project required.",
+    )
+
+    msr = project.current_approved
+
+    assignments = list(
+        InstallationManagerAssignment.objects.filter(
+            project=project,
+            msr=msr,
+            sandbox_only=True,
+            ended_at__isnull=True,
+            ended_by__isnull=True,
+            end_reason="",
+        )[:2]
+    )
+
+    if (
+        len(assignments) != 1
+        or assignments[0].installation_manager_id != actor.pk
+    ):
+        raise PermissionDenied(
+            "Only the assigned Installation Manager may access "
+            "this customer Final Receipt."
+        )
+
+    return actor, project, msr, actor, assignments[0]
+
+
+def manager_retained_records(actor, project_id):
+
+    return _retained_records(
+        *assigned_manager_context(actor, project_id)
+    )
+
+
+MANAGER_FORWARD_KIND = "MANAGER_RECEIPT_FORWARD_8304"
+MANAGER_FORWARD_ACTION = "receipt.manager_simulated_forwarding"
+
+
+def manager_handoff(request, project_id):
+
+    from django.utils import timezone
+    from .models import Project
+    from .final_receipt_financial_evidence_4760 import (
+        assess_final_receipt_finances,
+    )
+
+    actor, project, msr, manager, assignment = (
+        assigned_manager_context(request.user, project_id)
+    )
+
+    if request.method == "POST":
+
+        Project.objects.select_for_update().get(pk=project.pk)
+
+        actor, project, msr, manager, assignment = (
+            assigned_manager_context(request.user, project_id)
+        )
+
+    response = {
+        "project_id": str(project.pk),
+        "project_code": project.code,
+        "msr_id": str(msr.pk),
+        "classification": "FICTIONAL_ACCEPTANCE_ONLY",
+        **receipt.SAFE_FLAGS,
+    }
+
+    pdf = receipt.record_for(project, msr, receipt.PDF_KIND)
+
+    if pdf is None:
+
+        require(
+            request.method == "GET",
+            "Final Receipt is not available for forwarding.",
+        )
+
+        financial = assess_final_receipt_finances(project)
+
+        return private({
+            **response,
+            "status": (
+                "RECEIPT_NOT_RETAINED"
+                if financial.payment_fully_confirmed is True
+                else "AWAITING_PAYMENT_CONFIRMATION"
+            ),
+        })
+
+    records = _retained_records(
+        actor, project, msr, manager, assignment
+    )
+
+    pdf = records["receipt"]
+    certificate = records["certificate"]
+    retained_source = records["source"]
+
+    binding = {
+        "project_id": str(project.pk),
+        "msr_id": str(msr.pk),
+        "customer_id": str(project.customer_id),
+        "receipt_id": str(pdf.pk),
+        "receipt_digest": pdf.digest,
+        "receipt_sha256": pdf.data["pdf_sha256"],
+        "source_id": str(retained_source.pk),
+        "source_digest": retained_source.digest,
+        "certificate_id": str(certificate.pk),
+        "certificate_digest": certificate.digest,
+        "certificate_sha256":
+            certificate.data["signed_pdf_sha256"],
+    }
+
+    existing = receipt.record_for(
+        project, msr, MANAGER_FORWARD_KIND
+    )
+
+    if request.method == "POST":
+
+        require(
+            request.data.get("simulate_forwarding") is True
+            and request.data.get("receipt_id")
+                == binding["receipt_id"]
+            and request.data.get("receipt_sha256")
+                == binding["receipt_sha256"],
+            "Confirm the current retained Final Receipt.",
+        )
+
+        if existing is None:
+
+            existing = receipt.store_record(
+                msr,
+                actor,
+                MANAGER_FORWARD_KIND,
+                MANAGER_FORWARD_ACTION,
+                {
+                    **binding,
+                    "forwarded_by": str(actor.pk),
+                    "assignment_id": str(assignment.pk),
+                    "forwarded_at": timezone.now().isoformat(),
+                    "simulated_forwarding": True,
+                    "actual_email_transmitted": False,
+                    **receipt.SAFE_FLAGS,
+                },
+            )
+
+    if existing is not None:
+
+        receipt.verify_record(
+            existing, MANAGER_FORWARD_ACTION
+        )
+
+        require(
+            all(
+                existing.data.get(key) == value
+                for key, value in binding.items()
+            )
+            and existing.data.get("forwarded_by")
+                == str(existing.created_by_id)
+            and existing.data.get("simulated_forwarding") is True
+            and existing.data.get("actual_email_transmitted") is False
+            and all(
+                existing.data.get(key) is value
+                for key, value in receipt.SAFE_FLAGS.items()
+            ),
+            "Retained forwarding evidence differs.",
+        )
+
+    return private({
+        **response,
+        **binding,
+        "status": (
+            "FORWARDING_RECORDED"
+            if existing is not None
+            else "READY"
+        ),
+        "pdf_base64": b64encode(
+            records["receipt_content"]
+        ).decode("ascii"),
+        "forwarded_at": (
+            existing.data["forwarded_at"]
+            if existing is not None
+            else None
+        ),
+        "actual_email_transmitted": False,
     })
