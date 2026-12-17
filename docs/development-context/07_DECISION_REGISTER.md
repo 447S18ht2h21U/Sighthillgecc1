@@ -322,3 +322,7 @@ unapproved design drafts are excluded without deletion.
 Continue respecting explicit Git approval gates, protected databases,
 recovery backups and accelerated development rules.
 
+
+## December 16, 2026 — Payroll simplification
+
+Whody approved one net payroll review instead of separate gross and net approvals, zero-deduction defaults, optional evidence for zero deductions, common due dates with individual overrides, retained payment dates and methods, automatic payroll references, optional additional payment supporting references and explicit user-guide documentation of mandatory formats. Next proposed workflow: weekly consolidated payroll by recipient with individual project traceability and independent approval.

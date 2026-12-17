@@ -1180,3 +1180,7 @@ Project-specific exceptions require controlled independent approval.
 Financial postings and settlements must consume retained approved
 amounts rather than reconstructing compensation calculations.
 
+
+## Approved financial workflow refinements
+
+Use customer deposit terminology. Open standard accounting months automatically; retain independent closing review and controlled corrections. New Standard Expense payroll derives gross compensation directly from approved distribution and expense accrual evidence. Do not require redundant gross payroll approval. Comptroller prepares net payroll; CEO approves or returns it with a reason. Default deductions to zero and require supporting evidence only for nonzero deductions. Establish payment date and method once and reuse them. Generate payroll preparation references automatically. Additional transaction supporting references are optional on the new route. Require independent bank settlement verification and settlement journal approval.

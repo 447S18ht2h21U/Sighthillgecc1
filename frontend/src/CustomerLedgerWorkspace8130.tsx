@@ -22,9 +22,9 @@ type Workspace={
   actual_bank_settlement_verified:boolean;
 };
 const titles:Record<string,string>={
-  CUSTOMER_ADVANCE:'Record verified customer advance',
+  CUSTOMER_ADVANCE:'Record verified customer deposit',
   EARNED_REVENUE:'Recognize completed sale',
-  APPLY_CUSTOMER_ADVANCE:'Apply customer advance to receivable',
+  APPLY_CUSTOMER_ADVANCE:'Apply deposit to outstanding balance',
   FINAL_CUSTOMER_COLLECTION:'Record verified final collection',
 };
 const statuses:Record<string,string>={
@@ -88,9 +88,9 @@ export function CustomerLedgerPanel8130({api,projectId}:{api:API;projectId:strin
     {data&&<>
       <p>{data.mode==='COMPLETED_RECEIPT'
         ?'Verified completed-project receipt and payment evidence.'
-        :'No completed Receipt source. Only verified customer advances may be recorded.'}</p>
+        :'No completed Receipt source. Only verified customer deposits may be recorded.'}</p>
       <div className="management-summary-6117A">
-        <div><span>Verified customer advances</span><strong>{money(data.verified_customer_advances)}</strong></div>
+        <div><span>Verified customer deposits</span><strong>{money(data.verified_customer_advances)}</strong></div>
         <div><span>Verified sale amount</span><strong>{money(data.verified_revenue_source)}</strong></div>
         <div><span>Verified final collections</span><strong>{money(data.verified_final_collections)}</strong></div>
       </div>
@@ -114,7 +114,7 @@ export function CustomerLedgerPanel8130({api,projectId}:{api:API;projectId:strin
         <div className="management-table-6113"><table>
           <thead><tr><th>Account</th><th>Description</th><th>Debit</th><th>Credit</th></tr></thead>
           <tbody>{row.lines.map((line,index)=><tr key={index}>
-            <td>{line.account_code} — {line.account_name}</td><td>{line.description}</td>
+            <td>{line.account_code} — {line.account_name}</td><td>{line.description.replace(/\badvances?\b/gi, word=>word.toLowerCase()==='advances'?'deposits':'deposit')}</td>
             <td>{money(line.debit)}</td><td>{money(line.credit)}</td>
           </tr>)}</tbody>
           <tfoot><tr><th colSpan={2}>Total</th><th>{money(row.total_debits)}</th><th>{money(row.total_credits)}</th></tr></tfoot>

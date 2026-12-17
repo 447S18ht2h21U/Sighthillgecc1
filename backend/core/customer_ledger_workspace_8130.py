@@ -134,6 +134,8 @@ def advance_rows(actor, project):
 
 def workspace(actor, project_id):
     current = require_actor(actor)
+    from .corporate_accounting_periods_6230 import ensure_current_period
+    ensure_current_period(current)
     isolated_transaction_required()
     project = resolve_approved_project(identity(project_id))
     require(project.pending_id is None, "Resolve the pending project revision first.")

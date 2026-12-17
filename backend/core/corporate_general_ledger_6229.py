@@ -611,7 +611,7 @@ def prepare_journal(
         require_no_later_closing,
     )
 
-    period=require_open_period(accounting_date)
+    period=require_open_period(accounting_date, actor=current)
 
     require_no_later_closing(period)
 
@@ -759,7 +759,7 @@ def approve_journal(
             "Corporate journal entry not found."
         )
 
-    period=require_open_period(source["accounting_date"])
+    period=require_open_period(source["accounting_date"], actor=current)
 
     require_no_later_closing(period)
 

@@ -584,6 +584,31 @@ def obligation_review(actor, *, project_id=None):
     )
 
     if (
+        retained_preparation_7927 is None
+        and retained_approval_7927 is None
+        and standard.has_distribution(project)
+    ):
+        binding = standard.gross_source(
+            current, project, VERSION, FLAGS, direct=True
+        )
+        return {
+            "report_scope": "FICTIONAL_CONTROLLED_GROSS_PAYROLL_OBLIGATIONS",
+            "actor_role": current.role,
+            "source": binding,
+            "source_digest": canonical_hash(binding),
+            "preparation": None,
+            "approval": None,
+            "status": "APPROVED_DISTRIBUTION_SOURCE",
+            "source_mode": "APPROVED_STANDARD_EXPENSE_DISTRIBUTION",
+            "prepared_gross_amount": None,
+            "approved_fictional_gross_amount": binding["combined_gross_amount"],
+            "gross_preparation_available": False,
+            "independent_approval_available": False,
+            "company_wide_payroll_complete": False,
+            **FLAGS,
+        }
+
+    if (
         retained_preparation_7927 is not None
         and retained_approval_7927 is not None
     ):

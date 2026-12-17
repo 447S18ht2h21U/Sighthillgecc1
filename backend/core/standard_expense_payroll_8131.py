@@ -30,7 +30,7 @@ def has_distribution(project):
     ).exists()
 
 
-def gross_source(actor, project, version, flags):
+def gross_source(actor, project, version, flags, *, direct=False):
     isolated_database_required()
     require_actor(actor)
     from .models import EmployeePayrollRecord, ContractorPaymentRecord
@@ -129,7 +129,20 @@ def gross_source(actor, project, version, flags):
         "employee_gross_amount":ledger.display(employee),
         "contractor_gross_amount":ledger.display(contractor),
         "combined_gross_amount":ledger.display(employee+contractor),
-        "obligation_count":len(obligations),"currency":"USD","obligations":obligations,**flags,
+        "obligation_count":len(obligations),"currency":"USD","obligations":obligations,
+        **({
+            "approved_distribution_basis": {
+                "distribution_approval_id": str(approval.pk),
+                "distribution_approval_digest": approval.digest,
+                "distribution_statement_digest": statement.digest,
+                "expense_journal_id": str(journal.pk),
+                "expense_journal_digest": journal.journal_digest,
+                "expense_journal_approval_id": str(journal_approval.pk),
+                "expense_journal_approval_digest": journal_approval.evidence_digest,
+                "approved_at": journal_approval.approved_at.isoformat(),
+            }
+        } if direct else {}),
+        **flags,
     }
 
 
@@ -180,6 +193,12 @@ def standard_expense_payroll(request):
                                     entries=data.get("entries"))
         elif action=="approve_net":
             net.approve_net_payroll(**common,expected_preparation_digest=data.get("expected_digest"))
+        elif action=="return_net":
+            net.return_net_payroll(
+                **common,
+                expected_preparation_digest=data.get("expected_digest"),
+                reason=data.get("reason"),
+            )
         elif action=="payment":
             payments.advance_payment_stage(**common,stage=data.get("stage"),
                 expected_previous_digest=data.get("expected_digest"),entries=data.get("entries"))

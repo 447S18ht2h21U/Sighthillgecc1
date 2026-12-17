@@ -8293,6 +8293,7 @@ class CorporateAccountingPeriodEvent(Entity):
 
 
         OPEN_APPROVED = "OPEN_APPROVED", "Opening approved"
+        AUTO_OPENED = "AUTO_OPENED", "Opened automatically by VERIDIAN"
 
 
 

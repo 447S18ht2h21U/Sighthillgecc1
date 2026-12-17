@@ -377,7 +377,7 @@ def preparation_dependencies(actor, project, stage, report):
 
     try:
 
-        period = require_open_period(day)
+        period = require_open_period(day, actor=current)
 
         require_no_later_closing(period)
 

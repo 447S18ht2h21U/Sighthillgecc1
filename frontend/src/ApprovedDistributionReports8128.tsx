@@ -215,15 +215,15 @@ export function ApprovedDistributionReports8128({api,mode}:{api:API;mode:Mode}){
   </section>;
 }
 
-export function DistributionPayroll8128({api,actorRole}:{api:API;actorRole:string}){
+export function DistributionPayroll8128({api,actorRole,initialProjectId=''}:{api:API;actorRole:string;initialProjectId?:string}){
   const executive=['CEO','COMPTROLLER'].includes(actorRole);
   const [history,setHistory]=useState(false);
-  const [process,setProcess]=useState(false);
+  const [process,setProcess]=useState(Boolean(initialProjectId));
   const [own,setOwn]=useState(false);
   if(own)return <OwnStandardPayroll8137 api={api} onBack={()=>setOwn(false)}/>;
   if(executive&&process)return <>
     <button className="quiet" type="button" onClick={()=>setProcess(false)}>Back to approved compensation</button>
-    <StandardExpensePayroll8131 api={api}/>
+    <StandardExpensePayroll8131 api={api} initialProjectId={initialProjectId}/>
   </>;
   if(history)return <>
     <button className="quiet" type="button" onClick={()=>setHistory(false)}>Back to approved compensation</button>

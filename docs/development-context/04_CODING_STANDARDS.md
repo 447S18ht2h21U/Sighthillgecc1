@@ -297,3 +297,7 @@ Never commit or push without explicit authorization.
 
 Functionality before cosmetics. Consolidate formatting corrections.
 
+
+## Financial usability requirements
+
+Enter information once, verify it once and reuse verified evidence. Action Required must route the employee directly to the specific project and pending task. Confirmation messages identify the task, project, amount, outcome and next responsibility. Hide technical identifiers in expandable audit details. Document mandatory fields, exact code prefixes, capitalization, date and amount formats, and confirmation requirements in the user guide. Explain blocked actions at the point of use.

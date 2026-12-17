@@ -130,6 +130,8 @@ def period_status(accounting_date):
 def receipt_accounting_inventory(actor):
 
     current=require_actor(actor)
+    from .corporate_accounting_periods_6230 import ensure_current_period
+    ensure_current_period(current)
 
     report=management_financial_report(
         current,period="year"

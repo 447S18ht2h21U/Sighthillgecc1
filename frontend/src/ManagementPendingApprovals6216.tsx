@@ -311,6 +311,8 @@ export async function projectSource(
           'PAYMENT_AUTHORIZE',
           'PAYMENT_RECORD',
           'PAYMENT_CONFIRM',
+          'SETTLEMENT_PREPARATION',
+          'SETTLEMENT_APPROVAL',
         ];
 
         const currentPayroll=kind==='payroll'&&
@@ -357,6 +359,8 @@ export async function projectSource(
               PAYMENT_AUTHORIZE:'Authorize recipient payments.',
               PAYMENT_RECORD:'Record payment transactions.',
               PAYMENT_CONFIRM:'Confirm payment settlements.',
+              SETTLEMENT_PREPARATION:'Prepare payroll settlement journal.',
+              SETTLEMENT_APPROVAL:'Awaiting independent settlement journal approval.',
             } as Record<string,string>)[String(item.approval_stage)]
               ||'Prepared project payroll requires independent approval.',
           destination:currentPayroll

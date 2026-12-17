@@ -411,3 +411,15 @@ These results establish isolated API and accounting acceptance.
 They do not establish production approval or complete end-to-end
 browser acceptance.
 
+
+## Financial acceptance through STEP 1907P-8180
+
+8156: Four customer accounting journals independently approved and checkpointed.
+8160: Human-readable accounting approval presentation corrected.
+8170: Single-payroll approval, role controls, return and resubmission passed.
+8172: Optional zero-deduction evidence and shared due dates passed.
+8175: Approved payment dates, methods and references retained; unauthorized changes rejected.
+8177: Optional additional payment evidence and independent settlement passed.
+8179: Settlement journal responsibility and independent accounting approval passed.
+8180: Browser exercise completed and encrypted checkpoint saved.
+All exercises were fictional and isolated. Persistent database unchanged. Production authorization remains false. Weekly consolidation and remaining historical readback acceptance are outstanding.

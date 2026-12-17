@@ -378,6 +378,137 @@ OPERATIONS={
 
 
 
+
+def enrich_journal_display_8160(journals):
+    """Read-only employee presentation of validated journal evidence."""
+    import re
+    from decimal import Decimal
+    from uuid import UUID
+    from .models import Project, CustomerPayment
+
+    identities = {}
+    payment_ids = set()
+    project_ids = set()
+
+    for row in journals["journals"]:
+        if not row["source_reference"].startswith(
+            "TEST-CUSTOMER-ACCOUNTING-"
+        ):
+            continue
+
+        match = re.fullmatch(
+            r"(INTEGRATED-ADVANCE-SHA256|INTEGRATED-CUSTOMER-COMPLETION-SHA256):"
+            r"[0-9a-f]{64}:([0-9a-f-]{36})",
+            row["evidence_reference"],
+        )
+
+        if match:
+            kind, identifier = match.groups()
+            identifier = UUID(identifier)
+            identities[row["journal_id"]] = (kind, identifier)
+
+            if kind == "INTEGRATED-ADVANCE-SHA256":
+                payment_ids.add(identifier)
+            else:
+                project_ids.add(identifier)
+
+    payments = dict(
+        CustomerPayment.objects.filter(pk__in=payment_ids)
+        .values_list("pk", "project_id")
+    )
+    project_ids.update(payments.values())
+
+    projects = {
+        project.pk: project
+        for project in Project.objects.filter(
+            pk__in=project_ids
+        ).select_related("customer")
+    }
+
+    labels = {
+        ("1010", "2100"): (
+            "Customer deposit",
+            "Comptroller reviews the completed sale and remaining stages.",
+        ),
+        ("1100", "4000"): (
+            "Completed sale",
+            "Comptroller reviews the deposit application.",
+        ),
+        ("2100", "1100"): (
+            "Deposit application",
+            "Comptroller prepares the final collection journal.",
+        ),
+        ("1010", "1100"): (
+            "Final customer collection",
+            "Comptroller verifies the completed customer account and ledger.",
+        ),
+    }
+
+    for row in journals["journals"]:
+        context = {
+            "title": row["description"],
+            "customer_name": None,
+            "project_code": None,
+            "next_step": "Review the updated accounting records.",
+        }
+
+        identity = identities.get(row["journal_id"])
+
+        if identity:
+            kind, identifier = identity
+            project_id = (
+                payments.get(identifier)
+                if kind == "INTEGRATED-ADVANCE-SHA256"
+                else identifier
+            )
+            project = projects.get(project_id)
+
+            if project is None:
+                raise ValidationError(
+                    "Customer journal project identity unavailable."
+                )
+
+            debit_accounts = [
+                line["account_code"] for line in row["lines"]
+                if Decimal(line["debit"]) > 0
+            ]
+            credit_accounts = [
+                line["account_code"] for line in row["lines"]
+                if Decimal(line["credit"]) > 0
+            ]
+
+            if len(debit_accounts) == len(credit_accounts) == 1:
+                title, next_step = labels.get(
+                    (debit_accounts[0], credit_accounts[0]),
+                    (
+                        "Customer accounting journal",
+                        "Comptroller reviews the updated customer accounting.",
+                    ),
+                )
+            else:
+                title = "Customer accounting journal"
+                next_step = "Comptroller reviews the updated customer accounting."
+
+            context.update({
+                "title": title,
+                "customer_name": project.customer.legal_name,
+                "project_code": project.code,
+                "next_step": next_step,
+            })
+
+        row["display_context"] = context
+
+        parts = [
+            context["title"],
+            context["customer_name"],
+            context["project_code"],
+            f"${Decimal(row['total_debits']):,.2f}",
+        ]
+        row["display_reference"] = " | ".join(
+            part for part in parts if part
+        )
+
+
 def accounting_pending_inventory_6291(periods,journals):
     pending=[]
 
@@ -412,6 +543,7 @@ def accounting_pending_inventory_6291(periods,journals):
                 "record_id":journal["journal_id"],
                 "label":"Approve accounting journal",
                 "reference":journal["source_reference"],
+                "display_reference":journal["display_reference"],
                 "approval_available":True,
             })
 
@@ -436,6 +568,7 @@ def accounting_workspace(actor,as_of):
     periods=period_directory(current)
 
     journals=journal_directory(current)
+    enrich_journal_display_8160(journals)
 
     trial=fictional_trial_balance(
         current,as_of=as_of
@@ -590,9 +723,10 @@ def corporate_accounting(request):
             else serializers.DateField().run_validation(supplied)
         )
 
-        return protected_response(
-            accounting_workspace(actor,as_of)
-        )
+        with accounting_validation_scope():
+            return protected_response(
+                accounting_workspace(actor,as_of)
+            )
 
     if not hasattr(request.data,"get"):
 
@@ -750,6 +884,7 @@ def accounting_approval_summary_6291(actor):
     with accounting_validation_scope():
         periods=period_directory(current)
         journals=journal_directory(current)
+        enrich_journal_display_8160(journals)
 
     for item in (periods,journals):
 

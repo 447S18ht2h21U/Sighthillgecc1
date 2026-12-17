@@ -9,6 +9,7 @@ type Pending={
   record_id:string;
   label:string;
   reference:string;
+  display_reference?:string;
   approval_available:boolean;
 };
 
@@ -184,7 +185,7 @@ export function ManagementAccountingApprovals6234({
 
           <strong>{item.label}</strong>
 
-          <p>{item.reference}</p>
+          <p>{item.display_reference||item.reference}</p>
 
           <button type="button"
             onClick={()=>onOpen(

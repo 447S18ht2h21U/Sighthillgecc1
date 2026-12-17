@@ -28,6 +28,13 @@ type Line={
 
 type Journal={
   journal_id:string;
+  display_reference?:string;
+  display_context?:{
+    title:string;
+    customer_name:string|null;
+    project_code:string|null;
+    next_step:string;
+  };
   journal_digest:string;
   accounting_date:string;
   source_reference:string;
@@ -98,6 +105,7 @@ type Pending={
   record_id:string;
   label:string;
   reference:string;
+  display_reference?:string;
   approval_available:boolean;
 };
 
@@ -418,16 +426,26 @@ function JournalDetails({journal}:{journal:Journal}){
 
   return <div>
 
-    <p><strong>{journal.source_reference}</strong></p>
+    <p><strong>{journal.display_context?.title||journal.description}</strong></p>
+    {journal.display_context?.customer_name&&<p>
+      Customer: {journal.display_context.customer_name}
+      {' | Project: '+journal.display_context.project_code}
+    </p>}
+    <p>Amount: {money(journal.total_debits)}</p>
 
-    <p>{journal.description}</p>
+    <details>
+      <summary>Original journal and audit references</summary>
+      <p>{journal.description}</p>
+      <p>{journal.source_reference}</p>
+      <p>{journal.evidence_reference}</p>
+    </details>
 
     <p>
       Accounting date: {dateLabel(journal.accounting_date)}
       {' | Prepared by: '+journal.preparer_role}
     </p>
 
-    <p>Supporting evidence: {journal.evidence_reference}</p>
+
 
     {journal.controlled_purpose&&<p>
 
@@ -835,17 +853,28 @@ export function CorporateAccountingWorkspace6233({
       verifyFlags(result);
 
       const completed=task.operation.startsWith('approve_');
+      const approvedJournal=task.operation==='approve_journal'
+        ?task.journal:undefined;
+      const context=approvedJournal?.display_context;
 
       setMessage({
         kind:'success',
-        title:completed
-          ?'Independent accounting approval recorded'
-          :'Accounting record prepared',
-        project:'Corporate Accounting - fictional',
-        detail:task.title+' completed successfully.',
-        next:completed
-          ?'Review the updated accounting records.'
-          :'The other management officer must review and approve this record.',
+        title:approvedJournal
+          ?(context?.title||approvedJournal.description)+' approved'
+          :completed
+            ?task.title+' completed'
+            :'Accounting record prepared',
+        project:context?.project_code
+          ?context.project_code+' — '+context.customer_name
+          :'Corporate Accounting - fictional',
+        detail:approvedJournal
+          ?money(approvedJournal.total_debits)+' — independently approved by '+(data?.actor_role||'authorized reviewer')+'.'
+          :task.title+' completed successfully.',
+        next:approvedJournal
+          ?context?.next_step||'Review the updated accounting records.'
+          :completed
+            ?'Review the updated accounting records.'
+            :'The other management officer must review and approve this record.',
       });
 
       setTask(null);
@@ -892,6 +921,7 @@ export function CorporateAccountingWorkspace6233({
       row.included_in_fictional_ledger)&&
 
     (
+      (row.display_reference||'')+' '+
       row.source_reference+' '+
       row.description+' '+
       row.accounting_date
@@ -1005,7 +1035,7 @@ export function CorporateAccountingWorkspace6233({
 
               <strong>{item.label}</strong>
 
-              <p>{item.reference}</p>
+              <p>{item.display_reference||item.reference}</p>
 
               <button type="button"
                 disabled={busy}
@@ -1389,15 +1419,10 @@ export function CorporateAccountingWorkspace6233({
 
         <h3>Accounting Periods</h3>
 
-        <button type="button"
-          disabled={busy||task!==null}
-          onClick={()=>begin('prepare_period')}>
-          Prepare accounting period
-        </button>
+        <p>VERIDIAN opens standard monthly accounting periods automatically.</p>
 
         {data.periods.length===0&&<p>
-          No fictional accounting periods have been established.
-          Prepare a period and obtain independent opening approval.
+          No accounting periods are available. Refresh accounting records.
         </p>}
 
         {data.periods.map(period=>
@@ -1418,7 +1443,9 @@ export function CorporateAccountingWorkspace6233({
               {stateLabels[period.state]||'Requires review'}
             </p>
 
-            <p>Prepared by: {period.preparer_role}</p>
+            <p>Preparation record: {period.preparer_role}</p>
+            {period.events.some(event=>event.action==='AUTO_OPENED')&&
+              <p>Opened automatically by VERIDIAN</p>}
 
             {period.opening_approval_available&&
               <button type="button"
@@ -1450,8 +1477,8 @@ export function CorporateAccountingWorkspace6233({
 
               {period.events.map(event=>
                 <p key={event.evidence_digest}>
-                  {event.action.replaceAll('_',' ')}
-                  {' | '+event.actor_role}
+                  {event.action==='AUTO_OPENED'?'Opened automatically by VERIDIAN':event.action.replaceAll('_',' ')}
+                  {event.action==='AUTO_OPENED'?' | Triggered by '+event.actor_role:' | '+event.actor_role}
                   {' | '+event.recorded_at}
                 </p>
               )}
@@ -1573,7 +1600,7 @@ export function CorporateAccountingWorkspace6233({
                 <tr key={journal.journal_id}>
 
                   <td>
-                    <strong>{journal.source_reference}</strong>
+                    <strong>{journal.display_reference||journal.description}</strong>
                     <div>{dateLabel(journal.accounting_date)}</div>
                     <div>{journal.description}</div>
                   </td>

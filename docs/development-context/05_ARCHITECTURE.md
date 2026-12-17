@@ -311,3 +311,7 @@ Standard Expense processing path.
 Preserve the architecture principle:
 Find once, verify once, reuse verified evidence within its proper scope.
 
+
+## Payroll source and evidence architecture
+
+New Standard Expense payroll uses retained distribution and expense journal approval fingerprints directly; no synthetic gross approval is generated. Preserve historical gross-approval workflows. Original net submissions, CEO returns, revisions and independent approvals remain immutable retained evidence. Payment plans retain approved dates, methods and generated references. Actual transaction and bank-confirmation evidence remain separate. Settlement accounting clears compensation liabilities without recognizing expenses twice.

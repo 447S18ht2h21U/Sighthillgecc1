@@ -294,7 +294,7 @@ def prepare_opening_balances(
             "Opening balances require the first day of an accounting month."
         )
 
-    period=require_open_period(accounting_date)
+    period=require_open_period(accounting_date, actor=current)
 
     require_no_later_closing(period)
 
@@ -424,7 +424,7 @@ def prepare_reversal(
             "Enter a valid reversing journal date."
         )
 
-    period=require_open_period(accounting_date)
+    period=require_open_period(accounting_date, actor=current)
 
     require_no_later_closing(period)
 

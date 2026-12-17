@@ -120,6 +120,13 @@ def approved_inventory(net):
 
             rows.append({'source_reference': row['source_reference'], 'source_digest': row['source_digest'], 'recipient_name': row['recipient_name'], 'category': row['category'], 'identity_id': row['identity_id'], 'identity_type': row['identity_type'], 'gross_amount': row['gross_amount'], 'deduction_amount': row['deduction_amount'], 'net_amount': row['net_amount'], 'fictional_due_date': row['fictional_due_date']})
 
+            if "payment_method" in row:
+                rows[-1].update({
+                    "payment_method": row["payment_method"],
+                    "proposed_payment_date": row["fictional_due_date"],
+                    "preparation_reference": row["payment_preparation_reference"],
+                })
+
     if len({row['source_reference'] for row in rows}) != len(rows):
 
         reject('Duplicate payment recipient sources.')
@@ -186,6 +193,13 @@ def verify_references(rows, key, vendor_model, vendor_field):
 
 
 
+def supporting_reference(value, net, label):
+    calculation = (net.get("preparation") or {}).get("calculation", {})
+    if "approved_distribution_basis" in calculation and value == "":
+        return ""
+    return test_reference(value, label)
+
+
 def stage_content(stage, binding, prior, entries, action_day, net):
 
     if stage == 'PREPARE':
@@ -203,6 +217,16 @@ def stage_content(stage, binding, prior, entries, action_day, net):
                 reject('Select fictional ACH or Check.')
 
             proposed = calendar_date(entry['proposed_payment_date'])
+
+            if "preparation_reference" in row and (
+                method != row["payment_method"]
+                or proposed.isoformat() != row["proposed_payment_date"]
+                or test_reference(
+                    entry["preparation_reference"],
+                    "Payment preparation reference",
+                ) != row["preparation_reference"]
+            ):
+                reject("Payment plan differs from CEO-approved payroll.")
 
             if proposed < max(approved_day, action_day):
 
@@ -250,7 +274,7 @@ def stage_content(stage, binding, prior, entries, action_day, net):
 
                 reject('Payment date must follow authorization and the proposed date.')
 
-            rows.append({**row, 'transaction_amount': display(paid), 'payment_date': payment_day.isoformat(), 'transaction_reference': test_reference(entry['transaction_reference'], 'Transaction reference'), 'transaction_supporting_reference': test_reference(entry['supporting_reference'], 'Transaction supporting reference')})
+            rows.append({**row, 'transaction_amount': display(paid), 'payment_date': payment_day.isoformat(), 'transaction_reference': test_reference(entry['transaction_reference'], 'Transaction reference'), 'transaction_supporting_reference': supporting_reference(entry['supporting_reference'], net, 'Transaction supporting reference')})
 
         verify_references(rows, 'transaction_reference', VendorPaymentTransaction, 'transaction_reference')
 
@@ -274,7 +298,7 @@ def stage_content(stage, binding, prior, entries, action_day, net):
 
                 reject('Settlement date must follow payment and cannot be in the future.')
 
-            rows.append({**row, 'settled_amount': display(settled), 'settlement_date': settlement_day.isoformat(), 'bank_reference': test_reference(entry['bank_reference'], 'Bank settlement reference'), 'settlement_supporting_reference': test_reference(entry['supporting_reference'], 'Settlement supporting reference')})
+            rows.append({**row, 'settled_amount': display(settled), 'settlement_date': settlement_day.isoformat(), 'bank_reference': test_reference(entry['bank_reference'], 'Bank settlement reference'), 'settlement_supporting_reference': supporting_reference(entry['supporting_reference'], net, 'Settlement supporting reference')})
 
         verify_references(rows, 'bank_reference', VendorPaymentSettlement, 'bank_reference')
 

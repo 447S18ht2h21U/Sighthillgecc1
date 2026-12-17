@@ -1056,7 +1056,7 @@ def prepare_vendor_transaction(
 
     check_overlap(row, rows, actor=current)
 
-    period = require_open_period(accounting_date)
+    period = require_open_period(accounting_date, actor=current)
 
     require_no_later_closing(period)
 

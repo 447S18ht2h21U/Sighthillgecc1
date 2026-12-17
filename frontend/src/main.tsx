@@ -1613,7 +1613,7 @@ if(!ready)return <main><p>Opening workspace...</p></main>;
     {panel==='customerPayments'&&user.role==='COMPTROLLER'&&<CustomerPayments4716 api={api} actorRole={user.role} actorId={user.id} selectedProjectId={evidenceProjectId} onBack={()=>setPanel('projects')}/>}
   {panel==='payrollPreview'&&
     ['CEO','COMPTROLLER'].includes(user.role)&&
-    <DistributionPayroll8128 key={user.id} api={api} actorRole={user.role}/>}
+    <DistributionPayroll8128 key={user.id+':'+evidenceProjectId} api={api} actorRole={user.role} initialProjectId={evidenceProjectId}/>}
 
 {panel==='payrollPreview'&&['SALES_MANAGER','INSTALLATION_MANAGER','SALES_ASSOCIATE','TECHNICIAN'].includes(user.role)&&<DistributionPayroll8128 key={user.id} api={api} actorRole={user.role}/>} {panel==='financialReports'&&user.role==='COMPTROLLER'&&<FictionalScenarioWorkspace5482 workspace='financial' />}
 {panel==='financialReports'&&user.role==='COMPTROLLER'&&<CorporateFinancialReports5457 api={api}/>} {panel==='marketingMsrs'&&user.role==='MARKETING'&&<MarketingMSRDirectory api={api}/>}

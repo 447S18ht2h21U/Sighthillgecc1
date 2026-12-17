@@ -196,9 +196,7 @@ def validate_new_advance_before_approval(actor, journal):
             "Independent management journal approval required."
         )
 
-    period = require_open_period(
-        journal.accounting_date
-    )
+    period = require_open_period(journal.accounting_date, actor=current)
 
     require_no_later_closing(period)
 
@@ -957,9 +955,7 @@ def validate_shared_stage_before_approval(actor, journal):
                 "Payroll settlement requires Comptroller preparation and CEO approval."
             )
 
-    period = require_open_period(
-        journal.accounting_date
-    )
+    period = require_open_period(journal.accounting_date, actor=current)
 
     require_no_later_closing(period)
 

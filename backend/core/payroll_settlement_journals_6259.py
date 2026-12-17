@@ -393,7 +393,7 @@ def prepare_settlement(
 
     day=date.fromisoformat(proposal["accounting_date"])
 
-    period=require_open_period(day)
+    period=require_open_period(day, actor=current)
     require_no_later_closing(period)
 
     verify_dependencies(current,proposal)

@@ -338,3 +338,12 @@ substitute for acceptance beginning with actual MSR entry.
 Reuse existing accepted tests and evidence where applicable.
 Do not introduce new financial formulas or duplicate implementations.
 
+
+## Next financial development batch
+
+1. Consolidated weekly payroll across eligible completed projects, grouped by recipient with project-level drilldown.
+2. One consolidated Comptroller submission and independent CEO payroll approval.
+3. Prevent duplicate compensation inclusion, payment and settlement.
+4. Complete personal payroll statement and historical readback verification.
+5. Review example Income Statement, Balance Sheet and Cash Flow Statement.
+6. Complete corporate reconciliation, performance assessment and production readiness gates.

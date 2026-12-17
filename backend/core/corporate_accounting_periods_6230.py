@@ -38,6 +38,12 @@ from .corporate_general_ledger_6229 import (
 
 ROLES=("CEO","COMPTROLLER")
 
+AUTOMATIC_OPENING_8148 = {
+    "opening_mode": "AUTOMATIC_CALENDAR_MONTH",
+    "system_generated": True,
+    "independent_approval_required": False,
+}
+
 SAFE_FLAGS={
     "development_only":True,
     "operational_posting_enabled":False,
@@ -139,7 +145,10 @@ def validate_period(period):
         if (
             event.development_only is not True
             or event.actor_role not in ROLES
-            or event.action!=expected[index]
+            or event.action not in (
+                ("OPEN_APPROVED", "AUTO_OPENED")
+                if index == 0 else (expected[index],)
+            )
             or event.previous_digest!=prior_digest
             or event.recorded_at<prior_date
             or canonical_hash(
@@ -151,7 +160,11 @@ def validate_period(period):
                 "Accounting period event integrity requires review."
             )
 
-        if index==0:
+        if index == 0 and event.action == "AUTO_OPENED":
+            if event.snapshot != AUTOMATIC_OPENING_8148:
+                raise ValidationError("Automatic opening evidence differs.")
+
+        elif index==0:
 
             if (
                 event.actor_id==period.prepared_by_id
@@ -245,7 +258,11 @@ def locked_period(period_id):
     return period
 
 
-def require_open_period(accounting_date):
+def require_open_period(accounting_date, actor=None):
+
+    if actor is not None and accounting_date.replace(day=1) == today().replace(day=1):
+        ensure_current_period(actor)
+
 
     period=CorporateAccountingPeriod.objects.select_for_update().filter(
         period_start=accounting_date.replace(day=1),
@@ -255,7 +272,7 @@ def require_open_period(accounting_date):
     if period is None:
 
         raise ValidationError(
-            "An independently opened accounting period is required."
+            "Accounting period unavailable. Historical periods require controlled review."
         )
 
     state,events=validate_period(period)
@@ -656,10 +673,78 @@ def approve_closing(
     return serialize_period(current,period)
 
 
+
+@transaction.atomic
+def ensure_current_period(actor):
+    """Establish the current month automatically on authorized financial access.
+
+    The retained actor identifies the employee whose authorized access triggered
+    the operation. AUTO_OPENED is a system event, never employee approval.
+    """
+    current = require_actor(actor)
+
+    from .ledger_dependency_evidence_6931 import isolated_database_required
+    from .project_compensation_approval_6169 import lock_financial_administration
+
+    isolated_database_required()
+
+    start = today().replace(day=1)
+
+    period = CorporateAccountingPeriod.objects.filter(
+        period_start=start
+    ).first()
+
+    if period is not None:
+        state, events = validate_period(period)
+        if state != "AWAITING_OPEN_APPROVAL":
+            return period
+
+    lock_financial_administration()
+
+    period = CorporateAccountingPeriod.objects.select_for_update().filter(
+        period_start=start
+    ).first()
+
+    if period is None:
+        prepared = prepare_period(
+            actor=current,
+            period_start=start,
+            explanation="Standard calendar month established automatically by VERIDIAN.",
+            reviewed=True,
+            fictional_confirmed=True,
+        )
+        period = locked_period(prepared["period_id"])
+
+    state, events = validate_period(period)
+
+    if state != "AWAITING_OPEN_APPROVAL":
+        return period
+
+    require_no_later_closing(period)
+
+    append_event(
+        period=period,
+        current=current,
+        action="AUTO_OPENED",
+        previous_digest=period.period_digest,
+        snapshot=AUTOMATIC_OPENING_8148.copy(),
+        explanation="Standard monthly opening performed automatically by VERIDIAN.",
+    )
+
+    state, events = validate_period(period)
+
+    if state != "OPEN":
+        raise ValidationError("Automatic monthly opening requires review.")
+
+    return period
+
+
 @transaction.atomic
 def period_directory(actor):
 
     current=require_actor(actor)
+
+    ensure_current_period(current)
 
     rows=[
         serialize_period(current,period)

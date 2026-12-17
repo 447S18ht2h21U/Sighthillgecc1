@@ -307,7 +307,7 @@ def prepare_customer_advance(
         row["accounting_date"]
     )
 
-    period=require_open_period(accounting_date)
+    period=require_open_period(accounting_date, actor=current)
 
     require_no_later_closing(period)
 

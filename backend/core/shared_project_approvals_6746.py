@@ -14,7 +14,7 @@ from rest_framework.exceptions import (
     ValidationError,
 )
 
-from .models import Project, ProjectEvidence
+from .models import Project, ProjectEvidence, User
 
 from .project_compensation_arrangements_6168 import (
     require_management,
@@ -164,6 +164,20 @@ def candidate_projects(kind):
             identities.add(UUID(scope["project_id"]))
 
     if kind == "payroll":
+
+        from uuid import UUID
+        from .models import CorporateJournalApproval
+        from . import standard_expense_ledger_8129 as accrual
+
+        approved_refs = CorporateJournalApproval.objects.filter(
+            journal__source_reference__startswith=accrual.PREFIX
+        ).values_list("journal__source_reference", flat=True)
+
+        for reference in approved_refs:
+            project_id = UUID(reference[len(accrual.PREFIX):])
+            if reference != accrual.reference(project_id):
+                raise ValidationError("Expense journal project identity differs.")
+            identities.add(project_id)
 
         from .project_compensation_source_6670 import (
             ACCEPTANCE_PROJECTS,
@@ -404,6 +418,43 @@ def active_payroll_approval_7915(actor, project):
 
     if gp is None:
 
+        from . import standard_expense_payroll_8131 as standard
+        from . import standard_expense_ledger_8129 as accrual
+        from .models import CorporateJournalApproval
+
+        if ga is None and standard.has_distribution(project):
+            journal = accrual.journal_for_project(project.pk)
+            if journal is None or not CorporateJournalApproval.objects.filter(
+                journal=journal
+            ).exists():
+                if np is not None or na is not None:
+                    raise ValidationError("Approved expense journal required.")
+                return None
+
+            gross_review = gross.obligation_review(
+                current, project_id=project.pk
+            )
+            if gross_review["status"] != "APPROVED_DISTRIBUTION_SOURCE":
+                raise ValidationError("Payroll distribution source differs.")
+
+            review = net._net_from_verified_gross_7924(
+                current, project.pk, gross_review
+            )
+
+            if review["approval"] is not None:
+                return payroll_payment_action_7948(current, project)
+
+            if review["preparation"] is None or review.get("returned") is not None:
+                return payroll_action_row_7948(
+                    current, project, "NET_PREPARATION",
+                    review["net_preparation_available"],
+                )
+
+            return payroll_action_row_7948(
+                current, project, "NET_APPROVAL",
+                review["independent_net_approval_available"],
+            )
+
         if any(record is not None for record in (ga, np, na)):
             raise ValidationError(
                 "Payroll evidence lacks gross preparation."
@@ -550,7 +601,7 @@ def review_project(actor, project, kind, kinds):
 
         if actor.role == "CEO":
 
-            preparers = type(actor).objects.filter(
+            preparers = User.objects.filter(
                 role="COMPTROLLER",
                 is_active=True,
             )
@@ -1011,13 +1062,16 @@ def payroll_action_row_7948(
 
 def payroll_payment_action_7948(actor, project):
 
-    from .payroll_payments_6257 import (
-        payroll_payment_review,
+    from . import payroll_payments_6257 as payments
+    from . import net_payroll_6256 as net
+    from . import standard_expense_payroll_8131 as standard
+
+    net_review = net.net_payroll_review(
+        actor, project_id=project.pk
     )
 
-    report = payroll_payment_review(
-        actor=actor,
-        project_id=str(project.pk),
+    report = payments._payments_from_verified_net_7924(
+        actor, project.pk, net_review
     )
 
     if (
@@ -1034,6 +1088,64 @@ def payroll_payment_action_7948(actor, project):
         )
 
     stage = report["next_stage"]
+
+    # Bank settlement is not the end of the accounting
+    # workflow. Discover the final settlement journals.
+
+    if standard.has_distribution(project) and (
+        report["lifecycle_complete"] is True
+        or not report["source"]["rows"]
+    ):
+        from . import standard_payroll_settlement_8132 as settlement
+        from . import corporate_general_ledger_6229 as ledger
+        from .models import CorporateJournalEntry
+
+        proposals = settlement.plan(
+            actor, project, net_review, report
+        )
+
+        if not proposals:
+            raise ValidationError(
+                "Payroll settlement journal source unavailable."
+            )
+
+        missing = False
+        pending = False
+
+        for proposal in proposals:
+            journal = CorporateJournalEntry.objects.filter(
+                source_reference=proposal["source_reference"]
+            ).first()
+
+            if journal is None:
+                missing = True
+                continue
+
+            settlement.binding(journal, proposal)
+
+            if ledger.validate_journal(journal) is None:
+                pending = True
+
+        if missing:
+            return payroll_action_row_7948(
+                actor,
+                project,
+                "SETTLEMENT_PREPARATION",
+                actor.role == "COMPTROLLER",
+            )
+
+        if pending:
+            # Existing Corporate Accounting responsibility
+            # routes the independent journal approval.
+            # Do not duplicate it as a second actionable item.
+            return payroll_action_row_7948(
+                actor,
+                project,
+                "SETTLEMENT_APPROVAL",
+                False,
+            )
+
+        return None
 
     if stage is None:
 

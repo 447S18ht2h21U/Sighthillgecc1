@@ -783,7 +783,7 @@ def prepare_vendor_accounting_stage(
             "Vendor settlement date is not established."
         )
 
-    period=require_open_period(day)
+    period=require_open_period(day, actor=current)
 
     require_no_later_closing(period)
 

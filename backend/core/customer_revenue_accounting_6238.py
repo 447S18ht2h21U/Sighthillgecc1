@@ -721,7 +721,7 @@ def prepare_customer_accounting_stage(
             "Customer accounting source changed. Refresh and review."
         )
 
-    period=require_open_period(RECOGNITION_DATE)
+    period=require_open_period(RECOGNITION_DATE, actor=current)
 
     require_no_later_closing(period)
 

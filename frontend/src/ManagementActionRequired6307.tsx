@@ -160,7 +160,7 @@ async function accountingSource(
   const rows:ActionRow[]=pending.map(item=>({
     id:item.kind+':'+item.record_id,
     label:item.label,
-    detail:item.reference,
+    detail:item.display_reference||item.reference,
     destination:'financialReports',
     projectId:
       'accounting:'+item.kind+':'+item.record_id,
@@ -622,7 +622,7 @@ export function ManagementActionRequired6307({
 
     const timer=window.setInterval(
       refreshVisible,
-      3000,
+      30000,
     );
 
     window.addEventListener('focus',refreshVisible);
@@ -767,7 +767,7 @@ export function ManagementActionRequired6307({
         const now=Date.now();
 
         const periodicReview=
-          now-lastFullCheck>=60000;
+          now-lastFullCheck>=300000;
 
         const compensationChanged=
           periodicReview||
@@ -856,7 +856,7 @@ export function ManagementActionRequired6307({
 
     const timer=window.setInterval(
       refreshVisible,
-      2000,
+      30000,
     );
 
     window.addEventListener('focus',refreshVisible);
