@@ -286,7 +286,7 @@ def _render_validated_receipt(project, review, approval):
         msr.snapshot
     )
 
-    if projection.get("notes"):
+    if projection.get("notes") and not revised_presentation:
         raise ValidationError(
             "Promotion disclosure presentation requires review."
         )
@@ -742,7 +742,23 @@ def _render_validated_receipt(project, review, approval):
         summary_width, HEIGHT
     )
 
-    survey_height = 24 if revised_presentation else 84
+    disclosure = None
+    disclosure_height = 0
+
+    if revised_presentation and projection.get("notes"):
+        disclosure = paragraph(
+            "Notes: " + projection["notes"],
+            size=8.5,
+        )
+        _, disclosure_height = disclosure.wrap(
+            survey_width, HEIGHT,
+        )
+
+    survey_height = (
+        max(24, 24 + disclosure_height)
+        if revised_presentation
+        else 84
+    )
 
     bottom = y - max(summary_height, survey_height)
 
@@ -768,6 +784,11 @@ def _render_validated_receipt(project, review, approval):
         RED,
         "center",
     )
+
+    if disclosure is not None:
+        disclosure.drawOn(
+            pen, MARGIN, y - 24 - disclosure_height,
+        )
 
     if not revised_presentation:
         pen.setStrokeColor(RED)
