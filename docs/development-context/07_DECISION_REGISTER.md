@@ -326,3 +326,16 @@ recovery backups and accelerated development rules.
 ## December 16, 2026 — Payroll simplification
 
 Whody approved one net payroll review instead of separate gross and net approvals, zero-deduction defaults, optional evidence for zero deductions, common due dates with individual overrides, retained payment dates and methods, automatic payroll references, optional additional payment supporting references and explicit user-guide documentation of mandatory formats. Next proposed workflow: weekly consolidated payroll by recipient with individual project traceability and independent approval.
+
+
+## 2026-12-17 - Weekly Payroll and Automatic Settlement
+
+Whody approved eliminating redundant settlement journal preparation
+and CEO journal approval after independently confirmed bank settlement.
+
+Existing independent payment approvals, audit history, ledger
+validation and accounting exception correction remain mandatory.
+
+Stairway to Payday remains the seven-stage project eligibility
+presentation. Previously settled historical payroll must not
+generate misleading outstanding payroll responsibilities.

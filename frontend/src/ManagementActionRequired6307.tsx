@@ -110,6 +110,52 @@ type Props={
 };
 
 
+async function weeklyActionSource8228(
+  api:API,
+  actorRole:string,
+):Promise<ActionSource>{
+
+  const data=await api<{
+    scope:string;
+    actor_role:string;
+    development_only:boolean;
+    actual_payment_authorized:boolean;
+    review_required:boolean;
+    rows:{
+      id:string;
+      label:string;
+      detail:string;
+      period_end:string;
+    }[];
+  }>('standard-weekly-payroll/?action_required=1');
+
+  if(
+    data.scope!=='WEEKLY_PAYROLL_ACTION_REQUIRED'||
+    data.actor_role!==actorRole||
+    data.development_only!==true||
+    data.actual_payment_authorized!==false||
+    typeof data.review_required!=='boolean'||
+    !Array.isArray(data.rows)
+  ){
+    throw new Error('Weekly payroll responsibilities unavailable.');
+  }
+
+  return {
+    name:'Weekly payroll',
+    unavailable:data.review_required,
+    note:data.review_required
+      ?'Some compensation sources require reconciliation.'
+      :undefined,
+    rows:data.rows.map(row=>({
+      id:row.id,
+      label:row.label,
+      detail:row.detail,
+      destination:'payrollPreview',
+      projectId:'weekly:'+row.period_end,
+    })),
+  };
+}
+
 function unavailableSource(name:string):ActionSource{
   return {
     name,
@@ -359,6 +405,11 @@ export function ManagementActionRequired6307({
         'Project payroll preparation',
         ()=>projectSource(api,'payroll',actorRole),
       ],
+      [
+        'Weekly payroll',
+        ()=>weeklyActionSource8228(api,actorRole),
+      ],
+
       [
         'Accounts Payable',
         ()=>vendorApprovalSource(api,actorRole),
@@ -687,6 +738,11 @@ export function ManagementActionRequired6307({
         'Project payroll preparation',
         ()=>projectSource(api,'payroll',actorRole),
       ],
+      [
+        'Weekly payroll',
+        ()=>weeklyActionSource8228(api,actorRole),
+      ],
+
     ];
 
     function publish(name:string,result?:ActionSource){
@@ -788,7 +844,7 @@ export function ManagementActionRequired6307({
           if(document.visibilityState!=='visible')return;
 
           if(index===0&&!compensationChanged)continue;
-          if(index!==0&&!projectChanged)continue;
+          if(index!==0&&!projectChanged&&name!=='Weekly payroll')continue;
 
           try{
 
@@ -899,7 +955,7 @@ export function ManagementActionRequired6307({
     currentSnapshot7146.checking7146;
 
   const totalSources7146=
-    currentSnapshot7146?.totalSources7146||10;
+    currentSnapshot7146?.totalSources7146||11;
 
   const pendingSources7146=
     Math.max(

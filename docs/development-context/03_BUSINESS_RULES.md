@@ -1184,3 +1184,28 @@ amounts rather than reconstructing compensation calculations.
 ## Approved financial workflow refinements
 
 Use customer deposit terminology. Open standard accounting months automatically; retain independent closing review and controlled corrections. New Standard Expense payroll derives gross compensation directly from approved distribution and expense accrual evidence. Do not require redundant gross payroll approval. Comptroller prepares net payroll; CEO approves or returns it with a reason. Default deductions to zero and require supporting evidence only for nonzero deductions. Establish payment date and method once and reuse them. Generate payroll preparation references automatically. Additional transaction supporting references are optional on the new route. Require independent bank settlement verification and settlement journal approval.
+
+
+## 2026-12-17 - Weekly Payroll and Automatic Settlement
+
+Payroll eligibility requires all seven project requirements:
+1. MSR approved.
+2. Scope of Work signed.
+3. Contract signed.
+4. Completion Certificate signed.
+5. Customer funds verified in bank.
+6. Final Receipt generated.
+7. Project accounting complete.
+
+Weekly pay periods run Monday through Sunday. Eligibility determines
+the applicable period. Previously settled individual payroll cannot
+be included again.
+
+Independent payroll and payment approvals remain mandatory.
+Independent bank settlement confirmation authorizes automatic
+settlement accounting for confirmed positive-net payments.
+No additional Comptroller journal preparation or CEO journal approval
+is required for successful automatic settlement.
+
+Accounting exceptions retain bank confirmation and return
+reconciliation responsibility to the Comptroller.

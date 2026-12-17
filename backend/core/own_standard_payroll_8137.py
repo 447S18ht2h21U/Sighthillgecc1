@@ -8,7 +8,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError,PermissionDenied
 from rest_framework.response import Response
 
-from .models import ProjectEvidence
+from .models import ProjectEvidence, StandardWeeklyPayrollClaim
+from .own_weekly_payroll_8225 import personal_weekly_statements
 from . import approved_distribution_reporting_8128 as reports
 from . import standard_expense_payroll_8131 as standard
 from . import payroll_obligations_6255 as gross
@@ -43,7 +44,12 @@ def upgrade_rows(reader,project_id,groups,statement,approval,cutoff):
             and b["compensation_approval_digest"]==approval.digest
             and reports.money(o["gross_amount"])==reports.money(row["distribution_amount"]),
             "Payroll and distribution differ.")
-    if not g["approval"] or not before(g["approval"]["approved_at"],cutoff):
+    if g["status"] == "APPROVED_DISTRIBUTION_SOURCE":
+        approved_at = g["source"]["approved_distribution_basis"]["approved_at"]
+    else:
+        approved_at = g["approval"]["approved_at"] if g["approval"] else None
+
+    if not approved_at or not before(approved_at, cutoff):
         for row in groups.values():row["status"]="GROSS_AWAITING_APPROVAL"
         return
     n=net._net_from_verified_gross_7924(reader,project_id,g)
@@ -90,6 +96,7 @@ def upgrade_rows(reader,project_id,groups,statement,approval,cutoff):
 
 
 def personal_payroll(actor,start,end):
+    from django.utils import timezone
     current=current_account(actor)
     if current.role not in reports.READ_ROLES:raise PermissionDenied("Payroll access required.")
     reports.checked_period(start,end)
@@ -117,8 +124,28 @@ def personal_payroll(actor,start,end):
             row["distribution_amount"]=reports.fmt(reports.money(row["distribution_amount"])+reports.money(p["gross_amount"]))
         if not groups:continue
         # Do not invoke payroll services for projects that have no retained payroll preparation.
-        prepared=ProjectEvidence.objects.filter(msr=approval.msr,kind=gross.PREPARATION_KIND,created_at__lt=cutoff).exists()
-        if prepared:
+        claim = StandardWeeklyPayrollClaim.objects.filter(
+            project_id=approval.msr.project_id,
+            created_at__lt=cutoff,
+        ).select_related("batch").first()
+
+        prepared=ProjectEvidence.objects.filter(
+            msr=approval.msr,
+            kind__in=(
+                gross.PREPARATION_KIND,
+                net.PREPARATION_KIND,
+                net.REVISION_KIND,
+                net.APPROVAL_KIND,
+            ),
+            created_at__lt=cutoff,
+        ).exists()
+
+        if claim is not None:
+            for row in groups.values():
+                row["status"] = "WEEKLY_PAYROLL_ASSIGNED"
+                row["weekly_period_end"] = claim.batch.period_end.isoformat()
+
+        elif prepared:
             try:
                 if reader is None:reader=verification_reader(current)
                 upgrade_rows(reader,approval.msr.project_id,groups,statement,approval,cutoff)
@@ -134,7 +161,27 @@ def personal_payroll(actor,start,end):
     rows.sort(key=lambda r:(r["first_approval_date"],r["project_code"]),reverse=True)
     fields=("distribution_amount","gross_amount","deduction_amount","net_amount","fictional_confirmed_paid","fictional_outstanding")
     totals={key:reports.fmt(sum((reports.money(r[key]) for r in rows if r[key] is not None),ZERO)) for key in fields}
-    return {"scope":"OWN_STANDARD_PAYROLL","period_start":start.isoformat(),"period_end":end.isoformat(),
+    weekly_rows = personal_weekly_statements(
+        current, owned, start, end, cutoff
+    )
+
+    weekly_fields = (
+        "gross_amount", "deduction_amount", "net_amount",
+        "fictional_confirmed_paid", "fictional_outstanding",
+    )
+
+    weekly_totals = {
+        key: reports.fmt(sum(
+            (reports.money(row[key]) for row in weekly_rows
+             if row[key] is not None),
+            ZERO,
+        ))
+        for key in weekly_fields
+    }
+
+    return {"reporting_date":timezone.now().astimezone(reports.EASTERN).date().isoformat(),"scope":"OWN_STANDARD_PAYROLL","period_start":start.isoformat(),"period_end":end.isoformat(),
+        "weekly_statements": weekly_rows,
+        "weekly_totals": weekly_totals,
         "rows":rows,"totals":totals,"read_only":True,"development_only":True,"actual_payroll_authorized":False,
         "actual_payment_authorized":False,"actual_bank_settlement_verified":False,
         "net_approved_row_count":sum(r["net_amount"] is not None for r in rows)}

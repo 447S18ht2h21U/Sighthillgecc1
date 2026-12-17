@@ -175,8 +175,14 @@ def standard_expense_payroll(request):
         candidates = Project.objects.filter(
             current_approved_id__isnull=False,pending_id__isnull=True,
         ).exclude(state="CANCELLED").order_by("code")
-        projects = [{"project_id":str(p.pk),"project_code":p.code} for p in candidates
-                    if accrual.reference(p.pk) in references]
+        projects = [
+            {
+                "project_id": str(p.pk),
+                "project_code": p.code,
+                "payroll_workspace_available": accrual.reference(p.pk) in references,
+            }
+            for p in candidates
+        ]
         return Response({"projects":projects})
     project = gross.designated_project(project_id=project_id)
     require_standard_project(project)
@@ -218,5 +224,19 @@ def standard_expense_payroll(request):
     net_review=net._net_from_verified_gross_7924(actor,project.pk,review)
     payment_review=payments._payments_from_verified_net_7924(actor,project.pk,net_review)
     settlements=settlement.workspace(actor,project,net_review,payment_review)
-    return Response({"gross":review,"net":net_review,"payment":payment_review,"settlements":settlements},
+    from .project_payroll_eligibility_8206 import read_project_eligibility
+
+    eligibility = read_project_eligibility(actor, project)
+
+    if not eligibility["eligible"] and not net_review.get("approval"):
+        net_review["net_preparation_available"] = False
+        net_review["independent_net_approval_available"] = False
+
+    return Response({
+        "gross": review,
+        "net": net_review,
+        "payment": payment_review,
+        "settlements": settlements,
+        "eligibility": eligibility,
+    },
                     headers={"Cache-Control":"private, no-store"})

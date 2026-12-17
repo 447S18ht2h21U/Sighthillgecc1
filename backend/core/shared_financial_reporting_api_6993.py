@@ -330,6 +330,26 @@ def shared_financial_report(request, report_kind):
 
         raise MethodNotAllowed(request.method)
 
+    if report_kind == "reporting-calendar":
+        from .models import Project
+        from .customer_revenue_accounting_6238 import PROJECT_ID, PROJECT_CODE
+
+        if request.query_params:
+            raise ValidationError("Unexpected reporting calendar parameters.")
+
+        response = Response({
+            "reporting_date": today().isoformat(),
+            "actor_role": current.role,
+            "legacy_project_available": Project.objects.filter(
+                pk=PROJECT_ID, code=PROJECT_CODE
+            ).exists(),
+            "development_only": True,
+            "financial_posting_authorized": False,
+        })
+
+        response["Cache-Control"] = "private, no-store"
+        return response
+
     if report_kind not in REPORTS:
 
         raise ValidationError("Unknown financial report.")

@@ -9686,3 +9686,82 @@ class DistributorInvoiceCurrentRevision8025(Entity):
         raise ValidationError(
             "The current revision reference cannot be deleted."
         )
+
+
+
+# Consolidated Standard Expense payroll, STEP 1907P-8188.
+import uuid as _weekly_payroll_uuid
+
+
+class StandardWeeklyPayrollImmutable(models.Model):
+    """Append-only weekly payroll evidence."""
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Weekly payroll evidence is immutable.")
+        kwargs["force_insert"] = True
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Weekly payroll evidence cannot be deleted.")
+
+
+class StandardWeeklyPayrollBatch(StandardWeeklyPayrollImmutable):
+    """One retained weekly payroll inventory for a pay period."""
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=_weekly_payroll_uuid.uuid4,
+        editable=False,
+    )
+    period_start = models.DateField()
+    period_end = models.DateField(unique=True)
+    inventory = models.JSONField()
+    inventory_digest = models.CharField(max_length=64)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StandardWeeklyPayrollClaim(StandardWeeklyPayrollImmutable):
+    """Exclusive assignment of a project's compensation obligations."""
+
+    batch = models.ForeignKey(
+        StandardWeeklyPayrollBatch,
+        on_delete=models.PROTECT,
+        related_name="project_claims",
+    )
+    project = models.OneToOneField(
+        Project,
+        on_delete=models.PROTECT,
+        related_name="standard_weekly_payroll_claim",
+    )
+    source_digest = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class StandardWeeklyPayrollEvent(StandardWeeklyPayrollImmutable):
+    """Retained preparation, independent approval and settlement history."""
+
+    batch = models.ForeignKey(
+        StandardWeeklyPayrollBatch,
+        on_delete=models.PROTECT,
+        related_name="events",
+    )
+    sequence = models.PositiveIntegerField()
+    kind = models.CharField(max_length=32)
+    data = models.JSONField()
+    digest = models.CharField(max_length=64)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["sequence"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["batch", "sequence"],
+                name="unique_standard_weekly_event_sequence",
+            ),
+        ]

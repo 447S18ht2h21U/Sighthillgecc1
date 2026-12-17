@@ -1,0 +1,133 @@
+.payroll-stairway-8200 {
+  border: 1px solid #829DAA;
+  border-radius: 12px;
+  padding: 18px;
+  background: #F7F8F5;
+  color: #142B3B;
+  max-width: 780px;
+}
+
+.payroll-stairway-header-8200 {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.payroll-stairway-header-8200 h3 {
+  margin: 0 0 4px;
+  color: #142B3B;
+}
+
+.payroll-ready-8200,
+.payroll-waiting-8200 {
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-weight: 600;
+}
+
+.payroll-ready-8200 {
+  background: #087F75;
+  color: white;
+}
+
+.payroll-waiting-8200 {
+  background: #C39A58;
+  color: #142B3B;
+}
+
+.payroll-destination-8200 {
+  margin: 18px 0 5px auto;
+  width: fit-content;
+  background: #142B3B;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px;
+  border-radius: 6px;
+}
+
+.payroll-destination-8200 strong {
+  font-size: 26px;
+  color: #C39A58;
+}
+
+.payroll-stairs-8200 {
+  list-style: none;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0;
+  gap: 4px;
+  margin: 0;
+}
+
+.payroll-step-8200 {
+  border-radius: 5px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.payroll-step-8200.complete {
+  background: #087F75;
+  color: #FFFFFF;
+}
+
+.payroll-step-8200.pending {
+  background: #C39A58;
+  color: #142B3B;
+}
+
+.payroll-step-8200.review_required {
+  background: #829DAA;
+  color: #142B3B;
+}
+
+.payroll-step-line-8200 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.payroll-step-status-8200 {
+  margin-inline-start: auto;
+  font-size: 12px;
+  text-align: right;
+}
+
+.payroll-step-8200 small {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+.payroll-comments-8200 {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #829DAA;
+}
+
+.payroll-comments-8200 h4 {
+  margin: 0 0 8px;
+}
+
+.payroll-comments-8200 p {
+  margin: 6px 0;
+}
+
+@media (max-width: 480px) {
+  .payroll-stairway-8200 {
+    padding: 12px;
+  }
+
+  .payroll-step-8200 {
+    padding: 8px;
+    font-size: 13px;
+  }
+
+  .payroll-step-line-8200 {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+}

@@ -131,7 +131,15 @@ def source_inventory(actor):
 
     current=require_actor(actor)
 
-    binding=customer_source(current)
+    from .models import Project
+
+    try:
+        binding=customer_source(current)
+    except Project.DoesNotExist:
+        raise ValidationError(
+            "The designated historical project is unavailable. "
+            "Use Corporate Approved Ledger Statements."
+        ) from None
 
     customer=customer_accounting_review(current)
 

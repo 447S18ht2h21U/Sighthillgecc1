@@ -417,7 +417,9 @@ export function SharedCorporateFinancialStatements7001({
   api:API;
   onBack:()=>void;
 }){
-  const today=easternToday();
+  const [today,setToday]=useState(easternToday);
+  const [calendarReady,setCalendarReady]=useState(false);
+  const [legacyAvailable,setLegacyAvailable]=useState(false);
 
   const [start,setStart]=useState(today.slice(0,7)+'-01');
   const [end,setEnd]=useState(today);
@@ -433,6 +435,45 @@ export function SharedCorporateFinancialStatements7001({
 
   const apiRef=useRef(api);
   apiRef.current=api;
+
+  useEffect(()=>{
+    let active=true;
+
+    void apiRef.current<{
+      reporting_date:string;
+      legacy_project_available:boolean;
+      development_only:boolean;
+      financial_posting_authorized:boolean;
+    }>('shared-financial-reporting/reporting-calendar/')
+      .then(calendar=>{
+        if(!active)return;
+
+        if(
+          !isDate(calendar.reporting_date)||
+          calendar.development_only!==true||
+          calendar.financial_posting_authorized!==false||
+          typeof calendar.legacy_project_available!=='boolean'
+        ){
+          throw new Error('Financial reporting calendar unavailable.');
+        }
+
+        setToday(calendar.reporting_date);
+        setStart(calendar.reporting_date.slice(0,7)+'-01');
+        setEnd(calendar.reporting_date);
+        setLegacyAvailable(calendar.legacy_project_available);
+        setCalendarReady(true);
+      })
+      .catch(error=>{
+        if(active)setError(
+          error instanceof Error
+            ?error.message
+            :'Unable to establish the financial reporting calendar.'
+        );
+      });
+
+    return ()=>{active=false;};
+  },[]);
+
 
   useEffect(()=>{
     if(!selection)return;
@@ -522,18 +563,18 @@ export function SharedCorporateFinancialStatements7001({
       <label>
         Period start
         <input type="date" value={start} max={today}
-          disabled={loading}
+          disabled={loading||!calendarReady}
           onChange={event=>setStart(event.target.value)}/>
       </label>
 
       <label>
         Period end
         <input type="date" value={end} min={start} max={today}
-          disabled={loading}
+          disabled={loading||!calendarReady}
           onChange={event=>setEnd(event.target.value)}/>
       </label>
 
-      <button type="button" disabled={loading} onClick={load}>
+      <button type="button" disabled={loading||!calendarReady} onClick={load}>
         View financial statements
       </button>
     </div>
@@ -747,7 +788,7 @@ export function SharedCorporateFinancialStatements7001({
       </details>
     </>}
 
-    <details className="ves6999-panel">
+    {legacyAvailable&&<details className="ves6999-panel">
       <summary>GECC Internal Statement and earlier project analysis</summary>
 
       <p>
@@ -756,10 +797,10 @@ export function SharedCorporateFinancialStatements7001({
       </p>
 
       <button type="button" className="quiet"
-        disabled={loading}
+        disabled={loading||!calendarReady}
         onClick={()=>setLegacy(true)}>
         View GECC Internal Statement and earlier project analysis
       </button>
-    </details>
+    </details>}
   </section>;
 }

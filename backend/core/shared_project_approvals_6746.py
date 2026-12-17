@@ -423,6 +423,11 @@ def active_payroll_approval_7915(actor, project):
         from .models import CorporateJournalApproval
 
         if ga is None and standard.has_distribution(project):
+            # New Standard Expense payroll is normally consolidated weekly.
+            # Retain individual responsibilities once individually initiated.
+            if np is None and na is None:
+                return None
+
             journal = accrual.journal_for_project(project.pk)
             if journal is None or not CorporateJournalApproval.objects.filter(
                 journal=journal

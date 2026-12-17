@@ -2230,3 +2230,24 @@ urlpatterns += [path("api/project-expense-reconciliation/",project_expense_recon
 # STEP 1907P-8137: Personal Standard Expense payroll statement.
 from core.own_standard_payroll_8137 import own_standard_payroll
 urlpatterns += [path("api/own-standard-payroll/",own_standard_payroll,name="own-standard-payroll-8137")]
+
+
+from core.payroll_readiness_api_8219 import payroll_readiness
+
+urlpatterns += [
+    path(
+        "api/payroll-readiness/",
+        payroll_readiness,
+        name="payroll-readiness-8219",
+    ),
+]
+
+from core.standard_weekly_workspace_8222 import standard_weekly_workspace
+
+urlpatterns += [
+    path(
+        "api/standard-weekly-payroll/",
+        standard_weekly_workspace,
+        name="standard-weekly-payroll-8222",
+    ),
+]

@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {StandardExpensePayroll8131} from './StandardExpensePayroll8131';
+import {StandardWeeklyPayroll8224} from './StandardWeeklyPayroll8224';
 import {OwnStandardPayroll8137} from './OwnStandardPayroll8137';
 import {ExecutivePayrollHistory7076} from './ExecutivePayrollHistory7076';
 import {EmployeePayroll7048} from './EmployeePayroll7048';
@@ -218,9 +219,14 @@ export function ApprovedDistributionReports8128({api,mode}:{api:API;mode:Mode}){
 export function DistributionPayroll8128({api,actorRole,initialProjectId=''}:{api:API;actorRole:string;initialProjectId?:string}){
   const executive=['CEO','COMPTROLLER'].includes(actorRole);
   const [history,setHistory]=useState(false);
-  const [process,setProcess]=useState(Boolean(initialProjectId));
+  const [process,setProcess]=useState(Boolean(initialProjectId)&&!initialProjectId.startsWith('weekly:'));
+  const [weekly,setWeekly]=useState(initialProjectId.startsWith('weekly:'));
   const [own,setOwn]=useState(false);
   if(own)return <OwnStandardPayroll8137 api={api} onBack={()=>setOwn(false)}/>;
+  if(executive&&weekly)return <>
+    <button className="quiet" type="button" onClick={()=>setWeekly(false)}>Back to Payroll</button>
+    <StandardWeeklyPayroll8224 api={api} initialWeekEnd={initialProjectId.startsWith("weekly:")?initialProjectId.slice(7):""}/>
+  </>;
   if(executive&&process)return <>
     <button className="quiet" type="button" onClick={()=>setProcess(false)}>Back to approved compensation</button>
     <StandardExpensePayroll8131 api={api} initialProjectId={initialProjectId}/>
@@ -231,7 +237,10 @@ export function DistributionPayroll8128({api,actorRole,initialProjectId=''}:{api
     {executive?<ExecutivePayrollHistory7076 api={api}/>:<EmployeePayroll7048 api={api} actorRole={actorRole}/>}
   </>;
   return <>
-    {executive&&<button type="button" onClick={()=>setProcess(true)}>Process project payroll</button>}
+    {executive&&<div className="actions">
+      <button type="button" onClick={()=>setWeekly(true)}>Consolidated weekly payroll</button>
+      <button className="quiet" type="button" onClick={()=>setProcess(true)}>Process individual project payroll</button>
+    </div>}
     <button type="button" onClick={()=>setOwn(true)}>My payroll statement</button>
     <ApprovedDistributionReports8128 api={api} mode={executive?'payroll':'own'}/>
     <button className="quiet" type="button" onClick={()=>setHistory(true)}>Historical Payroll records</button>

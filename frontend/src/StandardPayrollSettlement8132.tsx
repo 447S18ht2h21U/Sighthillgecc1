@@ -3,7 +3,7 @@ type PaymentRow={source_reference:string;source_digest:string;fictional_due_date
 type Stage='PREPARE'|'AUTHORIZE'|'RECORD'|'CONFIRM';
 type StageEvidence={content:{rows:PaymentRow[]}};
 export type PaymentReview={source:{rows:PaymentRow[];net_total:string;project_id:string}|null;completed_stages:Partial<Record<Stage,StageEvidence>>;next_stage:Stage|null;next_action_available:boolean;expected_previous_digest:string|null;lifecycle_complete:boolean;confirmed_fictional_settlement_total:string|null;fictional_unremitted_deductions:string|null;fictional_recipient_balance:string|null};
-export type SettlementRow={proposal:{proposal_digest:string;accounting_date:string;gross_amount:string;net_amount:string;unremitted_deductions:string;lines:{account_code:string;description:string;debit:string;credit:string}[]};journal:{journal_digest:string;status:string;approval_available:boolean}|null};
+export type SettlementRow={proposal:{proposal_digest:string;accounting_date:string;gross_amount:string;net_amount:string;unremitted_deductions:string;lines:{account_code:string;description:string;debit:string;credit:string}[]};journal:{journal_digest:string;status:string;approval_available:boolean;approval?:{authorization_basis?:string}|null}|null};
 type Entry={source_reference:string;payment_method:string;payment_date:string;reference:string;supporting:string};
 const money=(v:string)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(v));
 const today=()=>{const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>p.find(x=>x.type===k)?.value).join('-');};
@@ -79,7 +79,7 @@ export function StandardPayrollSettlement8132({payment,settlements,busy,submit,d
       <div className="management-table-6113"><table><thead><tr><th>Account</th><th>Description</th><th>Debit</th><th>Credit</th></tr></thead><tbody>{p.lines.map((l,i)=><tr key={i}><td>{l.account_code}</td><td>{l.description}</td><td>{money(l.debit)}</td><td>{money(l.credit)}</td></tr>)}</tbody></table></div>
       {!j?<button disabled={busy||!confirmed} onClick={()=>void submit('prepare_settlement',p.proposal_digest)}>Prepare settlement journal</button>:
        j.approval_available?<button disabled={busy||!confirmed} onClick={()=>void submit('approve_settlement',j.journal_digest,{proposal_digest:p.proposal_digest})}>Approve settlement journal</button>:
-       <p>{j.status==='APPROVED_FICTIONAL'?'Approved in fictional ledger':'Awaiting independent approval'}</p>}
+       <p>{j.status==='APPROVED_FICTIONAL'?(j.approval?.authorization_basis==='INHERITED_INDEPENDENT_BANK_CONFIRMATION'?'Automatically posted from independently confirmed bank settlement. No additional approval required.':'Approved in fictional ledger'):'Awaiting independent approval'}</p>}
    </section>)}
  </section>;
 }

@@ -349,13 +349,24 @@ def prepare_net_payroll(*, actor, expected_gross_approval_digest, entries, revie
     current = execution.require_action(actor, 'PREPARE_NET', project_id)
     confirm(reviewed, fictional_confirmed)
     project = designated_project(lock=True, project_id=project_id)
+    from .models import StandardWeeklyPayrollClaim
+    if StandardWeeklyPayrollClaim.objects.filter(
+        project_id=project.pk
+    ).exists():
+        reject("This project is assigned to consolidated weekly payroll.")
     review = net_payroll_review(current, project_id=project_id)
     if not review['net_preparation_available']:
         reject('Net compensation preparation is unavailable.')
     gross = obligation_review(current, project_id=project_id)
     if expected_gross_approval_digest != gross_basis(gross)[1]:
         reject('Approved compensation source changed. Refresh and review.')
+    eligibility_digest = None
+
     if gross["status"] == "APPROVED_DISTRIBUTION_SOURCE":
+        from .project_payroll_eligibility_8206 import require_eligible
+
+        eligibility_digest = require_eligible(current, project)
+
         if not isinstance(entries, list) or not all(
             isinstance(row, dict) and "payment_method" in row
             for row in entries
@@ -364,6 +375,9 @@ def prepare_net_payroll(*, actor, expected_gross_approval_digest, entries, revie
 
     calculation = calculate(gross, entries)
     payload = {'status': 'AWAITING_INDEPENDENT_NET_REVIEW', 'calculation': calculation, 'calculation_digest': canonical_hash(calculation), 'prepared_by': str(current.pk), 'preparer_role': current.role, 'prepared_at': timezone.now().isoformat(), **FLAGS}
+    if eligibility_digest is not None:
+        payload["eligibility_binding_digest"] = eligibility_digest
+
     kind = PREPARATION_KIND
     if review.get("returned") is not None:
         kind = REVISION_KIND
@@ -394,7 +408,18 @@ def approve_net_payroll(*, actor, expected_preparation_digest, reviewed, fiction
         for row in preparation["calculation"]["rows"]
     ):
         reject("A proposed payment date has passed. Return payroll for correction.")
+    eligibility_digest = None
+
     if "approved_distribution_basis" in preparation["calculation"]:
+        from .project_payroll_eligibility_8206 import require_eligible
+
+        eligibility_digest = require_eligible(current, project)
+
+        retained_digest = preparation.get("eligibility_binding_digest")
+
+        if retained_digest is not None and retained_digest != eligibility_digest:
+            reject("Project eligibility changed. Return payroll for correction.")
+
         predecessor = ProjectEvidence.objects.get(
             pk=preparation["preparation_id"]
         )
@@ -415,6 +440,9 @@ def approve_net_payroll(*, actor, expected_preparation_digest, reviewed, fiction
     else:
         execution.independent_review(current, 'APPROVE_NET', project, PREPARATION_KIND, expected_preparation_digest, 'PREPARE_NET', 'prepared_by', 'preparer_role')
     payload = {'status': 'APPROVED_FICTIONAL_NET_COMPENSATION', 'preparation_id': preparation['preparation_id'], 'preparation_digest': preparation['preparation_digest'], 'calculation_digest': preparation['calculation_digest'], 'prepared_by': preparation['prepared_by'], 'approved_by': str(current.pk), 'reviewer_role': current.role, 'approved_at': timezone.now().isoformat(), **FLAGS}
+    if eligibility_digest is not None:
+        payload["eligibility_binding_digest"] = eligibility_digest
+
     record = ProjectEvidence.objects.create(msr=project.current_approved, kind=APPROVAL_KIND, created_by=current, data=payload, digest=canonical_hash(payload))
     audit(current, 'payroll.fictional_net_compensation_approved', project.pk, {'approval_id': str(record.pk), 'approval_digest': record.digest, 'development_only': True, 'payment_authorized': False})
     return net_payroll_review(current, project_id=project_id)

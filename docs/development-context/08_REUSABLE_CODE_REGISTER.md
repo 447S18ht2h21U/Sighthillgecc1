@@ -464,3 +464,18 @@ Do not reconstruct these functions or fixtures unnecessarily.
 Recovery scripts remain local and excluded from the Git milestone.
 The accepted application services are included in the milestone.
 
+
+
+## 2026-12-17 - Weekly Payroll and Automatic Settlement
+
+Reuse the accepted weekly payroll processing, eligibility, readiness,
+workspace and payment services before creating new payroll workflows.
+
+Automatic payroll settlement service:
+backend/core/automatic_payroll_settlement_8233.py
+
+Corporate reporting calendar:
+backend/core/shared_financial_reporting_api_6993.py
+
+Reuse existing protected database launchers, ledger validation,
+independent approval controls and retained source evidence.

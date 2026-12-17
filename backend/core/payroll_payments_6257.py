@@ -195,7 +195,10 @@ def verify_references(rows, key, vendor_model, vendor_field):
 
 def supporting_reference(value, net, label):
     calculation = (net.get("preparation") or {}).get("calculation", {})
-    if "approved_distribution_basis" in calculation and value == "":
+    if (
+        "approved_distribution_basis" in calculation
+        or calculation.get("version") == "STANDARD_WEEKLY_PROCESSING_8189"
+    ) and value == "":
         return ""
     return test_reference(value, label)
 
@@ -452,6 +455,10 @@ def verify_cross_project_references(project, stage, content):
 
 
 
+    from .standard_weekly_payments_8192 import verify_weekly_references
+
+    verify_weekly_references(stage, content)
+
     existing = ProjectEvidence.objects.filter(
 
         kind=KINDS[stage],
@@ -572,7 +579,48 @@ def advance_payment_stage(*, actor, stage, expected_previous_digest, entries, re
     payload = {'policy_version': VERSION, 'stage': stage, 'source_digest': canonical_hash(binding), 'previous_digest': expected_previous_digest, 'actor_id': str(current.pk), 'actor_role': current.role, 'recorded_at': recorded_at.isoformat(), 'entries': entries, 'content': content, **FLAGS}
     record = ProjectEvidence.objects.create(msr=project.current_approved, kind=KINDS[stage], created_by=current, data=payload, digest=canonical_hash(payload))
     audit(current, 'payroll.fictional_payment_' + stage.lower(), project.pk, {'evidence_id': str(record.pk), 'evidence_digest': record.digest, 'development_only': True, 'payment_authorized': False})
-    return payroll_payment_review(current, project_id=project_id)
+    completed = payroll_payment_review(
+        current, project_id=project_id
+    )
+
+    if stage == "CONFIRM" and has_distribution(project):
+        from rest_framework.exceptions import ValidationError, PermissionDenied
+        from . import standard_payroll_settlement_8132 as settlement
+        from .automatic_payroll_settlement_8233 import post_verified_proposals
+
+        try:
+            with transaction.atomic():
+                confirmation = completed["completed_stages"]["CONFIRM"]
+                recording = completed["completed_stages"]["RECORD"]
+
+                if (
+                    confirmation["evidence_digest"] != record.digest
+                    or confirmation["actor_id"] != str(current.pk)
+                ):
+                    raise ValidationError(
+                        "Independent individual bank confirmation differs."
+                    )
+
+                post_verified_proposals(
+                    actor=current,
+                    recording_actor_id=recording["actor_id"],
+                    confirmation_digest=confirmation["evidence_digest"],
+                    proposals=settlement.plan(
+                        current, project, net, completed
+                    ),
+                    settlement_module=settlement,
+                    weekly=False,
+                )
+
+        except (ValidationError, PermissionDenied) as exc:
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "Individual settlement accounting requires reconciliation: %s",
+                exc,
+            )
+
+    return completed
 
 
 @never_cache

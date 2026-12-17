@@ -423,3 +423,27 @@ browser acceptance.
 8179: Settlement journal responsibility and independent accounting approval passed.
 8180: Browser exercise completed and encrypted checkpoint saved.
 All exercises were fictional and isolated. Persistent database unchanged. Production authorization remains false. Weekly consolidation and remaining historical readback acceptance are outstanding.
+
+
+## 2026-12-17 - Weekly Payroll and Automatic Settlement
+
+Accepted development exercises:
+- 8195B: consolidated multi-project weekly payroll.
+- 8214C-8218: seven-stage eligibility and pay-period enforcement.
+- 8227A: recipient-scoped weekly payroll statements.
+- 8229A: executive responsibility handoffs.
+- 8235: automatic weekly settlement and accounting exception recovery.
+- 8236: automatic individual settlement.
+- 8241A: personal payroll browser review.
+- 8243B-8248: corporate reporting and browser reconciliation.
+
+Weekly fictional gross 5196.00; deductions 100.00; net 5096.00.
+Automatic settlement journal debits and credits 5196.00.
+Cash decreased from 5788.00 to 692.00.
+Liabilities decreased from 19023.00 to 13927.00.
+Net income remained unchanged at -13235.00.
+Eight approved journals; zero unclassified cash transactions.
+
+Controlled project policy applicability and invoice simulations
+were restricted to memory. These tests do not certify historical
+accounting coverage, actual bank balances or production readiness.

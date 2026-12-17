@@ -222,7 +222,7 @@ def journal_payload(journal):
 
 def approval_payload(journal,approval):
 
-    return {
+    payload = {
         "journal_id":str(journal.pk),
         "journal_digest":journal.journal_digest,
         "prepared_by":str(journal.prepared_by_id),
@@ -232,6 +232,24 @@ def approval_payload(journal,approval):
         "approved_at":approval.approved_at.isoformat(),
         **SAFE_FLAGS,
     }
+
+    if (
+        journal.source_reference.startswith((
+            "TEST-STANDARD-PAYROLL-8132-",
+            "TEST-STANDARD-WEEKLY-8194-",
+        ))
+        and journal.description.startswith(
+            "Automatic payroll settlement from confirmed bank evidence: "
+        )
+    ):
+        payload["authorization_basis"] = (
+            "INHERITED_INDEPENDENT_BANK_CONFIRMATION"
+        )
+        payload["source_evidence_reference"] = (
+            journal.evidence_reference
+        )
+
+    return payload
 
 
 def validate_journal(journal):
@@ -349,6 +367,8 @@ def validate_journal(journal):
     validate_standard_expense_shape(journal)
     from .standard_payroll_settlement_8132 import validate_shape as validate_standard_payroll_shape
     validate_standard_payroll_shape(journal)
+    from .standard_weekly_settlement_8194 import validate_shape as validate_weekly_payroll_shape
+    validate_weekly_payroll_shape(journal)
     from .standard_vendor_settlement_8133 import validate_shape as validate_standard_vendor_shape
     validate_standard_vendor_shape(journal)
     from .standard_supplier_settlement_8134 import validate_shape as validate_standard_supplier_shape
@@ -435,6 +455,7 @@ def prepare_journal(
     _integrated_vendor_source=False,
     _standard_expense_source=False,
     _standard_payroll_source=False,
+    _standard_weekly_payroll_source=False,
     _standard_vendor_source=False,
     _standard_supplier_source=False,
     _weekly_overhead_source=False,
@@ -492,6 +513,10 @@ def prepare_journal(
     from .weekly_overhead_8135 import ACCRUAL_PREFIX as WEEKLY_ACCRUAL_PREFIX, PAYMENT_PREFIX as WEEKLY_PAYMENT_PREFIX
     if reference.startswith((WEEKLY_ACCRUAL_PREFIX,WEEKLY_PAYMENT_PREFIX)) is not _weekly_overhead_source:
         raise ValidationError("Weekly corporate expenses require their dedicated source service.")
+
+    from .standard_weekly_settlement_8194 import PREFIX as WEEKLY_PAYROLL_PREFIX
+    if reference.startswith(WEEKLY_PAYROLL_PREFIX) is not _standard_weekly_payroll_source:
+        raise ValidationError("Weekly payroll settlement requires its dedicated source service.")
 
     # Integrated accounting references remain reserved until
     # their dedicated source validation and approval integration
@@ -628,6 +653,10 @@ def prepare_journal(
     if _standard_vendor_source:
         from .standard_vendor_settlement_8133 import validate_preparation as validate_vendor_preparation
         validate_vendor_preparation(current,reference,evidence_reference,accounting_date,normalized)
+
+    if _standard_weekly_payroll_source:
+        from .standard_weekly_settlement_8194 import validate_preparation as validate_weekly_preparation
+        validate_weekly_preparation(current,reference,evidence_reference,accounting_date,normalized)
 
     if _standard_payroll_source:
         from .standard_payroll_settlement_8132 import validate_preparation as validate_payroll_preparation
@@ -860,6 +889,8 @@ def approve_journal(
     validate_standard_expense(current,journal)
     from .standard_payroll_settlement_8132 import validate_before_approval as validate_standard_payroll
     validate_standard_payroll(current,journal)
+    from .standard_weekly_settlement_8194 import validate_before_approval as validate_weekly_payroll
+    validate_weekly_payroll(current,journal)
     from .standard_vendor_settlement_8133 import validate_before_approval as validate_standard_vendor
     validate_standard_vendor(current,journal)
     from .standard_supplier_settlement_8134 import validate_before_approval as validate_standard_supplier

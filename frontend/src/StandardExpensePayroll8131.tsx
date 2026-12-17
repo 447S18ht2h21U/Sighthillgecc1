@@ -1,12 +1,16 @@
 import {useState,useEffect} from 'react';
+import {
+  PayrollReadinessDisplay,
+  type PayrollReadiness,
+} from './PayrollReadiness8220';
 import {StandardPayrollSettlement8132,type PaymentReview,type SettlementRow} from './StandardPayrollSettlement8132';
 type API=<T>(path:string,method?:string,data?:unknown)=>Promise<T>;
-type Project={project_id:string;project_code:string};
+type Project={project_id:string;project_code:string;payroll_workspace_available:boolean};
 type Entry={source_reference:string;deduction_amount:string;deduction_explanation:string;deduction_evidence_reference:string;fictional_due_date:string;payment_method:string};
 type Evidence={preparation_digest:string;approval_digest:string;calculation?:{rows:NetRow[];totals:{COMBINED:{gross_amount:string;deduction_amount:string;net_amount:string}}}};
 type NetRow={source_reference:string;recipient_name:string;gross_amount:string;deduction_amount:string;net_amount:string;fictional_due_date:string;deduction_explanation:string;deduction_evidence_reference:string;payment_method?:string};
 type GrossRow={source_reference:string;gross_amount:string;source_binding:{recipient_name:string;category:string;positions:{position:string;amount:string}[]}};
-type Review={payment:PaymentReview;settlements:SettlementRow[];gross:{source:{combined_gross_amount:string;obligations:GrossRow[];approved_distribution_basis?:{approved_at:string}};source_digest:string;preparation:Evidence|null;approval:Evidence|null;gross_preparation_available:boolean;independent_approval_available:boolean;status:string};
+type Review={eligibility:PayrollReadiness;payment:PaymentReview;settlements:SettlementRow[];gross:{source:{combined_gross_amount:string;obligations:GrossRow[];approved_distribution_basis?:{approved_at:string}};source_digest:string;preparation:Evidence|null;approval:Evidence|null;gross_preparation_available:boolean;independent_approval_available:boolean;status:string};
 net:{preparation:Evidence|null;approval:Evidence|null;net_preparation_available:boolean;independent_net_approval_available:boolean;return_available?:boolean;returned?:{reason:string}|null;status:string}};
 const endpoint='standard-expense-payroll/';
 const money=(v:string)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(v));
@@ -16,6 +20,7 @@ export function StandardExpensePayroll8131({api,initialProjectId=''}:{api:API;in
   const [projects,setProjects]=useState<Project[]>([]);
   const [selected,setSelected]=useState('');
   const [review,setReview]=useState<Review|null>(null);
+  const [readiness,setReadiness]=useState<PayrollReadiness|null>(null);
   const [entries,setEntries]=useState<Entry[]>([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -36,8 +41,14 @@ export function StandardExpensePayroll8131({api,initialProjectId=''}:{api:API;in
           return;
         }
         setSelected(initialProjectId);
-        const result=await api<Review>(endpoint+'?project_id='+encodeURIComponent(initialProjectId));
-        if(active)adopt(result);
+        const project=r.projects.find(p=>p.project_id===initialProjectId);
+        if(project?.payroll_workspace_available){
+          const result=await api<Review>(endpoint+'?project_id='+encodeURIComponent(initialProjectId));
+          if(active)adopt(result);
+        }else{
+          const result=await api<PayrollReadiness>('payroll-readiness/?project_id='+encodeURIComponent(initialProjectId));
+          if(active)setReadiness(result);
+        }
       }
     })
      .catch(e=>{if(active)setError(String(e.message||e));}).finally(()=>{if(active)setBusy(false);});
@@ -45,6 +56,14 @@ export function StandardExpensePayroll8131({api,initialProjectId=''}:{api:API;in
   },[api,initialProjectId]);
   function adopt(r:Review){
     setReview(r);setConfirmed(false);setReason('');
+    setReadiness({
+      ...r.eligibility,
+      payroll_status:r.payment.lifecycle_complete
+        ? 'Individual payroll settlement confirmed'
+        : r.net.approval
+        ? 'Individual payroll approved'
+        : undefined,
+    });
     const direct=r.gross.status==='APPROVED_DISTRIBUTION_SOURCE';
     const approvedAt=r.gross.source.approved_distribution_basis?.approved_at;
     const minimum=approvedAt?today(new Date(approvedAt)):today();
@@ -67,10 +86,19 @@ export function StandardExpensePayroll8131({api,initialProjectId=''}:{api:API;in
     }));
   }
   async function choose(id:string){
-    setSelected(id);setReview(null);setError('');setNotice('');setConfirmed(false);
+    setSelected(id);setReview(null);setReadiness(null);setError('');setNotice('');setConfirmed(false);
     if(!id)return;
     setBusy(true);
-    try{adopt(await api<Review>(endpoint+'?project_id='+encodeURIComponent(id)));}
+    try{
+      const project=projects.find(p=>p.project_id===id);
+      if(project?.payroll_workspace_available){
+        adopt(await api<Review>(endpoint+'?project_id='+encodeURIComponent(id)));
+      }else{
+        setReadiness(await api<PayrollReadiness>(
+          'payroll-readiness/?project_id='+encodeURIComponent(id)
+        ));
+      }
+    }
     catch(e){setError((e as Error).message);}
     finally{setBusy(false);}
   }
@@ -92,7 +120,15 @@ export function StandardExpensePayroll8131({api,initialProjectId=''}:{api:API;in
         if(extra?.stage==='PREPARE')setNotice(project+': Payments prepared'+amount+'. Awaiting independent authorization.');
         if(extra?.stage==='AUTHORIZE')setNotice(project+': Payments authorized'+amount+'. Comptroller will record transactions.');
         if(extra?.stage==='RECORD')setNotice(project+': Fictional transactions recorded'+amount+'. Awaiting CEO settlement verification.');
-        if(extra?.stage==='CONFIRM')setNotice(project+': Fictional settlement confirmed'+amount+'. Comptroller will prepare the settlement journal.');
+        if(extra?.stage==='CONFIRM'){
+          const posted=result.settlements.length>0&&result.settlements.every(
+            row=>row.journal?.status==='APPROVED_FICTIONAL'
+          );
+          setNotice(project+': Fictional bank settlement confirmed'+amount+
+            (posted
+              ?'. Settlement accounting complete. No further payroll action is required.'
+              :'. Settlement accounting requires Comptroller review.'));
+        }
       }
       if(action==='prepare_settlement')setNotice(project+': Settlement journal prepared. Awaiting CEO approval.');
       if(action==='approve_settlement')setNotice(project+': Settlement journal approved in the fictional ledger.');
@@ -129,13 +165,14 @@ export function StandardExpensePayroll8131({api,initialProjectId=''}:{api:API;in
   const ready=entries.length>0&&entries.every(e=>/^\d{1,12}(\.\d{0,2})?$/.test(e.deduction_amount)&&(direct&&Number(e.deduction_amount)===0||Boolean(e.deduction_explanation.trim())&&e.deduction_evidence_reference.startsWith('TEST-'))&&e.fictional_due_date);
   return <section className="management-section-6113">
     <h2>Process project payroll</h2>
-    <p>Approved Standard Expense compensation only. Select a project with an approved expense journal. Development exercise — no actual payment.</p>
+    <p>Select a project to review its requirements and available payroll actions. Development exercise — no actual payment.</p>
     <label>Project <select disabled={busy} value={selected} onChange={e=>void choose(e.target.value)}>
       <option value="">Select a project</option>{projects.map(p=><option key={p.project_id} value={p.project_id}>{p.project_code}</option>)}
     </select></label>
     {busy&&<p>Processing…</p>}{error&&<p role="alert">{error}</p>}
     {notice&&<div role="status" style={{background:'#087F75',color:'white',padding:14,borderRadius:6}}>{notice}</div>}
-    {!busy&&!projects.length&&<p>No projects with approved expense journals are available.</p>}
+    {!busy&&!projects.length&&<p>No project payroll records are available.</p>}
+    {readiness&&<PayrollReadinessDisplay readiness={readiness}/>}
     {g&&n&&<>
       <h3>Gross compensation: {money(g.source.combined_gross_amount)}</h3>
       <div className="management-table-6113"><table><thead><tr><th>Recipient</th><th>Positions</th><th>Gross</th></tr></thead><tbody>

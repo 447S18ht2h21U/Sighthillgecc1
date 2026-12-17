@@ -441,6 +441,40 @@ def validate_related_journal(
     from .standard_payroll_settlement_8132 import PREFIX as STANDARD_PAYROLL_PREFIX, overlap_identity as payroll_identity
     from .standard_vendor_settlement_8133 import PREFIX as STANDARD_VENDOR_PREFIX, overlap_identity as standard_vendor_identity
     from .standard_supplier_settlement_8134 import PREFIX as STANDARD_SUPPLIER_PREFIX, overlap_identity as standard_supplier_identity
+    from .standard_weekly_settlement_8194 import (
+        PREFIX as WEEKLY_PAYROLL_PREFIX,
+        proposal_for as weekly_proposal,
+    )
+
+    if reference.startswith(WEEKLY_PAYROLL_PREFIX):
+        proposal = weekly_proposal(current, journal)
+        bindings = sorted({
+            (row["project_id"], row["msr_id"])
+            for row in proposal["project_sources"]
+        })
+
+        require(bool(bindings), "Weekly settlement project sources missing.")
+
+        actual_project, actual_msr = next(
+            (pair for pair in bindings if pair[0] == str(project_id)),
+            bindings[0],
+        )
+
+        return {
+            "source_reference": reference,
+            "project_id": actual_project,
+            "msr_id": actual_msr,
+            "writer_family": "STANDARD_WEEKLY_PAYROLL_SETTLEMENT",
+            "same_project": actual_project == str(project_id),
+            "same_msr": actual_project == str(project_id)
+                and actual_msr == str(msr_id),
+            "project_bindings": [
+                {"project_id": pid, "msr_id": mid}
+                for pid, mid in bindings
+            ],
+            "exact_source_binding_verified": True,
+        }
+
     if reference.startswith(STANDARD_SUPPLIER_PREFIX):
         actual_project, actual_msr = standard_supplier_identity(current,journal)
         family = "STANDARD_SUPPLIER_SETTLEMENT"

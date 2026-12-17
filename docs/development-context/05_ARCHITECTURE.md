@@ -315,3 +315,17 @@ Find once, verify once, reuse verified evidence within its proper scope.
 ## Payroll source and evidence architecture
 
 New Standard Expense payroll uses retained distribution and expense journal approval fingerprints directly; no synthetic gross approval is generated. Preserve historical gross-approval workflows. Original net submissions, CEO returns, revisions and independent approvals remain immutable retained evidence. Payment plans retain approved dates, methods and generated references. Actual transaction and bank-confirmation evidence remain separate. Settlement accounting clears compensation liabilities without recognizing expenses twice.
+
+
+## 2026-12-17 - Weekly Payroll and Automatic Settlement
+
+Weekly payroll uses consolidated batch records and immutable event
+history, with source fingerprints and independent role controls.
+
+Automatic settlement reuses existing ledger validation and retained
+bank evidence. Historical accounting approval fingerprints are
+preserved. Settlement does not duplicate compensation expense.
+
+Payroll and corporate statements use server reporting dates.
+Controlled acceptance dates apply only inside isolated test processes.
+Unavailable historical project analysis is excluded from the workspace.
